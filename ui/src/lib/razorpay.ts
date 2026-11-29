@@ -22,6 +22,14 @@ interface RazorpayOptions {
   description: string;
   handler: (response: RazorpaySuccess) => void;
   modal: { ondismiss: () => void };
+  /** Lists the payment methods up front so none is hidden behind "More payment options". */
+  config: {
+    display: {
+      blocks: Record<string, { name: string; instruments: { method: string }[] }>;
+      sequence: string[];
+      preferences: { show_default_blocks: boolean };
+    };
+  };
 }
 
 interface RazorpayFailure {
@@ -84,6 +92,20 @@ export function openRazorpayCheckout(o: {
       description: o.description,
       handler: (response) => resolve(response),
       modal: { ondismiss: () => reject(new CheckoutCancelled()) },
+      // A method the Razorpay account has not enabled (check Dashboard > Payment Methods) is simply
+      // not shown; the rest stay visible at the top level instead of under "More payment options".
+      config: {
+        display: {
+          blocks: {
+            upi: { name: "Pay via UPI", instruments: [{ method: "upi" }] },
+            netbanking: { name: "Netbanking", instruments: [{ method: "netbanking" }] },
+            card: { name: "Cards", instruments: [{ method: "card" }] },
+            wallet: { name: "Wallets", instruments: [{ method: "wallet" }] },
+          },
+          sequence: ["block.upi", "block.netbanking", "block.card", "block.wallet"],
+          preferences: { show_default_blocks: false },
+        },
+      },
     });
     // Do not settle here: Razorpay keeps the modal open for a retry. Only a success or dismiss settles.
     rzp.on("payment.failed", (r) => o.onPaymentFailed?.(r.error?.description ?? ""));
