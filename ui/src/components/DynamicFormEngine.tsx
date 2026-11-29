@@ -1,3 +1,4 @@
+import { TEXT_LIMITS } from "@/lib/textLimits";
 import React, { useCallback, useEffect, useState } from "react";
 import { CustomDOBPicker } from "./CustomDOBPicker";
 import { TagInput } from "./TagInput";
@@ -9,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   CheckboxField,
   FieldError,
+  type TanstackField,
   SelectField,
   TextField,
   TextareaField,
@@ -16,6 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useUiVersion } from "../ui-version";
 import { sentenceCase } from "../ui-new/lib/sentenceCase";
+import { InfoTip } from "./InfoTip";
 
 export type FieldType =
   | "text"
@@ -32,16 +35,26 @@ export type FieldType =
   | "chip"
   | "table"
   | "file"
-  | "multiselect";
+  | "multiselect"
+  | "custom";
 
 export type FieldConfig = {
   name: string;
   label: string;
+  /** Helper text, shown in a small "i" beside the label (hover on a laptop, tap on a phone). */
+  helpText?: string;
+  /** `custom` fields draw their own control from the field (value, handleChange). */
+  render?: (field: TanstackField) => React.ReactNode;
+  /** `custom` fields: skip the error line, for a second field on a value another field already reports. */
+  hideError?: boolean;
   display?: boolean;
   type?: FieldType;
-  options?: { label: string; value: string }[];
+  /** `hidden` options are not offered for picking, but still show when they are the current value. */
+  options?: { label: string; value: string; hidden?: boolean }[];
   placeholder?: string;
   required?: boolean;
+  /** Most characters this typed field may hold; unset fields get the note limit (see typedFieldLimit). */
+  maxLength?: number;
   className?: string;
   wrapperClassName?: string;
   labelClassName?: string;
@@ -77,6 +90,10 @@ export type FieldConfig = {
     fieldName: string
   ) => string | undefined;
 };
+
+/** The limit of a typed field. Passwords and numbers have none: their own rules apply. */
+const typedFieldLimit = (type: FieldType | undefined, maxLength: number | undefined) =>
+  maxLength ?? (type === "password" || type === "number" || type === "time" ? undefined : TEXT_LIMITS.note);
 
 // Blank strings and empty arrays count as "not filled in", not just falsy values.
 const isEmptyValue = (value: unknown) =>
@@ -183,6 +200,21 @@ export function DynamicField({
           );
         }
 
+        if (type === "custom" && fieldConfig.render) {
+          return (
+            <div className={wrapperClassName}>
+              <div className="flex items-center gap-1.5 mb-2">
+                <Label className="block text-sm font-semibold">
+                  {label} {required && "*"}
+                </Label>
+                {fieldConfig.helpText && <InfoTip text={fieldConfig.helpText} label={`About ${label}`} />}
+              </div>
+              {fieldConfig.render(field)}
+              {!fieldConfig.hideError && <FieldError errors={field.state.meta.errors} />}
+            </div>
+          );
+        }
+
         if (type === "tag") {
           return (
             <div className={wrapperClassName}>
@@ -199,6 +231,7 @@ export function DynamicField({
                 valueKey={fieldConfig.valueKey}
                 createNewTag={fieldConfig.createNewTag}
                 editableFields={fieldConfig.editableFields}
+                maxLength={fieldConfig.maxLength}
               />
               <FieldError errors={field.state.meta.errors} />
             </div>
@@ -272,14 +305,17 @@ export function DynamicField({
         return (
           <div className={wrapperClassName}>
             <div className="flex items-center justify-between mb-2">
-              <Label
-                className={cn(
-                  "block text-sm font-semibold text-text-light",
-                  labelClassName
-                )}
-              >
-                {label} {required && "*"}
-              </Label>
+              <div className="flex items-center gap-1.5">
+                <Label
+                  className={cn(
+                    "block text-sm font-semibold text-text-light",
+                    labelClassName
+                  )}
+                >
+                  {label} {required && "*"}
+                </Label>
+                {fieldConfig.helpText && <InfoTip text={fieldConfig.helpText} label={`About ${label}`} />}
+              </div>
               {toggleSwitch}
             </div>
 
@@ -297,13 +333,14 @@ export function DynamicField({
                 disabled={isDisabled}
                 className={className}
                 placeholder={isDisabled ? "Enable toggle to fill" : placeholder}
+                maxLength={typedFieldLimit(type, fieldConfig.maxLength)}
               />
             ) : type === "date" ? (
               <CustomDOBPicker
                 value={field.state.value}
                 onChange={field.handleChange}
                 onBlur={field.handleBlur}
-                disabled={isDisabled}
+                disabled={isDisabled || !!fieldConfig.readOnly}
                 className={className}
               />
             ) : (
@@ -314,6 +351,8 @@ export function DynamicField({
                 disabled={isDisabled || fieldConfig.readOnly}
                 className={className}
                 placeholder={isDisabled ? "Enable toggle to fill" : placeholder}
+                maxLength={typedFieldLimit(type, fieldConfig.maxLength)}
+                showCount={fieldConfig.maxLength !== undefined}
               />
             )}
 

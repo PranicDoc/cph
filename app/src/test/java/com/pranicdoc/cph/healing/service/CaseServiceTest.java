@@ -84,6 +84,14 @@ class CaseServiceTest {
     @Mock private HealerRepository healerRepository;
     @Mock private com.pranicdoc.cph.auth.service.HealerCacheService healerService;
     @Mock private com.pranicdoc.cph.patient.service.PatientService patientService;
+    @Mock private com.pranicdoc.cph.common.http.StorageObjectReader storageObjectReader;
+    // The real service: it registers the after-commit publish on the synchronization this test opens.
+    @Spy  private com.pranicdoc.cph.common.util.TransactionService transactionService =
+            new com.pranicdoc.cph.common.util.TransactionService();
+
+    // Stale-approval dismissal on every case write (case review); verified in DismissalWritePathsTest.
+    @Mock
+    private com.pranicdoc.cph.review.service.ReviewDismissalService reviewDismissalService;
 
     @InjectMocks
     private CaseService caseService;
@@ -365,13 +373,19 @@ class CaseServiceTest {
         return buildUpdateRequest(caseId, "Test condition", medications, labFindings);
     }
 
+    /** One chief-complaint row with a valid duration, or a blank row when no problem is given. */
+    private static List<com.pranicdoc.cph.healing.dto.ChiefComplaintRequest> complaints(String problem) {
+        return List.of(new com.pranicdoc.cph.healing.dto.ChiefComplaintRequest(
+                null, problem, 3, com.pranicdoc.cph.common.enums.DurationUnit.MONTHS, null));
+    }
+
     private CaseUpdateRequest buildUpdateRequest(UUID caseId, String medicalCondition,
                                                  List<MedicationRequest> medications, List<String> labFindings) {
         HealingDetailsRequest healingDetailsRequest =
                 new HealingDetailsRequest("Test Protocol", "Test Book", "", null);
         return new CaseUpdateRequest(
                 caseId,
-                medicalCondition,
+                complaints(medicalCondition),
                 null,
                 healingDetailsRequest,
                 "Test Protocol",
@@ -626,6 +640,60 @@ class CaseServiceTest {
     }
 
     @Test
+    void closeCase_closureDateIsTheLatestSessionDate_notToday() {
+        UUID caseId = UUID.randomUUID();
+        HealingCase healingCase = buildCaseForClosure(caseId);
+        healingCase.getSessions().get(0).setSessionDate(LocalDate.of(2026, 3, 1));
+        healingCase.getSessions().add(HealingSession.builder().sessionNumber(5)
+                .sessionDate(LocalDate.of(2026, 3, 20)).build());
+        healingCase.getSessions().add(HealingSession.builder().sessionNumber(2)
+                .sessionDate(LocalDate.of(2026, 3, 10)).build());
+
+        caseService.closeCase(caseId, new CaseClosureRequest("Done", false));
+
+        assertEquals(LocalDate.of(2026, 3, 20), healingCase.getClosure().getClosureDate());
+        // healing count = the highest healer-entered session number (list order does not matter)
+        assertEquals(5, healingCase.getClosure().getHealingCount());
+    }
+
+    @Test
+    void closeCase_sendsTheFinalFeedbackRequestForTheHighestNumberedSession_whateverTheListOrder() {
+        UUID caseId = UUID.randomUUID();
+        HealingCase healingCase = buildCaseForClosure(caseId);
+        HealingSession highest = HealingSession.builder().sessionNumber(7)
+                .sessionDate(LocalDate.now()).build();
+        // Created in the order 1, 7, 5: after renumbering, the last row is not the latest session.
+        healingCase.getSessions().add(highest);
+        healingCase.getSessions().add(HealingSession.builder().sessionNumber(5)
+                .sessionDate(LocalDate.now()).build());
+
+        caseService.closeCase(caseId, new CaseClosureRequest("Done", false));
+
+        verify(notificationService).sendFinalFeedbackNotification(highest);
+    }
+
+    @Test
+    void closeCase_rejectsSessionsWithoutANumber_insteadOfFallingBackToTheRowCount() {
+        UUID caseId = UUID.randomUUID();
+        HealingCase healingCase = buildCaseForClosure(caseId);
+        healingCase.getSessions().get(0).setSessionNumber(null);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> caseService.closeCase(caseId, new CaseClosureRequest("Done", false)));
+    }
+
+    @Test
+    void closeCase_rejectsASessionWithoutADate() {
+        UUID caseId = UUID.randomUUID();
+        HealingCase healingCase = buildCaseForClosure(caseId);
+        healingCase.getSessions().get(0).setSessionDate(null);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> caseService.closeCase(caseId, new CaseClosureRequest("Done", false)));
+        verify(caseRepository, never()).save(any());
+    }
+
+    @Test
     void closeCase_whenClosureAlreadyExists_updatesInPlaceInsteadOfInserting() {
         UUID caseId = UUID.randomUUID();
         HealingCase healingCase = buildCaseForClosure(caseId);
@@ -647,7 +715,7 @@ class CaseServiceTest {
     }
 
     @Test
-    void closeCase_editingAClosedCase_keepsTheClosureDateAndDoesNotEmailThePatientAgain() {
+    void closeCase_editingAClosedCase_closureDateIsTheLastSessionDateAndDoesNotEmailThePatientAgain() {
         UUID caseId = UUID.randomUUID();
         HealingCase healingCase = buildCaseForClosure(caseId);
         healingCase.setStatus(CaseStatus.CLOSED);
@@ -658,7 +726,7 @@ class CaseServiceTest {
         caseService.closeCase(caseId, new CaseClosureRequest("Fully healed, typo fixed", false));
 
         assertEquals(CaseStatus.CLOSED, healingCase.getStatus());
-        assertEquals(closedOn, healingCase.getClosure().getClosureDate());
+        assertEquals(healingCase.getSessions().get(0).getSessionDate(), healingCase.getClosure().getClosureDate());
         assertEquals("Fully healed, typo fixed", healingCase.getClosure().getAdditionalComments());
         verify(notificationService, never()).sendFinalFeedbackNotification(any());
     }
@@ -837,4 +905,55 @@ class CaseServiceTest {
                 .build();
     }
 
+
+    @Test
+    void refreshClosureFromSessionsFollowsEditedSessionNumbersAndDates() {
+        com.pranicdoc.cph.healing.model.HealingCase healingCase = com.pranicdoc.cph.healing.model.HealingCase.builder().build();
+        com.pranicdoc.cph.healing.model.CaseClosure closure = com.pranicdoc.cph.healing.model.CaseClosure.builder()
+                .healingCase(healingCase).healingCount(4).closureDate(java.time.LocalDate.of(2026, 5, 4)).build();
+        healingCase.setClosure(closure);
+        java.util.List<com.pranicdoc.cph.healing.model.HealingSession> sessions = new java.util.ArrayList<>();
+        int[] numbers = {1, 3, 7, 5};
+        for (int i = 0; i < 4; i++) {
+            com.pranicdoc.cph.healing.model.HealingSession s = new com.pranicdoc.cph.healing.model.HealingSession();
+            s.setSessionNumber(numbers[i]);
+            s.setSessionDate(java.time.LocalDate.of(2026, 5, 1 + i));
+            sessions.add(s);
+        }
+        healingCase.setSessions(sessions);
+
+        caseService.refreshClosureFromSessions(healingCase);
+
+        org.junit.jupiter.api.Assertions.assertEquals(7, closure.getHealingCount());
+        org.junit.jupiter.api.Assertions.assertEquals(java.time.LocalDate.of(2026, 5, 4), closure.getClosureDate());
+    }
+
+    @Test
+    void downloadFile_returnsTheBytesFromTheStorageReader() {
+        when(storageObjectReader.read("pdf/a.pdf")).thenReturn(new byte[]{7});
+
+        assertArrayEquals(new byte[]{7}, caseService.downloadFile("pdf/a.pdf"));
+    }
+
+    @Test
+    void downloadFile_aNon200FromStorage_isNotFound() {
+        when(storageObjectReader.read("pdf/a.pdf"))
+                .thenThrow(com.pranicdoc.cph.common.http.StorageReadException.notOk(404));
+
+        assertThrows(com.pranicdoc.cph.common.exception.ResourceNotFoundException.class,
+                () -> caseService.downloadFile("pdf/a.pdf"));
+    }
+
+    @Test
+    void downloadFile_anIoErrorOrInterrupt_isAnIllegalStateWithTheOldMessages() {
+        when(storageObjectReader.read("pdf/io.pdf"))
+                .thenThrow(com.pranicdoc.cph.common.http.StorageReadException.io(new java.io.IOException("x")));
+        when(storageObjectReader.read("pdf/int.pdf"))
+                .thenThrow(com.pranicdoc.cph.common.http.StorageReadException.interrupted(new InterruptedException()));
+
+        assertEquals("Could not read the file from storage",
+                assertThrows(IllegalStateException.class, () -> caseService.downloadFile("pdf/io.pdf")).getMessage());
+        assertEquals("Interrupted while reading the file from storage",
+                assertThrows(IllegalStateException.class, () -> caseService.downloadFile("pdf/int.pdf")).getMessage());
+    }
 }

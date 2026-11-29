@@ -1,17 +1,14 @@
 import { FormSchema } from "../../components/DynamicFormEngine";
+import { TEXT_LIMITS } from "../../lib/textLimits";
 import { COMMON_SYMPTOMS } from "./sessionSchema";
+import { chiefComplaintMessage } from "./sessionValidation";
+import { caseSheetComplaintFields } from "./chiefComplaintFields";
 
 export const patientSessionSchema: FormSchema = [
+  ...caseSheetComplaintFields((_value, formValues) => chiefComplaintMessage(formValues)),
   {
-    fieldsContainerClassName: "grid grid-cols-1 md:grid-cols-2 gap-4 mt-4",
+    fieldsContainerClassName: "grid grid-cols-1 gap-4 mt-4",
     fields: [
-      {
-        name: "medicalCondition",
-        label: "Chief Complaint",
-        type: "textarea",
-        placeholder: "Please state the main ailment that will be treated...", // TODO add examples
-        required: true,
-      },
       {
         name: "labFindings",
         label: "Lab Findings",
@@ -25,6 +22,7 @@ export const patientSessionSchema: FormSchema = [
     fields: [
       {
         name: "symptoms",
+        maxLength: TEXT_LIMITS.symptomName,
         label: "Symptoms",
         type: "tag",
         placeholder: "Type to add symptoms...",
@@ -77,12 +75,14 @@ export const patientSessionSchema: FormSchema = [
     fields: [
       {
         name: "healingDetails.protocolName",
+        maxLength: TEXT_LIMITS.note,
         label: "Protocol Name",
         display: false,
         wrapperClassName: "col-span-1",
       },
       {
         name: "healingDetails.detailedProtocol",
+        maxLength: TEXT_LIMITS.mediumBox,
         label: "Marilltte Protocol",
         type: "textarea",
         display: false,
@@ -106,6 +106,7 @@ export const patientSessionSchema: FormSchema = [
     fields: [
       {
         name: "complementaryDetails",
+        maxLength: TEXT_LIMITS.explain,
         label: "Complementary Modalities (Treatments other than main doctor consulting)",
         type: "textarea",
         placeholder: "Example: Accupunture, Cupping, Osteopathy, Flower medicine...",
@@ -114,6 +115,7 @@ export const patientSessionSchema: FormSchema = [
       },
       {
         name: "infectiousDetails",
+        maxLength: TEXT_LIMITS.explain,
         label: "Infectious Illness",
         type: "textarea",
         placeholder: "Example: Cold...",

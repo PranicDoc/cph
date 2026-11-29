@@ -182,7 +182,7 @@ class CaseControllerAuthorizationTest {
     private static final String CLOSURE_JSON =
             "{\"additionalComments\":\"done\",\"isHealingContinued\":false}";
     private static final String PROTOCOL_UNDERSTANDING_JSON =
-            "{\"chakraSelections\":[{\"chakra\":\"HEART\",\"energisingColors\":[],\"cleansingColors\":[]}]}";
+            "{\"chakraSelections\":[{\"chakra\":\"HEART\",\"energisingColors\":[],\"cleansingColors\":[],\"reason\":\"Grief\"}]}";
     private static final String MANUAL_FEEDBACK_JSON =
             "{\"feedbackType\":\"INTERIM\",\"healingDate\":\"2026-01-01\",\"feedbackText\":\"Better\"}";
     static final String CASE_CREATE_JSON =
@@ -190,13 +190,13 @@ class CaseControllerAuthorizationTest {
     static final String CASE_UPDATE_JSON = "{}";
 
     private static final CaseResponse CASE_RESPONSE = new CaseResponse(
-            ROW_ID, PATIENT_ID, HEALER_ID, null, null, List.of(),
+            ROW_ID, PATIENT_ID, HEALER_ID, null, List.of(), null, List.of(),
             null, null, null, null, null, null, null,
             null, null, null, null, List.of(), List.of(), List.of(), null);
     private static final CaseSummaryResponse CASE_SUMMARY = new CaseSummaryResponse(
             "Test", "Patient", null, null, null, "1234567890", null,
-            ROW_ID, null, List.of(), null, null, null, null, null, null, null,
-            Instant.now(), null, List.of(), List.of(), List.of(), null);
+            ROW_ID, null, List.of(), List.of(), null, null, null, null, null, null, null,
+            Instant.now(), null, null, List.of(), List.of(), List.of(), null);
     private static final PageResponse<CaseResponse> CASE_PAGE =
             new PageResponse<>(List.of(), 0, 10, 0L, 0, true);
     private static final PageResponse<SymptomFeedbackDTO> SYMPTOM_FEEDBACK_PAGE =
@@ -310,10 +310,14 @@ class CaseControllerAuthorizationTest {
                         get(BASE + "/" + ROW_ID + "/protocol-understanding").cookie(accessCookie())),
                 spec("getProtocolUnderstandingPrefill", Resource.CASE, Operation.READ,
                         get(BASE + "/" + ROW_ID + "/protocol-understanding/prefill").cookie(accessCookie())),
+                spec("getUsualPicks", Resource.CASE, Operation.READ,
+                        get(BASE + "/" + ROW_ID + "/protocol-understanding/usual-picks").cookie(accessCookie())),
                 spec("saveManualFeedback", Resource.CASE, Operation.UPDATE,
                         post(BASE + "/" + ROW_ID + "/feedback")
                                 .contentType(MediaType.APPLICATION_JSON).content(MANUAL_FEEDBACK_JSON)
                                 .cookie(accessCookie())),
+                spec("getManualFeedback", Resource.CASE, Operation.READ,
+                        get(BASE + "/" + ROW_ID + "/feedback").cookie(accessCookie())),
                 spec("delete", Resource.CASE, Operation.DELETE,
                         delete(BASE + "/" + ROW_ID).cookie(accessCookie())),
                 spec("generatePdf", Resource.PDF, Operation.CREATE,
@@ -348,8 +352,8 @@ class CaseControllerAuthorizationTest {
     @Test
     void gatedEndpointsSourceSuppliesExactlyThe19GatedMethods() {
         assertThat(gatedEndpoints().count())
-                .as("the trio @MethodSource must supply exactly the 19 gated CaseController methods")
-                .isEqualTo(19L);
+                .as("the trio @MethodSource must supply exactly the 21 gated CaseController methods")
+                .isEqualTo(21L);
 
         assertThat(gatedEndpoints()
                 .map(a -> ((EndpointSpec) a.get()[0]).methodName())
@@ -358,7 +362,7 @@ class CaseControllerAuthorizationTest {
                 .containsExactlyInAnyOrder(
                         "getByPatientId", "addSymptom", "resolveSymptom", "addMedication", "signDeclaration",
                         "closeCase", "saveProtocolUnderstanding", "getProtocolUnderstanding",
-                        "getProtocolUnderstandingPrefill", "saveManualFeedback", "delete",
+                        "getProtocolUnderstandingPrefill", "getUsualPicks", "saveManualFeedback", "getManualFeedback", "delete",
                         "generatePdf", "getAllPdfs", "getDownloadLink", "getCaseSummary", "resendFeedback",
                         "updateCaseDetails", "getById", "getSymptomsForFeedback");
 
@@ -366,10 +370,10 @@ class CaseControllerAuthorizationTest {
                 .map(a -> ((EndpointSpec) a.get()[0]).resource())
                 .collect(Collectors.groupingBy(r -> r, Collectors.counting()));
         assertThat(byResource)
-                .as("CaseController's 19 gates must partition CASE 15 / PDF 3 / FEEDBACK 1 (plan 42-13) — a "
+                .as("CaseController's 21 gates must partition CASE 17 / PDF 3 / FEEDBACK 1 (plan 42-13) — a "
                         + "copy-paste that duplicates a CASE endpoint instead of covering getDownloadLink fails here")
                 .containsOnly(
-                        entry(Resource.CASE, 15L),
+                        entry(Resource.CASE, 17L),
                         entry(Resource.PDF, 3L),
                         entry(Resource.FEEDBACK, 1L));
     }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pranicdoc.common.dto.ChakraReadingSummarySnapshot;
 import com.pranicdoc.common.dto.ColorUsedSnapshot;
+import com.pranicdoc.cph.common.audit.Auditable;
 import com.pranicdoc.cph.common.enums.CaseStatus;
 import com.pranicdoc.cph.common.enums.ColorUsageType;
 import com.pranicdoc.cph.common.enums.ScanType;
@@ -12,6 +13,9 @@ import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import com.pranicdoc.cph.healing.dto.HealerProtocolUnderstandingRequest;
 import com.pranicdoc.cph.healing.dto.HealerProtocolUnderstandingRequest.ChakraColorSelection;
 import com.pranicdoc.cph.healing.dto.HealerProtocolUnderstandingRequest.ColorSelection;
+import com.pranicdoc.cph.healing.dto.UsualPicksResponse;
+import com.pranicdoc.cph.healing.dto.UsualPicksResponse.Pick;
+import com.pranicdoc.cph.healing.dto.UsualPicksResponse.Picks;
 import com.pranicdoc.cph.healing.model.*;
 import com.pranicdoc.cph.healing.repository.CaseRepository;
 import com.pranicdoc.cph.healing.repository.HealerProtocolUnderstandingRepository;
@@ -26,13 +30,18 @@ import com.pranicdoc.cph.masterdata.repository.PranaColorCatalogRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolCatalogRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolChakraColorRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolChakraRepository;
+import com.pranicdoc.cph.common.security.SecurityContextUtil;
+import com.pranicdoc.cph.review.service.ReviewDismissalService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.AccessDeniedException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -49,12 +58,15 @@ public class HealerProtocolUnderstandingService {
     private final ProtocolChakraColorRepository protocolChakraColorRepository;
     private final ChakraCatalogRepository chakraCatalogRepository;
     private final ObjectMapper objectMapper;
+    private final SecurityContextUtil securityContextUtil;
+    private final ReviewDismissalService reviewDismissalService;
 
     /**
      * Synchronous replacement for the old AFTER_COMMIT event-listener auto-generation.
      * Persists exactly what the healer picked in the closure form's color/property
      * selector, instead of deriving colors from ProtocolColorMapping master data.
      */
+    @Auditable(action = "SAVE_HEALER_PROTOCOL_UNDERSTANDING")
     @Transactional
     public void saveFromHealerSelection(UUID healingCaseId, HealerProtocolUnderstandingRequest request) {
         HealingCase healingCase = caseRepository.findById(healingCaseId)
@@ -75,7 +87,11 @@ public class HealerProtocolUnderstandingService {
         Map<String, List<ColorUsedSnapshot>> energisingColors = new LinkedHashMap<>();
         Map<String, List<ColorUsedSnapshot>> cleansingColors = new LinkedHashMap<>();
 
+        Map<String, String> chakraReasons = new LinkedHashMap<>();
         for (ChakraColorSelection selection : request.chakraSelections()) {
+            if (selection.reason() != null && !selection.reason().isBlank()) {
+                chakraReasons.put(selection.chakra(), selection.reason().trim());
+            }
             energisingColors.put(selection.chakra(), toColorSnapshots(selection.energisingColors(), energisingByName));
             cleansingColors.put(selection.chakra(), toColorSnapshots(selection.cleansingColors(), cleansingByName));
         }
@@ -98,8 +114,10 @@ public class HealerProtocolUnderstandingService {
         hpu.setCleansingColorsJson(serialize(cleansingColors));
         hpu.setEnergisingColorsJson(serialize(energisingColors));
         hpu.setChakraReadingsJson(serialize(chakraReadings));
+        hpu.setChakraReasonsJson(serialize(chakraReasons));
 
         hpuRepository.save(hpu);
+        reviewDismissalService.onCaseModified(healingCaseId, "Chakras and colours edited");
     }
 
     /**
@@ -120,24 +138,86 @@ public class HealerProtocolUnderstandingService {
         Map<String, List<ColorUsedSnapshot>> energisingColors = deserializeColors(hpu.getEnergisingColorsJson());
         Map<String, List<ColorUsedSnapshot>> cleansingColors = deserializeColors(hpu.getCleansingColorsJson());
 
+        Map<String, String> chakraReasons = deserializeReasons(hpu.getChakraReasonsJson());
         Set<String> chakraNames = new LinkedHashSet<>();
         chakraNames.addAll(energisingColors.keySet());
         chakraNames.addAll(cleansingColors.keySet());
+        chakraNames.addAll(chakraReasons.keySet());
 
         List<ChakraColorSelection> chakraSelections = chakraNames.stream()
                 .map(chakra -> new ChakraColorSelection(
                         chakra,
                         toColorSelections(energisingColors.get(chakra)),
-                        toColorSelections(cleansingColors.get(chakra))))
+                        toColorSelections(cleansingColors.get(chakra)),
+                        chakraReasons.get(chakra)))
                 .toList();
 
         return new HealerProtocolUnderstandingRequest(chakraSelections);
     }
 
+    private static final int USUAL_PICKS_LIMIT = 4;
+    private static final int USUAL_PICKS_MAX_CASES = 200;
+
+    /**
+     * The case healer's most-used (colour, first property) pairs per category from their OTHER
+     * cases' saved understandings, overall and per chakra (name as stored); at most four each.
+     */
+    @Transactional(readOnly = true)
+    public UsualPicksResponse getUsualPicks(UUID healingCaseId) {
+        HealingCase healingCase = caseRepository.findById(healingCaseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Healing case not found for id %s"
+                        .formatted(healingCaseId)));
+        if (!healingCase.getHealerId().equals(securityContextUtil.getCurrentHealerId())) {
+            throw new AccessDeniedException("Case does not belong to you");
+        }
+        var others = hpuRepository.findColorsByHealerIdExcludingCase(
+                healingCase.getHealerId(), healingCaseId, PageRequest.of(0, USUAL_PICKS_MAX_CASES));
+
+        // Picks are collected under their chakra and under "" (all chakras), duplicates kept to count them.
+        Map<String, List<Pick>> cleansing = new LinkedHashMap<>();
+        Map<String, List<Pick>> energising = new LinkedHashMap<>();
+        for (var hpu : others) {
+            collectPicks(deserializeColors(hpu.cleansingColorsJson()), cleansing);
+            collectPicks(deserializeColors(hpu.energisingColorsJson()), energising);
+        }
+        Set<String> chakras = new LinkedHashSet<>(cleansing.keySet());
+        chakras.addAll(energising.keySet());
+        chakras.remove("");
+        Map<String, Picks> byChakra = new LinkedHashMap<>();
+        chakras.forEach(c -> byChakra.put(c, new Picks(rank(cleansing.get(c)), rank(energising.get(c)))));
+        return new UsualPicksResponse(new Picks(rank(cleansing.get("")), rank(energising.get(""))), byChakra);
+    }
+
+    private static void collectPicks(Map<String, List<ColorUsedSnapshot>> colors, Map<String, List<Pick>> into) {
+        colors.forEach((chakra, snapshots) -> {
+            if (snapshots == null) return;
+            for (ColorUsedSnapshot s : snapshots) {
+                if (s.colorName() == null || s.colorName().isBlank()) continue;
+                String props = s.properties();
+                Pick pick = new Pick(s.colorName(), props == null || props.isBlank() ? null : props.split(", ")[0]);
+                into.computeIfAbsent(chakra, k -> new ArrayList<>()).add(pick);
+                into.computeIfAbsent("", k -> new ArrayList<>()).add(pick);
+            }
+        });
+    }
+
+    private static List<Pick> rank(List<Pick> picks) {
+        if (picks == null) return List.of();
+        return picks.stream()
+                .collect(Collectors.groupingBy(p -> p, Collectors.counting()))
+                .entrySet().stream()
+                .sorted(Map.Entry.<Pick, Long>comparingByValue().reversed()
+                        .thenComparing(e -> e.getKey().color())
+                        .thenComparing(e -> Objects.toString(e.getKey().property(), "")))
+                .limit(USUAL_PICKS_LIMIT)
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
     /**
      * Pre-fill for the closure form: for each chakra scanned in this case, the cleansing and
-     * energising colors the case's protocol(s) prescribe for that chakra in master data, with
-     * properties left empty for the healer to pick. A chakra the protocols do not cover, or a
+     * energising colors the case's protocol(s) prescribe for that chakra in master data. Colors
+     * come back with no properties selected: the healer picks those. A chakra the protocols do not cover, or a
      * case whose protocols have no chakra/color data, comes back with empty lists, and the
      * form falls back to manual selection.
      */
@@ -158,8 +238,9 @@ public class HealerProtocolUnderstandingService {
                             colorsByChakra.getOrDefault(normalizeChakraName(chakra), Map.of());
                     return new ChakraColorSelection(
                             chakra,
-                            toUnselectedColors(colors.get(ColorUsageType.ENERGISING)),
-                            toUnselectedColors(colors.get(ColorUsageType.CLEANSING)));
+                            toDefaultColors(colors.get(ColorUsageType.ENERGISING)),
+                            toDefaultColors(colors.get(ColorUsageType.CLEANSING)),
+                            null);
                 })
                 .toList();
         return new HealerProtocolUnderstandingRequest(prefill);
@@ -167,8 +248,9 @@ public class HealerProtocolUnderstandingService {
 
     /**
      * Normalized chakra name -> usage -> color names, merged across every protocol named on the
-     * case (HealingDetails.protocolName is a comma-joined list of catalog names). Only system rows
-     * and the case healer's own rows count.
+     * case (HealingDetails.protocolName is a comma-joined list of catalog names). A catalog protocol
+     * counts only when its page is among the case's pages for its book. Only system rows and the
+     * case healer's own rows count.
      */
     private Map<String, Map<ColorUsageType, Set<String>>> protocolColorsByChakra(HealingCase healingCase, UUID healerId) {
         HealingDetails details = healingCase.getHealingDetails();
@@ -182,6 +264,7 @@ public class HealerProtocolUnderstandingService {
         List<UUID> protocolIds = protocolCatalogRepository.findByHealerIdIsNullOrHealerId(healerId)
                 .stream()
                 .filter(p -> p.getName() != null && protocolNames.contains(p.getName().trim().toLowerCase(Locale.ROOT)))
+                .filter(p -> isOnCasePages(p, healingCase))
                 .map(ProtocolCatalog::getId)
                 .toList();
         if (protocolIds.isEmpty()) return Map.of();
@@ -220,6 +303,17 @@ public class HealerProtocolUnderstandingService {
         return result;
     }
 
+    /** Mirrors BOOK_FIELD_MAP in ui/src/pages/Session.tsx; any other book counts as the basic one. */
+    private static final Map<String, Function<HealingCase, String>> BOOK_PAGES = Map.of(
+            "Advanced Pranic Healing", HealingCase::getAdvancedBookPg,
+            "Pranic Psychotherapy", HealingCase::getPsychotherapyPg);
+
+    private static boolean isOnCasePages(ProtocolCatalog protocol, HealingCase healingCase) {
+        String pages = BOOK_PAGES.getOrDefault(protocol.getSourceBook(), HealingCase::getBasicBookPg).apply(healingCase);
+        if (pages == null || protocol.getPageNumber() == null) return false;
+        return Arrays.stream(pages.split(",")).map(String::trim).anyMatch(String.valueOf(protocol.getPageNumber())::equals);
+    }
+
     /** "Solar Plexus Chakra", "solar plexus" and " Solar  Plexus " all match one another. */
     static String normalizeChakraName(String name) {
         String normalized = name.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
@@ -228,7 +322,8 @@ public class HealerProtocolUnderstandingService {
                 : normalized;
     }
 
-    private static List<ColorSelection> toUnselectedColors(Set<String> colorNames) {
+    /** Each color with no properties selected: the healer picks those. */
+    private static List<ColorSelection> toDefaultColors(Set<String> colorNames) {
         if (colorNames == null || colorNames.isEmpty()) return Collections.emptyList();
         return colorNames.stream().map(name -> new ColorSelection(name, List.of())).toList();
     }
@@ -242,6 +337,16 @@ public class HealerProtocolUnderstandingService {
             });
         } catch (Exception e) {
             log.warn("Failed to deserialize colors JSON", e);
+            return Collections.emptyMap();
+        }
+    }
+
+    public Map<String, String> deserializeReasons(String json) {
+        if (json == null || json.isBlank()) return Collections.emptyMap();
+        try {
+            return objectMapper.readValue(json, new TypeReference<>() {});
+        } catch (Exception e) {
+            log.warn("Failed to deserialize chakra reasons JSON", e);
             return Collections.emptyMap();
         }
     }
@@ -303,8 +408,8 @@ public class HealerProtocolUnderstandingService {
                 .filter(s -> s.getScanType() == ScanType.PRE)
                 .findFirst()
                 .map(scan -> scan.getReadings().stream()
-                        .collect(Collectors.toMap(ChakraReading::getChakraId, r -> r)))
-                .orElse(Collections.emptyMap());
+                        .collect(Collectors.toMap(ChakraReading::getChakraId, r -> r, (a, b) -> a, LinkedHashMap::new)))
+                .orElse(new LinkedHashMap<>());
 
         Map<UUID, ChakraReading> postMap = session.getScans().stream()
                 .filter(s -> s.getScanType() == ScanType.POST)

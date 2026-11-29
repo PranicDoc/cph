@@ -7,8 +7,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Session from "./Session";
 import api from "../lib/axios";
 import { buildSessionSchema } from "./schemas/sessionSchema";
-import { splitClosureComments } from "./Closure";
+import { splitClosureComments } from "@/hooks/useCaseClosure";
 
+vi.mock("../hooks/useCaseReviewEnabled", () => ({ useCaseReviewEnabled: () => true }));
 vi.mock("../lib/axios", () => ({
   default: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn() },
 }));
@@ -22,8 +23,10 @@ vi.mock("../context/PatientContext", () => ({
   usePatient: () => ({ selectPatient: vi.fn(), selectedPatient: null }),
 }));
 
+// The protocol catalog loads on its own; a test can make it arrive late by changing this and rerendering.
+const catalog = vi.hoisted(() => ({ protocols: [] as unknown[] }));
 vi.mock("../hooks/admin/useMasterData", () => ({
-  useProtocols: () => ({ data: [] }),
+  useProtocols: () => ({ data: catalog.protocols }),
 }));
 
 // The wizard itself is covered elsewhere; here we only check which session it is opened with.
@@ -46,7 +49,8 @@ const caseWithStatus = (status: string) => ({
   id: "case-1",
   patientId: "patient-1",
   status,
-  medicalCondition: "Neck pain",
+  medicalCondition: "Neck pain since 5 days",
+  chiefComplaints: [{ id: "cc-1", problem: "Neck pain", durationValue: 5, durationUnit: "DAYS" }],
   symptoms: [],
   medications: [],
   labFindings: [],
@@ -56,13 +60,33 @@ const caseWithStatus = (status: string) => ({
 
 function renderSession() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const tree = () => (
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={["/session/case-1"]}>
         <Session />
       </MemoryRouter>
     </QueryClientProvider>
   );
+  const result = render(tree());
+  return { ...result, rerenderSession: () => result.rerender(tree()) };
+}
+
+/** The Save button is on the last step of the case details. */
+async function save(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: /3\s*lab findings and more/i }));
+  await user.click(screen.getByRole("button", { name: /^save$/i }));
+}
+
+/** The JSON part of the case PATCH sent last. */
+async function lastPatchPayload(): Promise<Record<string, unknown>> {
+  const form = (api.patch as Mock).mock.calls.at(-1)![1] as FormData;
+  const blob = form.get("data") as Blob;
+  const text = await new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.readAsText(blob);
+  });
+  return JSON.parse(text);
 }
 
 describe("Session: a case can be edited on any status", () => {
@@ -96,8 +120,92 @@ describe("Session: a case can be edited on any status", () => {
   });
 });
 
-describe("Session: saving case details", () => {
+describe("Session: an approved case asks before it is edited", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  const POPUP = "This case is approved. Editing it will dismiss the approval and you will need a new review.";
+
+  function mockApproved() {
+    (api.get as Mock).mockImplementation((url: string) =>
+      url === "/api/v1/reviews/case-statuses"
+        ? Promise.resolve({ data: [{ caseId: "case-1", status: "APPROVED", eligible: true, latestRevisionNo: 1 }] })
+        : Promise.resolve({ data: caseWithStatus("CLOSED") })
+    );
+  }
+
+  it("the edit pencil and a past session's Edit show the popup; Cancel keeps the case as it is", async () => {
+    const user = userEvent.setup();
+    mockApproved();
+    renderSession();
+    await screen.findByRole("button", { name: /edit session/i });
+    await vi.waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith("/api/v1/reviews/case-statuses", { params: { caseIds: "case-1" } })
+    );
+    // Let the status answer settle into the query before clicking.
+    await new Promise((r) => setTimeout(r, 0));
+
+    await user.click(screen.getByRole("button", { name: /edit session/i }));
+    expect(await screen.findByText(POPUP)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    // Still the read-only view: the pencil is there, no form was opened.
+    expect(await screen.findByRole("button", { name: /edit session/i })).toBeInTheDocument();
+
+    await user.click(screen.getByText("Session 1"));
+    await user.click(screen.getByRole("button", { name: /^edit$/i }));
+    expect(await screen.findByText(POPUP)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit and dismiss approval" }));
+    expect(await screen.findByText("wizard for session-1")).toBeInTheDocument();
+  });
+});
+
+describe("Session: saving case details", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    catalog.protocols = [];
+  });
+
+  it("keeps the protocol's book page when the catalog loads after the case and the case is edited", async () => {
+    // Prod, 10 Nov: a closed case was edited only to add a complementary treatment, but the save sent
+    // advancedBookPg "" because the edit pencil restored a protocol selection built before the catalog loaded.
+    const user = userEvent.setup();
+    (api.get as Mock).mockResolvedValue({ data: caseWithStatus("CLOSED") });
+    (api.patch as Mock).mockResolvedValue({ data: caseWithStatus("CLOSED") });
+    const { rerenderSession } = renderSession();
+    await screen.findByRole("button", { name: /edit session/i });
+
+    catalog.protocols = [
+      { id: "p-headache", name: "Headache", sourceBook: "Advanced Pranic Healing", pageNumber: 77, protocolType: "PROTOCOL" },
+    ];
+    rerenderSession();
+
+    await user.click(screen.getByRole("button", { name: /edit session/i }));
+    await save(user);
+
+    expect(api.patch).toHaveBeenCalled();
+    const payload = await lastPatchPayload();
+    expect(payload.advancedBookPg).toBe("77");
+    expect((payload.healingDetails as { protocolName: string }).protocolName).toBe("Headache");
+  });
+
+  it("keeps the protocol's book page after editing is cancelled and started again", async () => {
+    const user = userEvent.setup();
+    (api.get as Mock).mockResolvedValue({ data: caseWithStatus("CLOSED") });
+    (api.patch as Mock).mockResolvedValue({ data: caseWithStatus("CLOSED") });
+    const { rerenderSession } = renderSession();
+    await screen.findByRole("button", { name: /edit session/i });
+
+    catalog.protocols = [
+      { id: "p-headache", name: "Headache", sourceBook: "Advanced Pranic Healing", pageNumber: 77, protocolType: "PROTOCOL" },
+    ];
+    rerenderSession();
+
+    await user.click(screen.getByRole("button", { name: /edit session/i }));
+    await user.click(screen.getByRole("button", { name: /cancel/i }));
+    await user.click(screen.getByRole("button", { name: /edit session/i }));
+    await save(user);
+
+    expect((await lastPatchPayload()).advancedBookPg).toBe("77");
+  });
 
   it("Save stores the details and returns to the view, which offers the next step", async () => {
     const user = userEvent.setup();
@@ -106,7 +214,7 @@ describe("Session: saving case details", () => {
     renderSession();
 
     await user.click(await screen.findByRole("button", { name: /edit session/i }));
-    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await save(user);
 
     expect(api.patch).toHaveBeenCalledWith("/api/v1/cases", expect.any(FormData), expect.anything());
     expect(await screen.findByRole("button", { name: /proceed to session/i })).toBeInTheDocument();
@@ -120,9 +228,9 @@ describe("Session: saving case details", () => {
     renderSession();
 
     await user.click(await screen.findByRole("button", { name: /edit session/i }));
-    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await save(user);
 
-    expect(await screen.findByRole("button", { name: /^save$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^save$/i })).toBeVisible();
     expect(screen.queryByRole("button", { name: /proceed to session/i })).not.toBeInTheDocument();
   });
 });

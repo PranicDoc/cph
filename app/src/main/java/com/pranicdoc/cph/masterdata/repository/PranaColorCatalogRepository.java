@@ -1,5 +1,7 @@
 package com.pranicdoc.cph.masterdata.repository;
 
+import java.util.Collection;
+import org.springframework.data.repository.query.Param;
 import com.pranicdoc.cph.common.enums.ColorUsageType;
 import com.pranicdoc.cph.masterdata.model.PranaColorCatalog;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,7 +16,8 @@ import java.util.UUID;
 @Repository
 public interface PranaColorCatalogRepository extends JpaRepository<PranaColorCatalog, UUID> {
 
-    Optional<PranaColorCatalog> findByCode(String code);
+    /** A code may exist once per category (V56), so this returns the first match, CLEANSING before ENERGISING. */
+    Optional<PranaColorCatalog> findFirstByCodeOrderByCategoryAsc(String code);
 
     /** Name-based lookup for import-time resolve-or-backfill (source files carry display names, not codes). */
     Optional<PranaColorCatalog> findByNameIgnoreCase(String name);
@@ -23,6 +26,11 @@ public interface PranaColorCatalogRepository extends JpaRepository<PranaColorCat
     boolean existsByNameIgnoreCaseAndCategory(String name, ColorUsageType category);
 
     boolean existsByNameIgnoreCaseAndCategoryAndIdNot(String name, ColorUsageType category, UUID id);
+
+    /** The uq_prana_color_catalog_code_category pair. */
+    boolean existsByCodeIgnoreCaseAndCategoryAndIdNot(String code, ColorUsageType category, UUID id);
+
+    boolean existsByCodeIgnoreCaseAndCategory(String code, ColorUsageType category);
 
     /** System colors (healerId is null) */
     List<PranaColorCatalog> findByHealerIdIsNull();
@@ -45,4 +53,10 @@ public interface PranaColorCatalogRepository extends JpaRepository<PranaColorCat
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "DELETE FROM prana_color_catalog_properties", nativeQuery = true)
     int hardDeleteAllProperties();
+
+    // --- erase / purge (native: must also see soft-deleted rows and the _aud shadow tables) ---
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "UPDATE prana_color_catalog SET healer_id = :heir WHERE healer_id = :healerId", nativeQuery = true)
+    int handOver(@Param("healerId") UUID healerId, @Param("heir") UUID heir);
 }

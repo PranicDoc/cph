@@ -67,7 +67,7 @@ class HealerProtocolUnderstandingPrefillTest {
 
     private final ChakraCatalog solarPlexus = chakra("Solar Plexus Chakra");
     private final ChakraCatalog spleen = chakra("Spleen Chakra");
-    private final PranaColorCatalog green = color("Light Whitish Green");
+    private final PranaColorCatalog green = color("Light Whitish Green", "Breaking down diseased energy", "Decongesting");
     private final PranaColorCatalog violet = color("Light Whitish Violet");
     private final PranaColorCatalog orange = color("Light Whitish Orange");
 
@@ -75,7 +75,8 @@ class HealerProtocolUnderstandingPrefillTest {
     void setUp() {
         service = new HealerProtocolUnderstandingService(caseRepository, hpuRepository, pranaColorCatalogRepository,
                 sessionRepository, protocolCatalogRepository, protocolChakraRepository, protocolChakraColorRepository,
-                chakraCatalogRepository, new ObjectMapper());
+                chakraCatalogRepository, new ObjectMapper(), null,
+                org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
         healingCase.setId(caseId);
         healingCase.setHealerId(healerId);
         lenient().when(caseRepository.findById(caseId)).thenReturn(Optional.of(healingCase));
@@ -88,6 +89,7 @@ class HealerProtocolUnderstandingPrefillTest {
     @Test
     void fillsScannedChakrasFromEveryNamedProtocol_matchingChakraNamesLoosely() {
         withProtocolNames("Fever, Cough");
+        healingCase.setBasicBookPg("10, 11");
         ProtocolCatalog fever = protocol("Fever");
         ProtocolCatalog cough = protocol("cough");
         when(protocolCatalogRepository.findByHealerIdIsNullOrHealerId(healerId))
@@ -109,8 +111,6 @@ class HealerProtocolUnderstandingPrefillTest {
         ChakraColorSelection solar = byChakra.get("solar plexus");
         assertEquals(List.of("Light Whitish Violet"), names(solar.energisingColors()));
         assertEquals(List.of("Light Whitish Green", "Light Whitish Orange"), names(solar.cleansingColors()));
-        assertTrue(solar.cleansingColors().stream().allMatch(c -> c.properties().isEmpty()),
-                "properties are left for the healer to pick");
         assertTrue(byChakra.get("Navel").energisingColors().isEmpty());
         assertTrue(byChakra.get("Navel").cleansingColors().isEmpty());
     }
@@ -118,6 +118,7 @@ class HealerProtocolUnderstandingPrefillTest {
     @Test
     void ignoresAnotherHealersLinksOnTheSameProtocol() {
         withProtocolNames("Fever");
+        healingCase.setBasicBookPg("10");
         ProtocolCatalog fever = protocol("Fever");
         when(protocolCatalogRepository.findByHealerIdIsNullOrHealerId(healerId)).thenReturn(List.of(fever));
         ProtocolChakra theirs = link(fever, spleen, otherHealerId);
@@ -129,6 +130,58 @@ class HealerProtocolUnderstandingPrefillTest {
         assertTrue(spleenRow.energisingColors().isEmpty());
         assertTrue(spleenRow.cleansingColors().isEmpty());
         verifyNoInteractions(protocolChakraColorRepository);
+    }
+
+    @Test
+    void sameNameDifferentBook_onlyMatchingBookContributes() {
+        withProtocolNames("Fever");
+        healingCase.setAdvancedBookPg("7");
+        ProtocolCatalog basicFever = protocol("Fever", "The Ancient Science and Art of Pranic Healing", 7);
+        ProtocolCatalog advancedFever = protocol("Fever", "Advanced Pranic Healing", 7);
+        when(protocolCatalogRepository.findByHealerIdIsNullOrHealerId(healerId))
+                .thenReturn(List.of(basicFever, advancedFever));
+        ProtocolChakra advancedLink = link(advancedFever, spleen, null);
+        when(protocolChakraRepository.findByProtocol_IdIn(List.of(advancedFever.getId())))
+                .thenReturn(List.of(advancedLink));
+        when(protocolChakraColorRepository.findByProtocolChakra_IdIn(anyList())).thenReturn(List.of(
+                linkColor(advancedLink, violet, ColorUsageType.CLEANSING)));
+        scanned("Spleen Chakra");
+
+        ChakraColorSelection spleenRow = prefillByChakra().get("Spleen Chakra");
+
+        assertEquals(List.of("Light Whitish Violet"), names(spleenRow.cleansingColors()));
+    }
+
+    @Test
+    void pageNotInCaseBookList_ignored() {
+        withProtocolNames("Fever");
+        healingCase.setBasicBookPg("10, 12");
+        when(protocolCatalogRepository.findByHealerIdIsNullOrHealerId(healerId))
+                .thenReturn(List.of(protocol("Fever", "The Ancient Science and Art of Pranic Healing", 11)));
+        scanned("Spleen Chakra");
+
+        ChakraColorSelection spleenRow = prefillByChakra().get("Spleen Chakra");
+
+        assertTrue(spleenRow.cleansingColors().isEmpty());
+        verifyNoInteractions(protocolChakraRepository, protocolChakraColorRepository);
+    }
+
+    @Test
+    void prefillLeavesPropertiesEmpty() {
+        withProtocolNames("Fever");
+        healingCase.setBasicBookPg("10");
+        ProtocolCatalog fever = protocol("Fever");
+        when(protocolCatalogRepository.findByHealerIdIsNullOrHealerId(healerId)).thenReturn(List.of(fever));
+        ProtocolChakra feverSpleen = link(fever, spleen, null);
+        when(protocolChakraRepository.findByProtocol_IdIn(anyList())).thenReturn(List.of(feverSpleen));
+        when(protocolChakraColorRepository.findByProtocolChakra_IdIn(anyList())).thenReturn(List.of(
+                linkColor(feverSpleen, green, ColorUsageType.CLEANSING)));
+        scanned("Spleen Chakra");
+
+        ColorSelection prefilled = prefillByChakra().get("Spleen Chakra").cleansingColors().get(0);
+
+        assertEquals("Light Whitish Green", prefilled.color());
+        assertTrue(prefilled.properties().isEmpty());
     }
 
     @Test
@@ -177,17 +230,24 @@ class HealerProtocolUnderstandingPrefillTest {
         return c;
     }
 
-    private static PranaColorCatalog color(String name) {
+    private static PranaColorCatalog color(String name, String... properties) {
         PranaColorCatalog c = new PranaColorCatalog();
         c.setId(UUID.randomUUID());
         c.setName(name);
+        c.setProperties(new java.util.ArrayList<>(List.of(properties)));
         return c;
     }
 
     private static ProtocolCatalog protocol(String name) {
+        return protocol(name, "The Ancient Science and Art of Pranic Healing", 10);
+    }
+
+    private static ProtocolCatalog protocol(String name, String book, int page) {
         ProtocolCatalog p = new ProtocolCatalog();
         p.setId(UUID.randomUUID());
         p.setName(name);
+        p.setSourceBook(book);
+        p.setPageNumber(page);
         return p;
     }
 

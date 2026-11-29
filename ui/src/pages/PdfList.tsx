@@ -6,8 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Search, Download } from "lucide-react";
+import { toast } from "sonner";
 import api from "../lib/axios";
 import { useUiVersion } from "../ui-version";
+import { saveAndViewFile } from "../lib/saveAndViewFile";
+import { useEventStream } from "../hooks/useEventStream";
+import { useCaseReviewStatuses } from "../hooks/useCaseReviewStatuses";
+import { ReviewStatusBadge } from "./reviews/ReviewStatusBadge";
+import { SubmitForReviewButton } from "./reviews/SubmitForReviewButton";
 
 type PDFJob = ComputedPatient & {
   healingCaseId: string;
@@ -49,13 +55,33 @@ export function PdfList() {
     });
   }, [pdfJobs, patients]);
 
+  // Latest request wins, separately for resets (first page) and appends (load more): a slower, older
+  // response must not overwrite a newer one; a reset always supersedes appends, and no append may
+  // start (or land) while a reset is in flight, so a load-more never lands on a pre-reset list.
+  const resetSeq = useRef(0);
+  const appendSeq = useRef(0);
+  const resetInFlight = useRef(false);
+
   const fetchPdfRecords = async (
     cursor: string | null = null,
     searchQuery: string = "",
     isReset: boolean = false
   ) => {
-    if (isReset) setIsLoading(true);
-    else setIsFetchingMore(true);
+    if (!isReset && resetInFlight.current) return;
+    if (isReset) {
+      resetSeq.current += 1;
+      appendSeq.current += 1;
+      resetInFlight.current = true;
+      setIsLoading(true);
+      setIsFetchingMore(false);
+    } else {
+      appendSeq.current += 1;
+      setIsFetchingMore(true);
+    }
+    const resetId = resetSeq.current;
+    const appendId = appendSeq.current;
+    const isCurrent = () =>
+      resetId === resetSeq.current && (isReset || appendId === appendSeq.current);
 
     try {
       const params = new URLSearchParams({ limit: "10" });
@@ -65,6 +91,7 @@ export function PdfList() {
       const response = await api.get(
         `/api/v1/cases/pdfs?${params.toString()}`
       );
+      if (!isCurrent()) return;
       const result = response.data.data;
       const newItems = result.content || [];
       setPdfJobs((prev) => (isReset ? newItems : [...prev, ...newItems]));
@@ -73,16 +100,28 @@ export function PdfList() {
       setScrollPosition(nextCursor);
       setHasMore(newItems.length > 0 && nextCursor !== null);
     } catch (error) {
+      if (!isCurrent()) return;
       console.error("Failed to fetch PDF records:", error);
     } finally {
-      setIsLoading(false);
-      setIsFetchingMore(false);
+      if (isCurrent()) {
+        if (isReset) {
+          resetInFlight.current = false;
+          setIsLoading(false);
+        } else {
+          setIsFetchingMore(false);
+        }
+      }
     }
   };
 
   useEffect(() => {
     fetchPdfRecords(null, "", true);
   }, []);
+
+  // A finished PDF shows up without a refresh; the list reloads from the top with the current search.
+  useEventStream(undefined, () => {
+    fetchPdfRecords(null, searchTerm, true);
+  });
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -118,6 +157,8 @@ export function PdfList() {
   );
 
   const handleDownloadPdf = async (record: PDFJob) => {
+    // Opened now, inside the tap: a tab opened after the awaits below would be blocked on phones.
+    const tab = window.open("", "_blank");
     try {
       let presignedUrl = "";
       const now = Date.now();
@@ -153,20 +194,23 @@ export function PdfList() {
         };
       }
 
-      // 3. Trigger the file download
-      const link = document.createElement("a");
-      link.href = presignedUrl;
+      // 3. Save it to the device and show it
       const fileName = `${record.fullName.replace(/\s+/g, "_")}_Case.pdf`;
-      link.setAttribute("download", fileName);
-      link.target = "_blank";
-
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      await saveAndViewFile(tab, record.fileUrl, presignedUrl, fileName);
     } catch (error) {
+      try {
+        if (tab && tab.location.href === "about:blank") tab.close(); // never got a page
+      } catch {
+        // it already shows the file (another origin): leave it open
+      }
+      toast.error("Could not download the PDF. Please try again.");
       console.error("Failed to generate or download PDF:", error);
     }
   };
+
+  // Empty (and nothing is asked for) while case review is off.
+  const caseIds = useMemo(() => pdfJobs.map((job) => job.healingCaseId), [pdfJobs]);
+  const { data: reviewStatuses } = useCaseReviewStatuses(caseIds, { scope: "pdf-list" });
 
   // --- Table Configuration ---
 
@@ -192,11 +236,14 @@ export function PdfList() {
     }),
     columnHelper.display({
       id: "actions",
-      header: () => <div className="text-right">Download PDF</div>,
+      header: () => <div className="text-right">{reviewStatuses ? "Actions" : "Download PDF"}</div>,
       cell: (info) => {
         const record = info.row.original;
+        const review = reviewStatuses?.[record.healingCaseId];
         return (
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {review && <ReviewStatusBadge status={review.status} />}
+            {review?.eligible && <SubmitForReviewButton caseId={record.healingCaseId} status={review.status} />}
             <Button onClick={() => handleDownloadPdf(record)}>
               <Download className="w-4 h-4" />
               Download

@@ -2,6 +2,8 @@ package com.pranicdoc.cph.auth.service;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
@@ -17,6 +19,15 @@ class HealerCacheServiceCacheNamesTest {
         String[] name = implClass().getMethod("getName", UUID.class).getAnnotation(Cacheable.class).value();
 
         assertThat(name).isNotEmpty().doesNotContainAnyElementsOf(java.util.List.of(email));
+    }
+
+    // REQUIRES_NEW needs a second pooled connection while the request holds one; under load that starves
+    // the pool (AuditPoolDeadlockTest). The cold-cache case is handled by warming in JwtAuthFilter instead.
+    @Test
+    void emailLookupDoesNotOpenASecondConnection() throws NoSuchMethodException {
+        Transactional tx = implClass().getMethod("getEmail", UUID.class).getAnnotation(Transactional.class);
+
+        assertThat(tx == null || tx.propagation() != Propagation.REQUIRES_NEW).isTrue();
     }
 
     private static Class<?> implClass() {

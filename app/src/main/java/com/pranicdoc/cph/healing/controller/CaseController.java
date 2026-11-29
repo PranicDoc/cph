@@ -166,6 +166,13 @@ public class CaseController {
         return ResponseEntity.ok(healerProtocolUnderstandingService.getProtocolPrefill(id));
     }
 
+    // Same CASE:READ gate: the healer's most-used colour/property pairs from their other cases.
+    @PreAuthorize("@rbacAuthz.hasPermission('CASE','READ')")
+    @GetMapping("/{id}/protocol-understanding/usual-picks")
+    public ResponseEntity<UsualPicksResponse> getUsualPicks(@PathVariable UUID id) {
+        return ResponseEntity.ok(healerProtocolUnderstandingService.getUsualPicks(id));
+    }
+
     @PreAuthorize("@rbacAuthz.hasPermission('CASE','DELETE')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
@@ -187,7 +194,7 @@ public class CaseController {
     @PreAuthorize("@rbacAuthz.hasPermission('CASE','UPDATE')")
     @PatchMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<CaseResponse> updateCaseDetails(
-            @RequestPart("data") CaseUpdateRequest caseUpdateRequest,
+            @Valid @RequestPart("data") CaseUpdateRequest caseUpdateRequest,
             @RequestPart(value = "labFindings", required = false) List<MultipartFile> labFindings) {
         return ResponseEntity.ok(caseService.updateCaseDetails(caseUpdateRequest, labFindings));
     }
@@ -205,7 +212,7 @@ public class CaseController {
      */
     @PatchMapping(path = "/self-service", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<CaseResponse> updateCaseDetailsSelfService(
-            @RequestPart("data") CaseUpdateRequest caseUpdateRequest,
+            @Valid @RequestPart("data") CaseUpdateRequest caseUpdateRequest,
             @RequestPart(value = "labFindings", required = false) List<MultipartFile> labFindings) {
         return ResponseEntity.ok(caseService.updateCaseDetails(caseUpdateRequest, labFindings));
     }
@@ -237,7 +244,18 @@ public class CaseController {
     // boundary; a distinct, separately grantable verb from PDF:READ (listing != downloading).
     @PreAuthorize("@rbacAuthz.hasPermission('PDF','EXPORT')")
     @GetMapping("/download")
-    public ResponseEntity<ApiResponse<PreSignedUrlResponse>> getDownloadLink(@RequestParam String fileUrl) {
+    public ResponseEntity<?> getDownloadLink(@RequestParam String fileUrl,
+                                             @RequestParam(defaultValue = "false") boolean stream) {
+        if (stream) {
+            // The file itself, as an attachment: the browser cannot save a cross-origin storage link
+            // under a chosen name, and fetching it from the page needs CORS on the bucket.
+            String name = fileUrl.substring(fileUrl.lastIndexOf('/') + 1);
+            return ResponseEntity.ok()
+                    .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                    .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                            org.springframework.http.ContentDisposition.attachment().filename(name).build().toString())
+                    .body(caseService.downloadFile(fileUrl));
+        }
         return ResponseEntity.ok().body(
                 new ApiResponse<>(true, "Successfully retrieved download link",
                     caseService.getPreSignedDownloadUrl(fileUrl)
@@ -326,5 +344,12 @@ public class CaseController {
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
     public void saveManualFeedback(@PathVariable UUID id, @Valid @RequestBody ManualFeedbackRequest request) {
         feedbackService.saveManualFeedback(id, request);
+    }
+
+    // What is recorded for the case, so the healer's feedback form can open it for editing.
+    @PreAuthorize("@rbacAuthz.hasPermission('CASE','READ')")
+    @GetMapping("/{id}/feedback")
+    public CaseFeedbackResponse getManualFeedback(@PathVariable UUID id) {
+        return feedbackService.getManualFeedback(id);
     }
 }

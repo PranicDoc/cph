@@ -33,6 +33,14 @@ import java.util.UUID;
 @Audited
 public class Patient extends TenantEntity {
 
+    /** Short code support can quote (PT-000001). Assigned at registration, never changes. */
+    @Column(name = "patient_code", nullable = false, updatable = false, length = 12)
+    private String patientCode;
+
+    /** When the patient was moved to the trash; the retention window counts from here. */
+    @Column(name = "deleted_at")
+    private java.time.Instant deletedAt;
+
     @Column(name = "first_name", nullable = false)
     private String firstName;
 
@@ -88,9 +96,16 @@ public class Patient extends TenantEntity {
     @JsonManagedReference
     private PatientMedicalHistory medicalHistory;
 
+    /** Changes the contact number and keeps its lookup hash in step. */
+    public void changeContact(String contact) {
+        setContact(contact);
+        setContactHash(hashContact(contact));
+    }
+
     public static Patient create(PatientCreateRequest req, UUID healerId) {
         Patient p = new Patient();
         populateIds(p);
+        p.setPatientCode(PatientCodes.next());
         p.setHealerId(healerId);
         // business fields
         p.setFirstName(req.firstName());
@@ -119,18 +134,7 @@ public class Patient extends TenantEntity {
     private static PatientMedicalHistory getPatientMedicalHistory(MedicalHistoryRequest historyReq, Patient p) {
         PatientMedicalHistory history = new PatientMedicalHistory();
         populateIds(history);
-        history.setGeneralHealth(historyReq.generalHealth());
-        history.setDiet(historyReq.diet());
-        history.setExercise(historyReq.exercise());
-        history.setExerciseFrequency(historyReq.exerciseFrequency());
-        history.setHypertension(historyReq.hypertension());
-        history.setGiIssues(historyReq.giIssues());
-        history.setStressDepressionAnxiety(historyReq.stressDepressionAnxiety());
-        history.setPregnant(historyReq.pregnant());
-        history.setCancer(historyReq.cancer());
-        history.setCancerLocation(historyReq.cancerLocation());
-        history.setCancerDetails(historyReq.cancerDetails());
-        history.setAdditionalNotes(historyReq.additionalNotes());
+        history.apply(historyReq);
         history.setPatient(p);
         return history;
     }

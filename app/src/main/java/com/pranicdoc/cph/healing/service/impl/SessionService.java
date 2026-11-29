@@ -14,14 +14,17 @@ import com.pranicdoc.cph.healing.dto.ScanRequest;
 import com.pranicdoc.cph.healing.dto.SessionResponse;
 import com.pranicdoc.cph.healing.dto.UpdateSessionRequest;
 import com.pranicdoc.cph.healing.mapper.HealingSessionMapper;
+import com.pranicdoc.cph.common.enums.FeedbackType;
 import com.pranicdoc.cph.healing.model.ChakraScan;
 import com.pranicdoc.cph.healing.model.HealingCase;
 import com.pranicdoc.cph.healing.model.HealingSession;
+import com.pranicdoc.cph.healing.model.QualitativeFeedback;
 import com.pranicdoc.cph.healing.repository.SessionRepository;
 import com.pranicdoc.cph.healing.service.NotificationService;
 import com.pranicdoc.cph.masterdata.model.ChakraCatalog;
 import com.pranicdoc.cph.masterdata.repository.ChakraCatalogRepository;
 import com.pranicdoc.cph.masterdata.repository.PranaColorCatalogRepository;
+import com.pranicdoc.cph.review.service.ReviewDismissalService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
@@ -29,6 +32,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -43,6 +48,7 @@ import java.util.stream.Collectors;
 public class SessionService {
 
     private final SessionRepository sessionRepository;
+    private final com.pranicdoc.cph.healing.repository.ProtocolEntryRepository protocolEntryRepository;
     private final CaseService caseService;
     private final HealingSessionMapper mapper;
     private final ChakraCatalogRepository chakraCatalogRepository;
@@ -50,6 +56,8 @@ public class SessionService {
     private final NotificationService notificationService;
     private final SecurityContextUtil securityContextUtil;
     private final ApplicationEventPublisher eventPublisher;
+    // Every session write changes the case's data, so it dismisses the case's approved review.
+    private final ReviewDismissalService reviewDismissalService;
 
     @Auditable(action = "CREATE_SESSION_OLD")
     public SessionResponse create(UUID caseId) {
@@ -69,7 +77,9 @@ public class SessionService {
                 .status(SessionStatus.DRAFT)
                 .build();
 
-        return toResponse(sessionRepository.save(session));
+        HealingSession saved = sessionRepository.save(session);
+        reviewDismissalService.onCaseModified(caseId, "Session added");
+        return toResponse(saved);
     }
 
     @Auditable(action = "CREATE_SESSION")
@@ -105,10 +115,11 @@ public class SessionService {
         if(existing.isEmpty()) {
             caseService.requireConsent(sessionRequest.caseId());
         }
-        int nextNumber = nextSessionNumber(existing);
+        requireUniqueNumber(sessionRequest.caseId(), sessionRequest.sessionNumber(), null);
         validateMasterDataReferences(sessionRequest.scans());
+        // Omitted request lists come back as empty lists, never null (build-level MapStruct option, see
+        // HealingSessionMapper) — reanchorFinalFeedback below relies on that.
         HealingSession session = mapper.toEntity(sessionRequest);
-        session.setSessionNumber(nextNumber);
         session.setClientRequestId(idempotencyKey);
         // TODO this is a basic validation, add few more checks comparing with the base data
         validatePrePostAndProtocolExists(session);
@@ -116,6 +127,12 @@ public class SessionService {
         session.setHealingCase(healingCase);
         activateCaseIfDraftOrContinued(healingCase);
         HealingSession saved = sessionRepository.save(session);
+        List<HealingSession> all = new ArrayList<>(existing);
+        all.add(saved);
+        reanchorFinalFeedback(all);
+        healingCase.getSessions().add(saved);
+        caseService.refreshClosureFromSessions(healingCase);
+        reviewDismissalService.onCaseModified(healingCase.getId(), "Session added");
         notificationService.sendFeedbackNotification(saved, false);
         return toResponse(saved);
     }
@@ -134,6 +151,24 @@ public class SessionService {
             throw new AccessDeniedException("Case does not belong to you");
         }
         validateMasterDataReferences(request.scans());
+        if (request.sessionDate() == null) {
+            throw new IllegalArgumentException("Session date is required");
+        }
+        if (request.sessionDate().isAfter(LocalDate.now().plusDays(1))) {
+            throw new IllegalArgumentException("Session date cannot be in the future");
+        }
+        session.setSessionDate(request.sessionDate());
+        // Interim feedback carries a copy of the session date taken when it was recorded; keep it in
+        // step. A final feedback has its own healer-set date and is left alone.
+        session.getSymptomFeedbacks().forEach(f -> f.setHealingDate(request.sessionDate()));
+        session.getQualitativeFeedbacks().stream()
+                .filter(q -> q.getFeedbackType() == FeedbackType.INTERIM)
+                .forEach(q -> q.setHealingDate(request.sessionDate()));
+        if (request.sessionNumber() != null
+                && !request.sessionNumber().equals(session.getSessionNumber())) {
+            requireUniqueNumber(healingCase.getId(), request.sessionNumber(), session.getId());
+            session.setSessionNumber(request.sessionNumber());
+        }
         for (ScanRequest scanRequest : request.scans()) {
             ChakraScan edited = mapper.toChakraScan(scanRequest);
             ChakraScan scan = session.getScans().stream()
@@ -155,7 +190,74 @@ public class SessionService {
             });
         }
         validatePrePostAndProtocolExists(session);
-        return toResponse(sessionRepository.save(session));
+        reanchorFinalFeedback(healingCase.getSessions());
+        HealingSession updated = sessionRepository.save(session);
+        caseService.refreshClosureFromSessions(healingCase);
+        reviewDismissalService.onCaseModified(healingCase.getId(), "Session edited");
+        return toResponse(updated);
+    }
+
+    /**
+     * Permanently deletes a session with its scans, readings, feedback and protocol entries.
+     * Not allowed once the case is closed. Session numbers are healer-entered, so the remaining
+     * sessions are left exactly as they are.
+     */
+    @Auditable(action = "DELETE_SESSION")
+    public void delete(UUID sessionId) {
+        HealingSession session = findOrThrow(sessionId);
+        HealingCase healingCase = caseService.findAndLockOrThrow(session.getHealingCase().getId());
+        if (!healingCase.getHealerId().equals(securityContextUtil.getCurrentHealerId())) {
+            throw new AccessDeniedException("Case does not belong to you");
+        }
+        if (healingCase.getStatus() == CaseStatus.CLOSED) {
+            throw new IllegalArgumentException("Cannot delete a session of a closed case");
+        }
+        // ProtocolEntry is not cascaded from HealingSession (colours cascade from the entry).
+        protocolEntryRepository.deleteAll(protocolEntryRepository.findByHealingSessionId(sessionId));
+        healingCase.getSessions().remove(session);
+        // The case's final feedback hangs on a session; move it off this one before it is deleted.
+        reanchorFinalFeedback(healingCase.getSessions());
+        sessionRepository.delete(session);
+        sessionRepository.flush();
+        caseService.refreshClosureFromSessions(healingCase);
+        reviewDismissalService.onCaseModified(healingCase.getId(), "Session deleted");
+    }
+
+    /**
+     * A case has one final feedback, kept on its latest session (the highest session number). Session
+     * numbers are healer-entered and can be changed afterwards, so the latest session can change under
+     * it: move the final feedback to whichever session is the latest now, so it never reads as
+     * belonging to an earlier one. Its own healer-set date is left as it is.
+     */
+    private void reanchorFinalFeedback(List<HealingSession> sessions) {
+        HealingSession latest = sessions.stream()
+                .filter(s -> s.getSessionNumber() != null)
+                .max(Comparator.comparing(HealingSession::getSessionNumber))
+                .orElse(null);
+        if (latest == null) return;
+        for (HealingSession other : sessions) {
+            if (other == latest) continue;
+            List<QualitativeFeedback> finals = other.getQualitativeFeedbacks().stream()
+                    .filter(q -> q.getFeedbackType() == FeedbackType.FINAL)
+                    .toList();
+            for (QualitativeFeedback finalFeedback : finals) {
+                other.getQualitativeFeedbacks().remove(finalFeedback);
+                finalFeedback.setHealingSession(latest);
+                latest.getQualitativeFeedbacks().add(finalFeedback);
+            }
+        }
+    }
+
+    private void requireUniqueNumber(UUID caseId, Integer number, UUID excludeSessionId) {
+        if (number == null || number < 1) {
+            throw new IllegalArgumentException("Session number is required");
+        }
+        boolean taken = excludeSessionId == null
+                ? sessionRepository.existsByHealingCaseIdAndSessionNumber(caseId, number)
+                : sessionRepository.existsByHealingCaseIdAndSessionNumberAndIdNot(caseId, number, excludeSessionId);
+        if (taken) {
+            throw new IllegalArgumentException("Session number " + number + " is already used in this case");
+        }
     }
 
     /**

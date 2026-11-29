@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { useUiVersion } from "../ui-version";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/ui/data-table";
@@ -18,7 +18,16 @@ import {
   Filter,
   Check,
   MessageSquareText,
+  Pencil,
+  Trash2,
+  MoreVertical,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Popover,
   PopoverContent,
@@ -43,6 +52,8 @@ import {
 } from "@/components/ui/select";
 import { ClosurePopup } from "./Closure";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ReviewStatusBadge } from "./reviews/ReviewStatusBadge";
+import { useCaseReviewStatuses } from "../hooks/useCaseReviewStatuses";
 import { UpgradeModal } from "../components/UpgradeModal";
 import { ConfirmDialog } from "../components/common/ConfirmDialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -70,6 +81,16 @@ const getStoredDefaultSort = (): PatientSortOption => {
   const stored = localStorage.getItem(SORT_STORAGE_KEY);
   return isSortOption(stored) ? stored : BACKEND_DEFAULT_SORT;
 };
+
+// The table's cell renderers are treated as components by TanStack Table, so a new function on each
+// render remounts every cell (and closes an open menu). The cells below are stable; the latest
+// renderer reaches them through context, which re-renders them in place.
+type RenderActions = (patient: ComputedPatient, variant: "table" | "card") => ReactNode;
+const PatientActionsContext = createContext<RenderActions>(() => null);
+function ActionsCell({ patient }: { patient: ComputedPatient }) {
+  const render = useContext(PatientActionsContext);
+  return <>{render(patient, "table")}</>;
+}
 
 export default function Patients() {
   const { isNewView } = useUiVersion();
@@ -119,6 +140,16 @@ export default function Patients() {
 
   // Filtering (status, case-date) and ordering (latest case first) happen on the backend.
   const { patients, isLoading } = usePatientList(listFilters);
+
+  // Only a case with a generated PDF can be sent for review, and a PDF needs a closed or continued case.
+  const reviewableCaseIds = useMemo(
+    () =>
+      (patients ?? [])
+        .filter((p) => p.healingCaseId && (p.status === "CLOSED" || p.status === "CONTINUED"))
+        .map((p) => p.healingCaseId),
+    [patients]
+  );
+  const { data: reviewStatuses } = useCaseReviewStatuses(reviewableCaseIds);
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -136,6 +167,21 @@ export default function Patients() {
   const skipUnlockKey = `unlockCase.skipConfirm.${user?.id ?? ""}`;
   const [unlockTarget, setUnlockTarget] = useState<ComputedPatient | null>(null);
   const [dontAskAgain, setDontAskAgain] = useState(false);
+
+  // Deleting moves the patient and their cases to a trash; only a super admin can bring them back.
+  const [deleteTarget, setDeleteTarget] = useState<ComputedPatient | null>(null);
+  const deleteMutation = useMutation({
+    mutationFn: (patient: ComputedPatient) => api.delete(`/api/v1/patients/${patient.id}`),
+    onSuccess: () => {
+      toast.success("Patient deleted");
+      setDeleteTarget(null);
+      queryClient.invalidateQueries({ queryKey: ["patients"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(extractDetail(err) || "Could not delete the patient");
+      setDeleteTarget(null);
+    },
+  });
   const unlockMutation = useMutation({
     mutationFn: (patient: ComputedPatient) =>
       api.post(`/api/v1/cases/${patient.healingCaseId}/unlock`),
@@ -199,7 +245,7 @@ export default function Patients() {
     },
   });
 
-  const columns: ColumnDef<ComputedPatient>[] = [
+  const columns = useMemo<ColumnDef<ComputedPatient>[]>(() => [
     {
       accessorKey: "firstName",
       header: "First Name",
@@ -208,6 +254,11 @@ export default function Patients() {
       ),
     },
     { accessorKey: "lastName", header: "Last Name" },
+    {
+      accessorKey: "patientCode",
+      header: "Patient ID",
+      cell: ({ row }) => <span className="font-mono text-xs">{row.original.patientCode ?? "—"}</span>,
+    },
     { accessorKey: "dob", header: "Date of Birth" },
     { accessorKey: "gender", header: "Gender" },
     { accessorKey: "contact", header: "Phone" },
@@ -229,9 +280,10 @@ export default function Patients() {
     {
       id: "actions",
       header: "Actions",
-      cell: ({ row }) => renderActions(row.original, "table"),
+      cell: ({ row }) => <ActionsCell patient={row.original} />,
     },
-  ];
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [isNewView]);
 
   const handleSelectPatient = (patient: Patient) => {
     selectPatient(patient.id);
@@ -262,146 +314,128 @@ export default function Patients() {
     </span>
     );
 
-  const renderActions = (
-    patient: ComputedPatient,
-    variant: "table" | "card"
-  ) => {
-    if (!patient.healingCaseId)
-      return <span className="text-xs text-text-light">No case</span>;
+  // Clicking a patient does the "view" action: open the case (or unlock it first when locked).
+  const openPatient = (patient: ComputedPatient) => {
+    if (!patient.healingCaseId) return;
+    if (patient.status === "LOCKED") {
+      if (outOfCredits) openUpgrade(() => handleStart(patient));
+      else handleStart(patient);
+      return;
+    }
+    handleSelectPatient(patient);
+    navigate(`/session/${patient.healingCaseId}`);
+  };
 
-    if (patient.status === "LOCKED") return renderLockedActions(patient, variant);
+  const generatePdf = (patient: ComputedPatient) => {
+    if (generatingCaseIds.has(patient.healingCaseId)) return;
+    setGeneratingCaseIds((prev) => new Set(prev).add(patient.healingCaseId));
+    generatePdfMutation.mutate(patient.healingCaseId, {
+      onSettled: () =>
+        setGeneratingCaseIds((prev) => {
+          const next = new Set(prev);
+          next.delete(patient.healingCaseId);
+          return next;
+        }),
+    });
+  };
+
+  // Which row's menu is open. Kept here, not inside the menu: the table's cell renderers are new functions
+  // on every render of this page, so React remounts the cells and a menu that kept its own open state
+  // snapped shut whenever anything on the page re-rendered.
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+
+  // Every action for a patient lives in one plain dropdown behind the three dots.
+  const renderActions = (patient: ComputedPatient, variant: "table" | "card") => {
+    const hasCase = !!patient.healingCaseId;
+    const isLocked = patient.status === "LOCKED";
     const isDraft = patient.status === "DRAFT";
     const isActive = patient.status === "ACTIVE";
     const isCompleted = patient.status === "CLOSED";
     const isHealingContinued = patient.status === "CONTINUED";
-    const isCard = variant === "card";
-    const buttonSize = isCard
-      ? "flex-1 justify-center min-w-[100px] px-3 py-2"
-      : "px-3 py-1.5";
-
-    const handleClosureButtonClick = (patient: Patient) => {
-      if (isActive) {
-        setClosurePatient(patient);
-      }
-
-      if (isCompleted || isHealingContinued) {
-        setGeneratingCaseIds((prev) => {
-          const next = new Set(prev);
-          next.add(patient.healingCaseId);
-          return next;
-        });
-
-        generatePdfMutation.mutate(patient.healingCaseId, {
-          onSettled: () => {
-            setGeneratingCaseIds((prev) => {
-              const next = new Set(prev);
-              next.delete(patient.healingCaseId);
-              return next;
-            });
-          },
-        });
-      }
-    };
-
-    const isGenerating = generatingCaseIds.has(patient.healingCaseId);
-
-    return (
-      <div
-        className={isCard ? "flex flex-wrap gap-2" : "flex items-center gap-2"}
-      >
-        <Link
-          to={`/session/${patient.healingCaseId}`}
-          onClick={() => handleSelectPatient(patient)}
-          className={`inline-flex items-center gap-1.5 rounded-lg bg-primary
-           ${buttonSize} text-white text-xs font-medium hover:bg-primary-dark transition-colors`}
-        >
-          {isDraft ? (
-            <>
-              <Play className="w-3.5 h-3.5 fill-white" />
-              Start
-            </>
-          ) : (
-            <>
-              <Eye className="w-3.5 h-3.5" />
-              View
-            </>
-          )}
-        </Link>
-        <div
-          onClick={() =>
-            !isGenerating && handleClosureButtonClick(patient)
-          }
-          className={`inline-flex items-center gap-1.5 rounded-lg
-            ${
-              isActive || isCompleted || isHealingContinued
-                ? isGenerating
-                  ? "bg-border pointer-events-none"
-                  : "bg-primary hover:bg-primary-dark cursor-pointer"
-                : "bg-border pointer-events-none"
-            }
-            ${buttonSize} text-white text-xs font-medium transition-colors`}
-        >
-          {isCompleted || isHealingContinued ? (
-            <>
-              <BookText className="w-3.5 h-3.5" />
-              Generate PDF
-            </>
-          ) : (
-            <>
-              <CircleCheck className="w-3.5 h-3.5" />
-              Complete
-            </>
-          )}
-        </div>
-        {/* Feedback can be recorded on any started case; a DRAFT has had no healing yet
-            (a LOCKED case never reaches here: it renders renderLockedActions). */}
-        {!isDraft && (
-          <button
-            type="button"
-            onClick={() =>
-              navigate(`/cases/${patient.healingCaseId}/feedback`, {
-                state: { patientName: patient.fullName },
-              })
-            }
-            title="Record the patient's feedback"
-            className={`inline-flex items-center gap-1.5 rounded-lg border border-primary text-primary ${buttonSize} text-xs font-medium hover:bg-primary/5 transition-colors`}
-          >
-            <MessageSquareText className="w-3.5 h-3.5" />
-            Feedback
-          </button>
-        )}
-        {isCompleted && (
-          <button
-            onClick={() => navigate(`/cases/${patient.healingCaseId}/summary`)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border border-primary text-primary ${buttonSize} text-xs font-medium hover:bg-primary/5 transition-colors`}
-          >
-            <ClipboardList className="w-3.5 h-3.5" />
-            Case Summary
-          </button>
-        )}
-      </div>
-    );
-  };
-
-  // A locked case offers one action, full width: Start (unlock for a credit) or, with no credits
-  // left, Upgrade.
-  const renderLockedActions = (patient: ComputedPatient, variant: "table" | "card") => {
-    const size = variant === "card" ? "py-2" : "py-1.5";
+    const canGeneratePdf = isCompleted || isHealingContinued;
     const unlocking = unlockMutation.isPending && unlockMutation.variables?.id === patient.id;
-    const buttonClass = `w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary ${size} text-white text-xs font-medium hover:bg-primary-dark transition-colors disabled:opacity-60`;
+    const review = hasCase ? reviewStatuses?.[patient.healingCaseId] : undefined;
     return (
-      <div className="w-full">
-        {outOfCredits ? (
-          <button className={buttonClass} onClick={() => openUpgrade(() => handleStart(patient))}>
-            <CreditCard className="w-3.5 h-3.5" />
-            Upgrade
-          </button>
-        ) : (
-          <button className={buttonClass} onClick={() => handleStart(patient)} disabled={unlocking}>
-            <Play className="w-3.5 h-3.5 fill-white" />
-            Start
-          </button>
+      <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end gap-2">
+        {review && (review.eligible || !review.status.startsWith("NOT_SUBMITTED")) && (
+          <ReviewStatusBadge status={review.status} />
         )}
+        <DropdownMenu
+          open={openMenu === `${variant}:${patient.id}`}
+          onOpenChange={(isOpen) => setOpenMenu(isOpen ? `${variant}:${patient.id}` : null)}
+        >
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Actions for ${patient.firstName} ${patient.lastName}`}
+              className="p-1.5 rounded-md text-text-light hover:bg-muted hover:text-text"
+            >
+              <MoreVertical className="w-4 h-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {hasCase && isLocked && (
+              <DropdownMenuItem disabled={unlocking} onSelect={() => openPatient(patient)}>
+                {outOfCredits ? <CreditCard /> : <Play />}
+                {outOfCredits ? "Upgrade" : "Start"}
+              </DropdownMenuItem>
+            )}
+            {hasCase && !isLocked && (
+              <DropdownMenuItem onSelect={() => openPatient(patient)}>
+                {isDraft ? <Play /> : <Eye />}
+                {isDraft ? "Start" : "View"}
+              </DropdownMenuItem>
+            )}
+            {hasCase && isActive && (
+              <DropdownMenuItem
+                onSelect={() =>
+                  isNewView
+                    ? navigate(`/cases/${patient.healingCaseId}/close`, { state: { patient } })
+                    : setClosurePatient(patient)
+                }
+              >
+                <CircleCheck />
+                Complete
+              </DropdownMenuItem>
+            )}
+            {hasCase && canGeneratePdf && (
+              <DropdownMenuItem
+                disabled={generatingCaseIds.has(patient.healingCaseId)}
+                onSelect={() => generatePdf(patient)}
+              >
+                <BookText />
+                Generate PDF
+              </DropdownMenuItem>
+            )}
+            {/* Feedback can be recorded on any started case; a DRAFT has had no healing yet. */}
+            {hasCase && !isLocked && !isDraft && (
+              <DropdownMenuItem
+                onSelect={() =>
+                  navigate(`/cases/${patient.healingCaseId}/feedback`, {
+                    state: { patientName: patient.fullName },
+                  })
+                }
+              >
+                <MessageSquareText />
+                Feedback
+              </DropdownMenuItem>
+            )}
+            {hasCase && isCompleted && (
+              <DropdownMenuItem onSelect={() => navigate(`/cases/${patient.healingCaseId}/summary`)}>
+                <ClipboardList />
+                Case Summary
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onSelect={() => navigate(`/patients/${patient.id}/edit`)}>
+              <Pencil />
+              Edit
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={() => setDeleteTarget(patient)}>
+              <Trash2 />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     );
   };
@@ -634,15 +668,18 @@ export default function Patients() {
         </div>
 
         <div className="hidden md:block overflow-x-auto">
+          <PatientActionsContext.Provider value={renderActions}>
           <DataTable<ComputedPatient>
             columns={columns}
             data={filteredPatients}
             isLoading={isLoading}
             loadingRowCount={5}
             enableSorting={false}
+            onRowClick={(row) => openPatient(row.original)}
             emptyMessage="No patients found."
             className="rounded-none border-0"
           />
+          </PatientActionsContext.Provider>
         </div>
 
         <div className="md:hidden p-4 space-y-3">
@@ -661,16 +698,27 @@ export default function Patients() {
             filteredPatients.map((patient) => (
               <div
                 key={patient.id}
-                className="border border-border rounded-xl p-4"
+                role="button"
+                tabIndex={0}
+                onClick={() => openPatient(patient)}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    openPatient(patient);
+                  }
+                }}
+                className="border border-border rounded-xl p-4 cursor-pointer hover:bg-muted/40"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-semibold text-text">
-                    {patient.fullName}
+                  <span className="font-semibold text-text">{patient.fullName}</span>
+                  <span className="flex items-center gap-2">
+                    {renderStatusPill(patient.status)}
+                    {renderActions(patient, "card")}
                   </span>
-                  {renderStatusPill(patient.status)}
                 </div>
                 <p className="text-xs text-text-light mt-1">
                   {[
+                    patient.patientCode,
                     patient.dob && `DOB ${patient.dob}`,
                     patient.gender,
                     patient.contact,
@@ -680,9 +728,6 @@ export default function Patients() {
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
-                <div className="border-t border-border pt-3 mt-3">
-                  {renderActions(patient, "card")}
-                </div>
               </div>
             ))
           ) : (
@@ -708,6 +753,32 @@ export default function Patients() {
           }}
         />
       )}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="Delete this patient?"
+        destructive
+        description={
+          deleteTarget && (
+            <span className="flex flex-col gap-3">
+              <span>
+                <strong>
+                  {deleteTarget.firstName} {deleteTarget.lastName}
+                </strong>{" "}
+                ({deleteTarget.patientCode ?? "no ID"}) and all of their cases will be removed from your list.
+              </span>
+              <span>
+                You cannot undo this yourself. If it was a mistake, contact HealingARK support within 45 days
+                with the patient ID above and we can restore it. After 45 days the patient and their cases are
+                erased permanently.
+              </span>
+            </span>
+          )
+        }
+        confirmLabel="Delete patient"
+        loading={deleteMutation.isPending}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
+      />
       <ConfirmDialog
         open={!!unlockTarget}
         onOpenChange={(open) => !open && setUnlockTarget(null)}

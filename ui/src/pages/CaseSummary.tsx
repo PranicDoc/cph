@@ -4,7 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowLeft, BookText, User, Stethoscope, Pill, Activity, CheckCircle2, XCircle, Download } from "lucide-react";
 import api from "../lib/axios";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import {
+  BmiValue,
+  ChiefComplaintsView,
+  HistoriesView,
+  PresentingIllnessView,
+} from "../components/caseSheet/CaseSheetViews";
+import { heightWeightText, type ChiefComplaintDetails } from "../lib/chiefComplaints";
 import { Skeleton } from "../components/ui/skeleton";
 import { DataTable } from "@/components/ui/data-table";
 import { Button } from "@/components/ui/button";
@@ -33,6 +40,7 @@ export interface SymptomFeedback {
   caseSymptomId: string;
   rating: number;
   notes?: string;
+  healingDate?: string;
 }
 
 export interface QualitativeFeedback {
@@ -40,6 +48,7 @@ export interface QualitativeFeedback {
   feedbackType: "INTERIM" | "FINAL";
   feedbackText?: string;
   patientRemarks?: string;
+  healingDate?: string;
 }
 
 export interface HealingSession {
@@ -95,6 +104,15 @@ export interface CaseMedicalSnapshot {
   cancerLocation?: string;
   cancerDetails?: string;
   additionalNotes?: string;
+  heightCm?: number | null;
+  weightKg?: number | null;
+  /** Worked out by the server from height and weight; null when either is missing. */
+  bmi?: number | null;
+  bmiCategory?: string | null;
+  pastHistory?: string | null;
+  surgicalHistory?: string | null;
+  familyHistory?: string | null;
+  psychosocialHistory?: string | null;
 }
 
 export interface CaseSummaryData {
@@ -107,6 +125,7 @@ export interface CaseSummaryData {
   occupation?: string;
   caseId: string;
   medicalCondition?: string;
+  chiefComplaints?: ChiefComplaintDetails[];
   labFindings?: string[];
   complementaryTreatments?: boolean;
   complementaryDetails?: string;
@@ -116,6 +135,8 @@ export interface CaseSummaryData {
   advancedBookPg?: string;
   psychotherapyPg?: string;
   caseCreatedAt: string;
+  /** The day the patient declaration was signed; this is when the case is treated as opened. */
+  declarationDate?: string | null;
   medicalSnapshot?: CaseMedicalSnapshot;
   symptoms: CaseSymptom[];
   medications: CaseMedication[];
@@ -133,7 +154,10 @@ export const yesNo = (val: boolean | undefined | null) =>
 export const formatDate = (val: string | undefined | null) => {
   if (!val) return "—";
   try {
-    return new Date(val).toLocaleDateString("en-IN", {
+    // A plain date (2026-11-02) is a calendar day, not a UTC instant: read it as local so it cannot shift a day.
+    const plain = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val);
+    const date = plain ? new Date(+plain[1], +plain[2] - 1, +plain[3]) : new Date(val);
+    return date.toLocaleDateString("en-IN", {
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -159,7 +183,7 @@ function SectionHeading({ icon, label }: { icon: React.ReactNode; label: string 
   );
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="hl-sumrow flex flex-col sm:flex-row sm:items-start gap-0.5 sm:gap-4 py-1.5 border-b border-border last:border-0">
       <span className="text-xs font-medium text-text-light w-40 shrink-0">{label}</span>
@@ -383,7 +407,12 @@ function SessionCard({
           </p>
           {session.qualitativeFeedbacks.map((qf) => (
             <div key={qf.id} className="bg-primary/5 rounded-lg p-3 space-y-1">
-              <Badge label={qf.feedbackType} />
+              <div className="flex items-center gap-2">
+                <Badge label={qf.feedbackType} />
+                {qf.healingDate && (
+                  <span className="text-xs text-text-light">for healing on {formatDate(qf.healingDate)}</span>
+                )}
+              </div>
               {qf.feedbackText && (
                 <p className="text-sm text-text mt-1">{qf.feedbackText}</p>
               )}
@@ -500,7 +529,7 @@ export default function CaseSummary() {
           <div className={isNewView ? "hl-sumhead" : "contents"}>
             <h1 className="text-2xl font-bold text-primary-dark">Case Summary</h1>
             <p className="text-sm text-text-light">
-              {patientName} · Opened {formatDate(data.caseCreatedAt)}
+              {patientName} · Opened {formatDate(data.declarationDate ?? data.caseCreatedAt)}
               {data.closure?.closureDate && ` · Closed ${formatDate(data.closure.closureDate)}`}
             </p>
           </div>
@@ -535,7 +564,8 @@ export default function CaseSummary() {
 
         <div className="bg-card border border-border rounded-xl p-4">
           <SectionHeading icon={<Stethoscope className="w-4 h-4" />} label="Case Details" />
-          <InfoRow label="Medical Condition" value={fmt(data.medicalCondition)} />
+          <InfoRow label="Chief Complaints" value={<ChiefComplaintsView complaints={data.chiefComplaints} />} />
+          <InfoRow label="Presenting Illness" value={<PresentingIllnessView complaints={data.chiefComplaints} />} />
           {data.labFindings && data.labFindings.length > 0 && (
             <div className="flex flex-col sm:flex-row sm:items-start gap-0.5 sm:gap-4 py-1.5 border-b border-border">
               <span className="text-xs font-medium text-text-light w-40 shrink-0">Lab Findings</span>
@@ -564,6 +594,8 @@ export default function CaseSummary() {
           <SectionHeading icon={<Activity className="w-4 h-4" />} label="Medical History (at case start)" />
           <div className="grid sm:grid-cols-2 gap-x-8">
             <InfoRow label="General Health" value={fmt(data.medicalSnapshot.generalHealth)} />
+            <InfoRow label="Height, Weight" value={heightWeightText(data.medicalSnapshot.heightCm, data.medicalSnapshot.weightKg)} />
+            <InfoRow label="BMI" value={<BmiValue bmi={data.medicalSnapshot.bmi} category={data.medicalSnapshot.bmiCategory} />} />
             <InfoRow label="Diet" value={fmt(data.medicalSnapshot.diet)} />
             <InfoRow
               label="Exercise"
@@ -591,6 +623,9 @@ export default function CaseSummary() {
                 <InfoRow label="Additional Notes" value={data.medicalSnapshot.additionalNotes} />
               </div>
             )}
+            <div className="sm:col-span-2">
+              <InfoRow label="Histories" value={<HistoriesView snapshot={data.medicalSnapshot} />} />
+            </div>
           </div>
         </div>
       )}
@@ -644,7 +679,7 @@ export default function CaseSummary() {
         <div className="bg-card border border-border rounded-xl p-4">
           <SectionHeading icon={<CheckCircle2 className="w-4 h-4" />} label="Case Closure" />
           <InfoRow label="Closure Date" value={formatDate(data.closure.closureDate)} />
-          <InfoRow label="Total Healings" value={data.closure.healingCount?.toString() ?? "—"} />
+          <InfoRow label="Total Healings" value={(data.closure.healingCount ?? data.sessions.length).toString()} />
           <InfoRow label="Last Feedback Date" value={formatDate(data.closure.lastFeedbackDate)} />
           <InfoRow label="Healing Continued" value={yesNo(data.closure.isHealingContinued)} />
           {data.closure.additionalComments && (

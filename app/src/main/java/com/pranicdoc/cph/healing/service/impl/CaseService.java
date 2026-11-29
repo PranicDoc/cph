@@ -21,10 +21,13 @@ import com.pranicdoc.cph.common.exception.CaseLockedException;
 import com.pranicdoc.cph.common.exception.ConsentRequiredException;
 import com.pranicdoc.cph.common.exception.InsufficientCreditsException;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
+import com.pranicdoc.cph.common.http.StorageObjectReader;
+import com.pranicdoc.cph.common.http.StorageReadException;
 import com.pranicdoc.cph.common.security.CookieUtil;
 import com.pranicdoc.cph.common.security.JwtAuthFilter;
 import com.pranicdoc.cph.common.security.JwtService;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
+import com.pranicdoc.cph.common.util.TransactionService;
 import com.pranicdoc.cph.payments.service.CreditGateService;
 import com.pranicdoc.cph.healing.service.MessageService;
 import com.pranicdoc.cph.healing.service.NotificationService;
@@ -35,6 +38,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 import com.pranicdoc.cph.healing.dto.*;
 import com.pranicdoc.cph.healing.mapper.CphCaseMapper;
+import com.pranicdoc.cph.auth.repository.HealerRepository;
 import com.pranicdoc.cph.healing.mapper.DeclarationMapper;
 import com.pranicdoc.cph.healing.mapper.HealingCaseMapper;
 import com.pranicdoc.cph.healing.model.*;
@@ -46,6 +50,7 @@ import com.pranicdoc.cph.patient.model.Patient;
 import com.pranicdoc.cph.patient.model.PatientMedicalHistory;
 import com.pranicdoc.cph.patient.repository.PatientRepository;
 import com.pranicdoc.cph.patient.service.PatientService;
+import com.pranicdoc.cph.review.service.ReviewDismissalService;
 import lombok.extern.slf4j.Slf4j;
 import com.pranicdoc.storage.service.StorageService;
 import jakarta.persistence.EntityManager;
@@ -56,8 +61,6 @@ import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -74,6 +77,7 @@ import java.util.function.Predicate;
 public class CaseService {
 
     private final CaseRepository caseRepository;
+    private final HealerRepository healerRepository;
     private final PatientRepository patientRepository;
     private final SecurityContextUtil securityContextUtil;
     private final DeclarationMapper declarationMapper;
@@ -101,6 +105,10 @@ public class CaseService {
     private final ObjectProvider<CaseService> self;
     private final PatientService patientService;
     private final SymptomFeedbackRepository symptomFeedbackRepository;
+    // Every write below that changes an existing case's data dismisses its approved review.
+    private final ReviewDismissalService reviewDismissalService;
+    private final StorageObjectReader storageObjectReader;
+    private final TransactionService transactionService;
 
     /**
      * Create case → auto-snapshot PatientMedicalHistory → CaseMedicalSnapshot.
@@ -138,6 +146,10 @@ public class CaseService {
             throw new IllegalStateException("Draft already exists for this patient");
         }
         Declaration declaration = declarationMapper.toEntity(request.declaration());
+        // A patient registering themselves signs today; only a healer may enter another date.
+        if ("PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
+            declaration.setSignedAt(Instant.now());
+        }
         String healerName = healerService.getName(securityContextUtil.getCurrentHealerId());
         declaration.setHealerSignature(healerName);
         if(!checkSignature(declaration, patient)) throw new IllegalStateException("Signature Mismatch in declaration");
@@ -148,22 +160,7 @@ public class CaseService {
         );
         PatientMedicalHistory history = patient.getMedicalHistory();
         if (history != null) {
-            CaseMedicalSnapshot snapshot = CaseMedicalSnapshot.builder()
-                    .healingCase(healingCase)
-                    .generalHealth(history.getGeneralHealth())
-                    .diet(history.getDiet())
-                    .exercise(history.getExercise())
-                    .exerciseFrequency(history.getExerciseFrequency())
-                    .hypertension(history.getHypertension())
-                    .giIssues(history.getGiIssues())
-                    .stressDepressionAnxiety(history.getStressDepressionAnxiety())
-                    .pregnant(history.getPregnant())
-                    .cancer(history.getCancer())
-                    .cancerLocation(history.getCancerLocation())
-                    .cancerDetails(history.getCancerDetails())
-                    .additionalNotes(history.getAdditionalNotes())
-                    .build();
-            healingCase.setMedicalSnapshot(snapshot);
+            CaseMedicalSnapshot.upsert(healingCase, history);
         }
         HealingCase saved = caseRepository.save(healingCase);
         if ("PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
@@ -241,6 +238,7 @@ public class CaseService {
                 .build();
         healingCase.getSymptoms().add(symptom);
         caseRepository.save(healingCase);
+        reviewDismissalService.onCaseModified(caseId, "Symptom added");
     }
 
     @Auditable(action = "RESOLVE_SYMPTOM")
@@ -254,6 +252,7 @@ public class CaseService {
                     s.setResolvedDate(LocalDate.now());
                 });
         caseRepository.save(healingCase);
+        reviewDismissalService.onCaseModified(caseId, "Symptom resolved");
     }
 
     /**
@@ -303,6 +302,7 @@ public class CaseService {
                 .build();
         healingCase.getMedications().add(medication);
         caseRepository.save(healingCase);
+        reviewDismissalService.onCaseModified(caseId, "Medication added");
     }
 
     // --- Declaration ---
@@ -314,12 +314,13 @@ public class CaseService {
                 .healingCase(healingCase)
                 .patientConsent(request.patientConsent())
                 .healerDeclaration(request.healerDeclaration())
-                .signedAt(Instant.now())
+                .signedAt(DeclarationDates.parseSignedAt(request.signedAt()))
                 .patientSignature(request.patientSignature())
                 .healerSignature(request.healerSignature())
                 .build();
         healingCase.setDeclaration(declaration);
         caseRepository.save(healingCase);
+        reviewDismissalService.onCaseModified(caseId, "Declaration signed");
     }
 
     // --- Case Closure ---
@@ -333,8 +334,19 @@ public class CaseService {
         }
         UUID currentHealerId = securityContextUtil.getCurrentHealerId();
         String healerName = healerService.getName(currentHealerId);
-        int healingCount = sessions.size();
-        HealingSession lastSession = sessions.get(sessions.size() - 1);
+        // Session numbers are healer-entered, so the count is the highest number, not the row count.
+        int healingCount = highestSessionNumber(sessions);
+        if (sessions.stream().anyMatch(x -> x.getSessionDate() == null)) {
+            throw new IllegalArgumentException("Cannot close a case: every session needs a session date");
+        }
+        LocalDate lastSessionDate = sessions.stream()
+                .map(HealingSession::getSessionDate)
+                .max(LocalDate::compareTo)
+                .orElseThrow();
+        // The latest session is the highest-numbered one; the list order is not reliable once numbers are edited.
+        HealingSession lastSession = sessions.stream()
+                .max(Comparator.comparing(HealingSession::getSessionNumber, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .orElseThrow();
         LocalDate lastFeedbackDate = lastSession.getQualitativeFeedbacks()
                 .stream()
                 .map(QualitativeFeedback::getCreatedAt)
@@ -354,9 +366,9 @@ public class CaseService {
         // was closed on, and don't send the patient the final feedback request a second time.
         CaseStatus newStatus = request.isHealingContinued() ? CaseStatus.CONTINUED : CaseStatus.CLOSED;
         boolean isEdit = healingCase.getStatus() == newStatus;
-        if (!isEdit || closure.getClosureDate() == null) {
-            closure.setClosureDate(LocalDate.now());
-        }
+        // The closure date is the date of the last healing session (always recomputed, so an
+        // edited/deleted session is reflected). No "today" fallback: a missing date is an error.
+        closure.setClosureDate(lastSessionDate);
         closure.setAdditionalComments(request.additionalComments());
         closure.setHealingCount(healingCount);
         closure.setIsHealingContinued(request.isHealingContinued());
@@ -365,9 +377,34 @@ public class CaseService {
         closure.setClosedBy(currentHealerId);
         healingCase.setStatus(newStatus);
         caseRepository.save(healingCase);
+        reviewDismissalService.onCaseModified(caseId, "Case closure edited");
         if (newStatus == CaseStatus.CLOSED && !isEdit) {
             notificationService.sendFinalFeedbackNotification(lastSession);
         }
+    }
+
+    /** The highest healer-entered session number (never the row count); every session must have one. */
+    static int highestSessionNumber(List<HealingSession> sessions) {
+        return sessions.stream()
+                .map(HealingSession::getSessionNumber)
+                .filter(Objects::nonNull)
+                .max(Integer::compareTo)
+                .orElseThrow(() -> new IllegalArgumentException("Cannot close a case: its sessions have no session number"));
+    }
+
+    /**
+     * After a session is added, edited or deleted on a case that already has a closure, bring the
+     * closure's healing count and date back in line so the case summary and the next PDF never show
+     * a stale value (they are otherwise only recomputed when the closure is saved again).
+     */
+    public void refreshClosureFromSessions(HealingCase healingCase) {
+        CaseClosure closure = healingCase.getClosure();
+        List<HealingSession> sessions = healingCase.getSessions();
+        if (closure == null || sessions == null || sessions.isEmpty()) return;
+        if (sessions.stream().anyMatch(s -> s.getSessionNumber() == null || s.getSessionDate() == null)) return;
+        closure.setHealingCount(highestSessionNumber(sessions));
+        closure.setClosureDate(sessions.stream().map(HealingSession::getSessionDate).max(LocalDate::compareTo).orElseThrow());
+        caseRepository.save(healingCase);
     }
 
     @Auditable(action = "DELETE_CASE")
@@ -456,13 +493,15 @@ public class CaseService {
                 patient.getFirstName(), patient.getLastName(),
                 patient.getDob(), patient.getGender(), patient.getMaritalStatus(),
                 patient.getContact(), patient.getOccupation(),
-                healingCase.getId(), healingCase.getMedicalCondition(),
+                healingCase.getId(), healingCase.getMedicalCondition(), healingCase.getChiefComplaints(),
                 parseLabFindingKeys(healingCase.getLabFindings()),
                 healingCase.getComplementaryTreatments(), healingCase.getComplementaryDetails(),
                 healingCase.getInfectiousIllness(), healingCase.getInfectiousDetails(),
                 healingCase.getBasicBookPg(), healingCase.getAdvancedBookPg(),
                 healingCase.getPsychotherapyPg(),
                 healingCase.getCreatedAt(),
+                healingCase.getDeclaration() == null ? null
+                        : DeclarationDates.toDate(healingCase.getDeclaration().getSignedAt()),
                 healingCase.getMedicalSnapshot(),
                 healingCase.getSymptoms(),
                 healingCase.getMedications(),
@@ -478,6 +517,7 @@ public class CaseService {
         try {
             return objectMapper.readValue(labFindings, new TypeReference<List<String>>() {});
         } catch (Exception e) {
+            log.warn("Stored lab finding keys could not be read: {}", e.getClass().getSimpleName());
             return List.of();
         }
     }
@@ -485,7 +525,7 @@ public class CaseService {
     private CaseResponse toResponse(HealingCase c) {
         return new CaseResponse(
                 c.getId(), c.getPatientId(), c.getHealerId(),
-                c.getMedicalCondition(), c.getHealingDetails(), parseLabFindingKeys(c.getLabFindings()),
+                c.getMedicalCondition(), c.getChiefComplaints(), c.getHealingDetails(), parseLabFindingKeys(c.getLabFindings()),
                 c.getComplementaryTreatments(), c.getComplementaryDetails(),
                 c.getInfectiousIllness(), c.getInfectiousDetails(),
                 c.getBasicBookPg(), c.getAdvancedBookPg(), c.getPsychotherapyPg(),
@@ -507,9 +547,7 @@ public class CaseService {
         ) throw new IllegalArgumentException("No valid protocol found");
         // A case saved with no chief complaint renders as a blank View page later — reject
         // it here so an empty session can never be persisted, regardless of client.
-        if (caseUpdateRequest.medicalCondition() == null || caseUpdateRequest.medicalCondition().isBlank()) {
-            throw new IllegalArgumentException("Chief complaint is required");
-        }
+        List<ChiefComplaintRequest> complaintRows = ChiefComplaintRules.validRows(caseUpdateRequest.chiefComplaints());
         // Self-registered patients complete their own case details, so the mandatory
         // fields are enforced here too — the health form's checks are UI-only.
         if ("PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())
@@ -531,6 +569,9 @@ public class CaseService {
             }
         }
         healingCaseMapper.toEntity(caseUpdateRequest, entity);
+        ChiefComplaintRules.apply(entity, complaintRows);
+        // The complaint as one block of text ("problem since 3 months" per line) for readers of the old field.
+        entity.setMedicalCondition(ChiefComplaintRules.summary(entity.getChiefComplaints()));
         if(caseUpdateRequest.symptoms() != null && !caseUpdateRequest.symptoms().isEmpty()) {
             // Keep the symptoms that stay (same id), so feedback already given on them keeps pointing at them;
             // feedback on a symptom the edit removed has nothing left to refer to, so it goes with it.
@@ -604,6 +645,8 @@ public class CaseService {
                 && CaseStatus.DRAFT.equals(entity.getStatus())) {
             entity.setStatus(CaseStatus.ACTIVE);
         }
+        reviewDismissalService.onCaseModified(entity.getId(),
+                "PATIENT".equalsIgnoreCase(role) ? "Patient updated their health form" : "Case details edited");
         return toResponse(entity);
     }
 
@@ -630,6 +673,23 @@ public class CaseService {
 //            String signedUrl = storageService.generatePresignedDownloadUrl(job.getFileUrl()).toString();
             return new PdfJobDTO(job.getHealingCaseId(), job.getFileUrl(), job.getUpdatedAt());
         });
+    }
+
+    @Auditable(action = "DOWNLOAD_PDF_FILE")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public byte[] downloadFile(String fileUrl) {
+        try {
+            return storageObjectReader.read(fileUrl);
+        } catch (StorageReadException e) {
+            switch (e.reason()) {
+                case NOT_OK:
+                    throw new ResourceNotFoundException("File", fileUrl);
+                case INTERRUPTED:
+                    throw new IllegalStateException("Interrupted while reading the file from storage", e.getCause());
+                default:
+                    throw new IllegalStateException("Could not read the file from storage", e.getCause());
+            }
+        }
     }
 
     @Auditable(action = "DOWNLOAD_PDF")
@@ -704,7 +764,14 @@ public class CaseService {
             root.set("patient", objectMapper.valueToTree(patientSnapshot));
             // Cases created before consent existed have no declaration: no signature then.
             Declaration declaration = healingCase.getDeclaration();
-            root.put("healerSign", declaration != null ? declaration.getHealerSignature() : null);
+            root.put("healerSign", declaration != null
+                    ? currentHealerName(healingCase.getHealerId(), declaration.getHealerSignature())
+                    : null);
+            CaseClosure closure = healingCase.getClosure();
+            if (closure != null && root.get("caseClosure") instanceof ObjectNode closureNode) {
+                closureNode.put("healerSignature",
+                        currentHealerName(closure.getClosedBy(), closure.getHealerSignature()));
+            }
             healingCaseData = objectMapper.writeValueAsString(root);
         } catch (Exception e) {
             throw new RuntimeException("Failed to serialize healing case snapshot", e);
@@ -722,8 +789,10 @@ public class CaseService {
                 // the template and pdfWorker's rendering, which can change between generations.
                 existingJob.setHealingCaseData(healingCaseData);
                 existingJob.setStatus(JobStatus.DRAFT);
+                existingJob.setCorrelationId(com.pranicdoc.cph.common.tracing.RequestContext.correlationId());
                 pdfJobRepository.save(existingJob);
                 String existingJobId = existingJob.getJobId();
+                log.info("PDF job requeued jobId={} caseId={}", existingJobId, healingCaseId);
                 publishJobMessage(existingJobId, healingCaseId);
                 return new JobAckResponse(existingJobId, JobStatus.PROCESSING);
             }
@@ -735,19 +804,23 @@ public class CaseService {
                 .replace("-", "").substring(0, 8).toUpperCase() + "-" + UUID.randomUUID();
         PdfJobEntity entity = PdfJobEntity.create(jobId, healingCaseId, healingCaseData);
         pdfJobRepository.save(entity);
+        log.info("PDF job created jobId={} caseId={}", jobId, healingCaseId);
         publishJobMessage(jobId, healingCaseId);
         return new JobAckResponse(jobId, JobStatus.PROCESSING);
     }
 
+    /**
+     * The name to print on a (re)generated PDF, so a renamed healer reads the same on every page.
+     * Read from the table, not the healerName cache. The stored signature is left as recorded and
+     * is what gets printed when the healer can't be resolved.
+     */
+    private String currentHealerName(UUID healerId, String storedName) {
+        String name = healerId == null ? null : healerRepository.findFullNameById(healerId);
+        return name == null || name.isBlank() ? storedName : name;
+    }
+
     private void publishJobMessage(String jobId, UUID healingCaseId) {
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        messageService.publish(jobId, healingCaseId);
-                    }
-                }
-        );
+        transactionService.runAfterCommit(() -> messageService.publish(jobId, healingCaseId));
     }
 
     @Transactional(readOnly = true)

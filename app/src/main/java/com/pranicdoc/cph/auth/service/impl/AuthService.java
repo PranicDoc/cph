@@ -4,14 +4,19 @@ import com.pranicdoc.cph.auth.dto.ChangePasswordRequest;
 import com.pranicdoc.cph.auth.dto.FeedbackSessionResponse;
 import com.pranicdoc.cph.auth.dto.HealerRequest;
 import com.pranicdoc.cph.auth.dto.HealerResponse;
+import com.pranicdoc.cph.auth.dto.ReviewPreferencesRequest;
+import com.pranicdoc.cph.review.service.ReviewerAssignmentService;
 import com.pranicdoc.cph.auth.dto.UiVersionRequest;
 import com.pranicdoc.cph.auth.dto.LinkGoogleRequest;
 import com.pranicdoc.cph.auth.dto.LoginRequest;
 import com.pranicdoc.cph.auth.model.Healer;
 import com.pranicdoc.cph.auth.repository.HealerRepository;
+import com.pranicdoc.cph.auth.service.HealerCacheService;
 import com.pranicdoc.cph.common.audit.Auditable;
 import com.pranicdoc.cph.common.dto.ApiResponse;
 import com.pranicdoc.cph.common.enums.LinkStatus;
+import com.pranicdoc.cph.common.feature.FeatureFlags;
+import com.pranicdoc.cph.common.exception.InsufficientCreditsException;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import com.pranicdoc.cph.common.exception.TokenExpiredException;
 import com.pranicdoc.cph.common.security.CookieUtil;
@@ -22,6 +27,7 @@ import com.pranicdoc.cph.healing.model.HealingSession;
 import com.pranicdoc.cph.healing.repository.SessionRepository;
 import com.pranicdoc.cph.notification.entity.FeedbackLink;
 import com.pranicdoc.cph.notification.repository.FeedbackLinkRepository;
+import com.pranicdoc.cph.payments.CreditServiceClient;
 import com.pranicdoc.cph.patient.repository.RegistrationLinkRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,6 +36,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
 
 import java.time.Instant;
@@ -56,6 +64,10 @@ public class AuthService {
     private final FeedbackLinkRepository feedbackLinkRepository;
     private final SessionRepository sessionRepository;
     private final GoogleTokenVerifier googleTokenVerifier;
+    private final CreditServiceClient creditServiceClient;
+    private final ReviewerAssignmentService reviewerAssignments;
+    private final FeatureFlags flags;
+    private final HealerCacheService healerCacheService;
     private static final String PATIENT = "PATIENT";
 
     // ─── Login ──────────────────────────────────────────────────
@@ -156,7 +168,7 @@ public class AuthService {
     public HealerResponse getCurrentHealer() {
         UUID healerId = securityContextUtil.getCurrentHealerId();
         Healer healer = findOrThrow(healerId);
-        return toResponse(healer);
+        return toResponse(healer).withReviewerLinked(reviewerLinked(healerId));
     }
 
     // ─── Update current healer profile ─────────────────────────
@@ -165,11 +177,42 @@ public class AuthService {
     public HealerResponse updateProfile(HealerRequest request) {
         UUID healerId = securityContextUtil.getCurrentHealerId();
         Healer healer = findOrThrow(healerId);
-        healer.setFullName(request.fullName());
+        String fullName = request.fullName().trim();
+        // Refused up front: failing on the unique email after a paid name change would waste the credits.
+        if (!request.email().equalsIgnoreCase(healer.getEmail()) && healerRepository.existsByEmail(request.email())) {
+            throw new IllegalArgumentException("A healer with this email already exists");
+        }
+        if (!fullName.equals(healer.getFullName().trim())) {
+            // Charge before saving; the key makes a retry of the same change a no-op on the credit side.
+            int n = healer.getNameChangeCount() + 1;
+            int cost = Healer.nameChangeCost(n);
+            if (cost > 0 && "INSUFFICIENT".equals(
+                    creditServiceClient.deduct(healerId, "name-change:" + healerId + ":" + n, cost).result())) {
+                throw new InsufficientCreditsException(
+                        "You need " + cost + " credits to change your name. Buy credits to continue.");
+            }
+            healer.setNameChangeCount(n);
+        }
+        healer.setFullName(fullName);
         healer.setEmail(request.email());
         healer.setPhone(request.phone());
         Healer saved = healerRepository.save(healer);
+        refreshCachedProfileAfterCommit(saved.getId(), saved.getEmail());
         return toResponse(saved);
+    }
+
+    /** After commit, so a rolled-back update leaves the caches alone and no reader re-caches old values. */
+    private void refreshCachedProfileAfterCommit(UUID healerId, String email) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            healerCacheService.onProfileChanged(healerId, email);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                healerCacheService.onProfileChanged(healerId, email);
+            }
+        });
     }
 
     // ─── Choose the web UI (classic / new view) ──────────────────
@@ -180,6 +223,15 @@ public class AuthService {
         Healer healer = findOrThrow(healerId);
         healer.setUiVersion(request.uiVersion());
         return toResponse(healerRepository.save(healer));
+    }
+
+    @Auditable(action = "UPDATE_REVIEW_PREFERENCES")
+    public HealerResponse updateReviewPreferences(ReviewPreferencesRequest request) {
+        UUID healerId = securityContextUtil.getCurrentHealerId();
+        Healer healer = findOrThrow(healerId);
+        healer.setAutoSubmitForReview(request.autoSubmitForReview());
+        return toResponse(healerRepository.save(healer))
+                .withReviewerLinked(reviewerLinked(healerId));
     }
 
     // ─── Change current healer password ─────────────────────────
@@ -275,12 +327,12 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("Healer", id));
     }
 
+    /** False without a lookup while case review is off, so the profile stays what it was before review existed. */
+    private boolean reviewerLinked(UUID healerId) {
+        return flags.caseReviewEnabled() && reviewerAssignments.reviewerFor(healerId).isPresent();
+    }
+
     private HealerResponse toResponse(Healer h) {
-        return new HealerResponse(
-                h.getId(), h.getFullName(), h.getEmail(), h.getPhone(),
-                h.getRole(), h.getHealingLevel(), h.isActive(), h.getCreatedAt(),
-                h.getPasswordHash() != null, h.getProviderUserId() != null,
-                h.getUiVersion()
-        );
+        return HealerResponse.from(h);
     }
 }

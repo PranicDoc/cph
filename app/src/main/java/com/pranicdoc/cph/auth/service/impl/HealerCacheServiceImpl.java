@@ -5,7 +5,10 @@ import com.pranicdoc.cph.auth.repository.HealerRepository;
 import com.pranicdoc.cph.auth.service.HealerCacheService;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -15,10 +18,24 @@ import java.util.UUID;
 public class HealerCacheServiceImpl implements HealerCacheService {
     private final HealerRepository healerRepository;
 
+    // Called from AuditorAwareImpl while Hibernate is mid-flush (@CreatedBy). On a cold cache the load
+    // would query in the caller's persistence context, auto-flush again, re-enter auditing and call this
+    // cache with the same key inside Caffeine's computeIfAbsent ("Recursive update"). So JwtAuthFilter
+    // warms this entry on every authenticated request, before any entity is touched, and the audit hook
+    // only ever sees a cache hit. Do NOT make this REQUIRES_NEW: that needs a second pooled connection
+    // while the request holds one and starves the pool (see AuditPoolDeadlockTest).
     @Override
     @Cacheable(key = "#healerId", value = "healerEmail", sync = true)
     public String getEmail(UUID healerId) {
         return healerRepository.findEmailById(healerId);
+    }
+
+    @Override
+    @Caching(
+            evict = @CacheEvict(value = "healerName", key = "#healerId"),
+            put = @CachePut(value = "healerEmail", key = "#healerId"))
+    public String onProfileChanged(UUID healerId, String email) {
+        return email;
     }
 
     @Override

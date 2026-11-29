@@ -40,6 +40,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.inOrder;
@@ -72,6 +73,13 @@ class SessionServiceTest {
     @Mock
     private SecurityContextUtil securityContextUtil;
 
+    @Mock
+    private com.pranicdoc.cph.healing.repository.ProtocolEntryRepository protocolEntryRepository;
+
+    // Stale-approval dismissal on every case write (case review); verified in DismissalWritePathsTest.
+    @Mock
+    private com.pranicdoc.cph.review.service.ReviewDismissalService reviewDismissalService;
+
     @InjectMocks
     private SessionService sessionService;
 
@@ -94,7 +102,7 @@ class SessionServiceTest {
                 List.of(new ScanRequest.ChakraReadingRequest(chakraId, "Solar Plexus", energy, "N", ""));
         return new UpdateSessionRequest(List.of(
                 new ScanRequest(ScanType.PRE, "", readings),
-                new ScanRequest(ScanType.POST, "", readings)));
+                new ScanRequest(ScanType.POST, "", readings)), LocalDate.of(2026, 5, 1));
     }
 
     private void stubScanMapping() {
@@ -180,10 +188,178 @@ class SessionServiceTest {
         when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
         stubScanMapping();
 
-        UpdateSessionRequest empty = new UpdateSessionRequest(List.of(new ScanRequest(ScanType.POST, "", List.of())));
+        UpdateSessionRequest empty = new UpdateSessionRequest(List.of(new ScanRequest(ScanType.POST, "", List.of())), LocalDate.of(2026, 5, 1));
         assertThrows(com.pranicdoc.cph.common.exception.SessionIncompleteException.class,
                 () -> sessionService.update(session.getId(), empty));
         verify(sessionRepository, never()).save(any());
+    }
+
+    @Test
+    void updateChangesTheSessionNumberAndRejectsOneAlreadyUsedInTheCase() {
+        UUID caseId = UUID.randomUUID();
+        UUID chakraId = UUID.randomUUID();
+        HealingCase healingCase = healingCase(caseId);
+        healingCase.setHealerId(healerId);
+        HealingSession session = savedSession(healingCase);
+        session.setSessionNumber(2);
+        when(sessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
+        when(caseService.findAndLockOrThrow(caseId)).thenReturn(healingCase);
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(chakraCatalogRepository.findAllById(any())).thenReturn(List.of(chakra(chakraId)));
+        stubScanMapping();
+        when(sessionRepository.save(any(HealingSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(sessionRepository.existsByHealingCaseIdAndSessionNumberAndIdNot(caseId, 7, session.getId())).thenReturn(false);
+        when(sessionRepository.existsByHealingCaseIdAndSessionNumberAndIdNot(caseId, 1, session.getId())).thenReturn(true);
+
+        UpdateSessionRequest plain = edit(chakraId, "H");
+        sessionService.update(session.getId(),
+                new UpdateSessionRequest(plain.scans(), LocalDate.of(2026, 5, 1), 7));
+        assertEquals(7, session.getSessionNumber());
+
+        assertThrows(IllegalArgumentException.class, () -> sessionService.update(session.getId(),
+                new UpdateSessionRequest(plain.scans(), LocalDate.of(2026, 5, 1), 1)));
+        assertEquals(7, session.getSessionNumber());
+    }
+
+    @Test
+    void updateRejectsAMissingSessionDate() {
+        UUID caseId = UUID.randomUUID();
+        UUID chakraId = UUID.randomUUID();
+        HealingCase healingCase = healingCase(caseId);
+        healingCase.setHealerId(healerId);
+        HealingSession session = savedSession(healingCase);
+        when(sessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
+        when(caseService.findAndLockOrThrow(caseId)).thenReturn(healingCase);
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> sessionService.update(session.getId(), new UpdateSessionRequest(edit(chakraId, "H").scans())));
+    }
+
+    @Test
+    void deleteRemovesTheSessionButNotOnAClosedCase() {
+        UUID caseId = UUID.randomUUID();
+        HealingCase healingCase = healingCase(caseId);
+        healingCase.setHealerId(healerId);
+        HealingSession session = savedSession(healingCase);
+        healingCase.getSessions().add(session);
+        when(sessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
+        when(caseService.findAndLockOrThrow(caseId)).thenReturn(healingCase);
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(protocolEntryRepository.findByHealingSessionId(session.getId())).thenReturn(List.of());
+
+        healingCase.setStatus(com.pranicdoc.cph.common.enums.CaseStatus.CLOSED);
+        assertThrows(IllegalArgumentException.class, () -> sessionService.delete(session.getId()));
+        verify(sessionRepository, never()).delete(any());
+
+        healingCase.setStatus(com.pranicdoc.cph.common.enums.CaseStatus.ACTIVE);
+        sessionService.delete(session.getId());
+        verify(sessionRepository).delete(session);
+        assertTrue(healingCase.getSessions().isEmpty());
+    }
+
+    @Test
+    void updateCorrectsTheSessionDateAndRejectsAFutureOne() {
+        UUID caseId = UUID.randomUUID();
+        UUID chakraId = UUID.randomUUID();
+        HealingCase healingCase = healingCase(caseId);
+        healingCase.setHealerId(healerId);
+        HealingSession session = savedSession(healingCase);
+        session.setSessionDate(LocalDate.of(2026, 5, 1));
+        when(sessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
+        when(caseService.findAndLockOrThrow(caseId)).thenReturn(healingCase);
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(chakraCatalogRepository.findAllById(any())).thenReturn(List.of(chakra(chakraId)));
+        stubScanMapping();
+        when(sessionRepository.save(any(HealingSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        sessionService.update(session.getId(), edit(chakraId, "H"));
+        assertEquals(LocalDate.of(2026, 5, 1), session.getSessionDate());
+
+        UpdateSessionRequest plain = edit(chakraId, "H");
+        sessionService.update(session.getId(), new UpdateSessionRequest(plain.scans(), LocalDate.of(2026, 5, 2)));
+        assertEquals(LocalDate.of(2026, 5, 2), session.getSessionDate());
+
+        assertThrows(IllegalArgumentException.class, () -> sessionService.update(session.getId(),
+                new UpdateSessionRequest(plain.scans(), LocalDate.now().plusDays(10))));
+        assertEquals(LocalDate.of(2026, 5, 2), session.getSessionDate());
+    }
+
+    @Test
+    void updatingTheSessionDateMovesItsInterimFeedbackDateButNotTheFinal() {
+        UUID caseId = UUID.randomUUID();
+        UUID chakraId = UUID.randomUUID();
+        HealingCase healingCase = healingCase(caseId);
+        healingCase.setHealerId(healerId);
+        HealingSession session = savedSession(healingCase);
+        session.setSessionDate(LocalDate.of(2026, 5, 1));
+        LocalDate old = LocalDate.of(2026, 5, 1);
+        com.pranicdoc.cph.healing.model.QualitativeFeedback interim = com.pranicdoc.cph.healing.model.QualitativeFeedback.builder()
+                .feedbackType(com.pranicdoc.cph.common.enums.FeedbackType.INTERIM).healingDate(old).build();
+        com.pranicdoc.cph.healing.model.QualitativeFeedback finalFb = com.pranicdoc.cph.healing.model.QualitativeFeedback.builder()
+                .feedbackType(com.pranicdoc.cph.common.enums.FeedbackType.FINAL).healingDate(old).build();
+        com.pranicdoc.cph.healing.model.SymptomFeedback symptom = new com.pranicdoc.cph.healing.model.SymptomFeedback();
+        symptom.setHealingDate(old);
+        session.setQualitativeFeedbacks(new ArrayList<>(List.of(interim, finalFb)));
+        session.setSymptomFeedbacks(new ArrayList<>(List.of(symptom)));
+        when(sessionRepository.findById(session.getId())).thenReturn(Optional.of(session));
+        when(caseService.findAndLockOrThrow(caseId)).thenReturn(healingCase);
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(chakraCatalogRepository.findAllById(any())).thenReturn(List.of(chakra(chakraId)));
+        stubScanMapping();
+        when(sessionRepository.save(any(HealingSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UpdateSessionRequest plain = edit(chakraId, "H");
+        LocalDate moved = LocalDate.of(2026, 5, 3);
+        sessionService.update(session.getId(), new UpdateSessionRequest(plain.scans(), moved));
+
+        assertEquals(moved, interim.getHealingDate());
+        assertEquals(moved, symptom.getHealingDate());
+        assertEquals(old, finalFb.getHealingDate());
+    }
+
+    @Test
+    void renumberingSessionsMovesTheFinalFeedbackToTheNewLatestSession() {
+        UUID caseId = UUID.randomUUID();
+        UUID chakraId = UUID.randomUUID();
+        HealingCase healingCase = healingCase(caseId);
+        healingCase.setHealerId(healerId);
+        List<HealingSession> sessions = new ArrayList<>();
+        for (int n = 1; n <= 4; n++) {
+            HealingSession s = savedSession(healingCase);
+            s.setSessionNumber(n);
+            s.setQualitativeFeedbacks(new ArrayList<>());
+            s.setSymptomFeedbacks(new ArrayList<>());
+            sessions.add(s);
+        }
+        healingCase.setSessions(sessions);
+        // The final feedback was recorded on session 4, the latest at the time.
+        com.pranicdoc.cph.healing.model.QualitativeFeedback finalFb = com.pranicdoc.cph.healing.model.QualitativeFeedback.builder()
+                .feedbackType(com.pranicdoc.cph.common.enums.FeedbackType.FINAL).healingSession(sessions.get(3)).build();
+        sessions.get(3).getQualitativeFeedbacks().add(finalFb);
+
+        when(caseService.findAndLockOrThrow(caseId)).thenReturn(healingCase);
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(chakraCatalogRepository.findAllById(any())).thenReturn(List.of(chakra(chakraId)));
+        stubScanMapping();
+        when(sessionRepository.save(any(HealingSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Renumber to 1, 3, 7, 5: the old session 3 is now the latest.
+        int[] numbers = {1, 3, 7, 5};
+        for (int i = 0; i < 4; i++) {
+            HealingSession s = sessions.get(i);
+            when(sessionRepository.findById(s.getId())).thenReturn(Optional.of(s));
+            if (i == 3) continue;
+            UpdateSessionRequest plain = edit(chakraId, "H");
+            sessionService.update(s.getId(), new UpdateSessionRequest(plain.scans(), LocalDate.of(2026, 5, 1), numbers[i]));
+        }
+        // session 4 -> 5 last, so the intermediate state also had to stay consistent
+        UpdateSessionRequest plain = edit(chakraId, "H");
+        sessionService.update(sessions.get(3).getId(), new UpdateSessionRequest(plain.scans(), LocalDate.of(2026, 5, 1), 5));
+
+        assertEquals(sessions.get(2), finalFb.getHealingSession());
+        assertTrue(sessions.get(2).getQualitativeFeedbacks().contains(finalFb));
+        assertTrue(sessions.get(3).getQualitativeFeedbacks().isEmpty());
     }
 
     @Test
@@ -315,6 +491,7 @@ class SessionServiceTest {
 
         return new CreateSessionRequest(
                 caseId,
+                4,
                 sessionDate,
                 startTime,
                 endTime,
@@ -346,7 +523,7 @@ class SessionServiceTest {
             readings.add(new ScanRequest.ChakraReadingRequest(id, "Chakra " + i, "N", "N", ""));
         }
         CreateSessionRequest request = new CreateSessionRequest(
-                caseId, LocalDate.of(2026, 5, 13), LocalTime.of(9, 30), LocalTime.of(10, 45),
+                caseId, 1, LocalDate.of(2026, 5, 13), LocalTime.of(9, 30), LocalTime.of(10, 45),
                 List.of(new ScanRequest(ScanType.PRE, "", readings), new ScanRequest(ScanType.POST, "", readings)),
                 List.of(),
                 List.of(new QualitativeFeedbackRequest(FeedbackType.INTERIM, "", "")));
@@ -376,7 +553,7 @@ class SessionServiceTest {
                 new ScanRequest.ChakraReadingRequest(knownId, "Known", "N", "N", ""),
                 new ScanRequest.ChakraReadingRequest(unknownId, "Unknown", "N", "N", ""));
         CreateSessionRequest request = new CreateSessionRequest(
-                caseId, LocalDate.of(2026, 5, 13), LocalTime.of(9, 30), LocalTime.of(10, 45),
+                caseId, 1, LocalDate.of(2026, 5, 13), LocalTime.of(9, 30), LocalTime.of(10, 45),
                 List.of(new ScanRequest(ScanType.PRE, "", readings), new ScanRequest(ScanType.POST, "", readings)),
                 List.of(),
                 List.of(new QualitativeFeedbackRequest(FeedbackType.INTERIM, "", "")));
@@ -481,27 +658,21 @@ class SessionServiceTest {
     }
 
     @Test
-    void createNumbersAfterTheHighestLiveSessionNotTheCount() {
+    void createRejectsASessionNumberAlreadyUsedInTheCase() {
         UUID caseId = UUID.randomUUID();
         UUID chakraId = UUID.randomUUID();
         CreateSessionRequest request = request(
                 caseId, LocalDate.of(2026, 5, 13), LocalTime.of(9, 30), LocalTime.of(10, 45),
                 chakraId, UUID.randomUUID());
         HealingSession first = new HealingSession();
-        first.setSessionNumber(1);
-        HealingSession third = new HealingSession();
-        third.setSessionNumber(3); // session 2 was soft-deleted
+        first.setSessionNumber(4);
 
-        when(sessionRepository.findByHealingCaseIdOrderBySessionNumberAsc(caseId)).thenReturn(List.of(first, third));
+        when(sessionRepository.findByHealingCaseIdOrderBySessionNumberAsc(caseId)).thenReturn(List.of(first));
         when(caseService.findAndLockOrThrow(caseId)).thenReturn(healingCase(caseId));
-        when(chakraCatalogRepository.findAllById(any())).thenReturn(List.of(chakra(chakraId)));
-        when(mapper.toEntity(request)).thenReturn(completedSessionWithReadings(
-                LocalDate.of(2026, 5, 13), LocalTime.of(9, 30), LocalTime.of(10, 45)));
-        when(sessionRepository.save(any(HealingSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(sessionRepository.existsByHealingCaseIdAndSessionNumber(caseId, 4)).thenReturn(true);
 
-        SessionResponse response = sessionService.create(request);
-
-        assertEquals(4, response.sessionNumber());
+        assertThrows(IllegalArgumentException.class, () -> sessionService.create(request));
+        verify(sessionRepository, never()).save(any());
     }
 
     private HealingCase healingCase(UUID caseId) {
@@ -543,5 +714,106 @@ class SessionServiceTest {
         session.getScans().forEach(scan ->
                 scan.setReadings(List.of(ChakraReading.builder().chakraName("Crown Chakra").build())));
         return session;
+    }
+
+    // --- Creating a session through the REAL mapper (regression: 2026-11-11 prod NPE) ---
+    // The other create tests mock HealingSessionMapper and hand back builder-made sessions whose lists
+    // are never null, which hid the bug. These run the generated mapper on the request shape the UI
+    // actually sends: scans only, no symptomFeedbacks / qualitativeFeedbacks.
+
+    private final HealingSessionMapper realMapper = new com.pranicdoc.cph.healing.mapper.HealingSessionMapperImpl();
+
+    private CreateSessionRequest uiShapedRequest(UUID caseId, int number, UUID chakraId) {
+        List<ScanRequest.ChakraReadingRequest> readings =
+                List.of(new ScanRequest.ChakraReadingRequest(chakraId, "Front Solar Plexus Chakra", "C", "N", ""));
+        return new CreateSessionRequest(caseId, number, LocalDate.of(2026, 11, 11),
+                LocalTime.of(19, 29), LocalTime.of(20, 29),
+                List.of(new ScanRequest(ScanType.PRE, "", readings), new ScanRequest(ScanType.POST, "", readings)),
+                null, null);
+    }
+
+    /** Existing sessions with the given numbers; the case's FINAL feedback sits on {@code finalOn} (or none). */
+    private List<HealingSession> existingSessions(HealingCase healingCase, int[] numbers, Integer finalOn,
+                                                  com.pranicdoc.cph.healing.model.QualitativeFeedback finalFb) {
+        List<HealingSession> sessions = new ArrayList<>();
+        for (int n : numbers) {
+            HealingSession s = savedSession(healingCase);
+            s.setSessionNumber(n);
+            s.setQualitativeFeedbacks(new ArrayList<>());
+            s.setSymptomFeedbacks(new ArrayList<>());
+            if (finalOn != null && finalOn == n) {
+                finalFb.setHealingSession(s);
+                s.getQualitativeFeedbacks().add(finalFb);
+            }
+            sessions.add(s);
+        }
+        healingCase.setSessions(new ArrayList<>(sessions));
+        return sessions;
+    }
+
+    private void stubCreate(UUID caseId, HealingCase healingCase, List<HealingSession> existing,
+                            CreateSessionRequest request, UUID chakraId) {
+        when(caseService.findAndLockOrThrow(caseId)).thenReturn(healingCase);
+        when(sessionRepository.findByHealingCaseIdOrderBySessionNumberAsc(caseId)).thenReturn(existing);
+        when(chakraCatalogRepository.findAllById(any())).thenReturn(List.of(chakra(chakraId)));
+        when(mapper.toEntity(request)).thenAnswer(inv -> realMapper.toEntity(request));
+        when(sessionRepository.save(any(HealingSession.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    private com.pranicdoc.cph.healing.model.QualitativeFeedback finalFeedback() {
+        return com.pranicdoc.cph.healing.model.QualitativeFeedback.builder().feedbackType(FeedbackType.FINAL).build();
+    }
+
+    @Test
+    void createNewLatestSessionWithoutFeedbackListsMovesFinalFeedbackOntoIt() {
+        UUID caseId = UUID.randomUUID();
+        UUID chakraId = UUID.randomUUID();
+        HealingCase healingCase = healingCase(caseId);
+        var finalFb = finalFeedback();
+        List<HealingSession> existing = existingSessions(healingCase, new int[]{1, 2, 3}, 3, finalFb);
+        CreateSessionRequest request = uiShapedRequest(caseId, 4, chakraId);
+        stubCreate(caseId, healingCase, existing, request, chakraId);
+
+        SessionResponse response = sessionService.create(request);   // threw NPE before the fix
+
+        HealingSession created = healingCase.getSessions().get(healingCase.getSessions().size() - 1);
+        assertEquals(4, response.sessionNumber());
+        assertEquals(created, finalFb.getHealingSession());
+        assertTrue(created.getQualitativeFeedbacks().contains(finalFb));
+        assertTrue(existing.get(2).getQualitativeFeedbacks().isEmpty());
+        assertTrue(created.getSymptomFeedbacks().isEmpty());
+    }
+
+    @Test
+    void createSessionBelowTheLatestLeavesFinalFeedbackWhereItIs() {
+        UUID caseId = UUID.randomUUID();
+        UUID chakraId = UUID.randomUUID();
+        HealingCase healingCase = healingCase(caseId);
+        var finalFb = finalFeedback();
+        List<HealingSession> existing = existingSessions(healingCase, new int[]{1, 3}, 3, finalFb);
+        CreateSessionRequest request = uiShapedRequest(caseId, 2, chakraId);
+        stubCreate(caseId, healingCase, existing, request, chakraId);
+
+        sessionService.create(request);
+
+        assertEquals(existing.get(1), finalFb.getHealingSession());
+        assertTrue(existing.get(1).getQualitativeFeedbacks().contains(finalFb));
+    }
+
+    @Test
+    void createWithoutFeedbackListsOnCaseWithoutFinalFeedbackGivesEmptyLists() {
+        UUID caseId = UUID.randomUUID();
+        UUID chakraId = UUID.randomUUID();
+        HealingCase healingCase = healingCase(caseId);
+        List<HealingSession> existing = existingSessions(healingCase, new int[]{1}, null, null);
+        CreateSessionRequest request = uiShapedRequest(caseId, 2, chakraId);
+        stubCreate(caseId, healingCase, existing, request, chakraId);
+
+        sessionService.create(request);
+
+        HealingSession created = healingCase.getSessions().get(healingCase.getSessions().size() - 1);
+        assertTrue(created.getQualitativeFeedbacks().isEmpty());
+        assertTrue(created.getSymptomFeedbacks().isEmpty());
+        assertEquals(2, created.getScans().size());
     }
 }

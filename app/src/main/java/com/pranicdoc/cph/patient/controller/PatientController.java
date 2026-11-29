@@ -66,17 +66,24 @@ public class PatientController {
         return ResponseEntity.ok(patientService.search(query, pageable));
     }
 
-    @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','UPDATE')")
-    @PutMapping("/{id}")
-    public ResponseEntity<PatientResponse> update(@PathVariable UUID id,
-                                                  @Valid @RequestBody PatientUpdateRequest request) {
-        return ResponseEntity.ok(patientService.update(id, request));
-    }
-
     @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','DELETE')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         patientService.softDelete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Super admin only: the deleted patients still inside the retention window. */
+    @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','DELETE')")
+    @GetMapping("/trash")
+    public ResponseEntity<List<TrashedPatientResponse>> trash() {
+        return ResponseEntity.ok(patientService.listTrash());
+    }
+
+    @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','DELETE')")
+    @PostMapping("/{id}/restore")
+    public ResponseEntity<Void> restore(@PathVariable UUID id) {
+        patientService.restore(id);
         return ResponseEntity.noContent().build();
     }
 
@@ -94,6 +101,22 @@ public class PatientController {
     @GetMapping("/{id}/medical-history")
     public ResponseEntity<MedicalHistoryResponse> getMedicalHistory(@PathVariable UUID id) {
         return ResponseEntity.ok(patientService.getMedicalHistory(id));
+    }
+
+    // --- Declaration date ---
+
+    @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','READ')")
+    @GetMapping("/{id}/declaration-date")
+    public ResponseEntity<DeclarationDateResponse> getDeclarationDate(@PathVariable UUID id) {
+        return ResponseEntity.ok(patientService.getDeclarationDate(id));
+    }
+
+    @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','UPDATE')")
+    @PutMapping("/{id}/declaration-date")
+    public ResponseEntity<DeclarationDateResponse> updateDeclarationDate(
+            @PathVariable UUID id,
+            @Valid @RequestBody DeclarationDateRequest request) {
+        return ResponseEntity.ok(patientService.updateDeclarationDate(id, request));
     }
 
     /**

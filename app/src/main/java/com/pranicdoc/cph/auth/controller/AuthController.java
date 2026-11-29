@@ -1,7 +1,11 @@
 package com.pranicdoc.cph.auth.controller;
 
+import com.pranicdoc.cph.common.feature.RequiresCaseReview;
 import com.pranicdoc.cph.auth.dto.AcceptInviteRequest;
 import com.pranicdoc.cph.auth.dto.ChangePasswordRequest;
+import com.pranicdoc.cph.auth.dto.EraseAccountRequest;
+import com.pranicdoc.cph.auth.dto.EraseAccountResponse;
+import com.pranicdoc.cph.auth.service.HealerEraseService;
 import com.pranicdoc.cph.auth.dto.FeedbackSessionResponse;
 import com.pranicdoc.cph.auth.dto.ForgotPasswordRequest;
 import com.pranicdoc.cph.auth.dto.HealerRequest;
@@ -13,6 +17,7 @@ import com.pranicdoc.cph.auth.dto.InitSessionRequest;
 import com.pranicdoc.cph.auth.dto.LinkGoogleRequest;
 import com.pranicdoc.cph.auth.dto.LoginRequest;
 import com.pranicdoc.cph.auth.dto.SignupRequest;
+import com.pranicdoc.cph.auth.dto.ReviewPreferencesRequest;
 import com.pranicdoc.cph.auth.dto.UiVersionRequest;
 import com.pranicdoc.cph.auth.service.impl.AuthService;
 import com.pranicdoc.cph.auth.service.impl.InviteService;
@@ -34,6 +39,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final HealerEraseService healerEraseService;
     private final InviteService inviteService;
     private final PasswordResetService passwordResetService;
     private final MyPermissionsService myPermissionsService;
@@ -160,6 +166,20 @@ public class AuthController {
     @PutMapping("/ui-version")
     public ResponseEntity<HealerResponse> updateUiVersion(@Valid @RequestBody UiVersionRequest request) {
         return ResponseEntity.ok(authService.updateUiVersion(request));
+    }
+
+    /** Case-review preferences of the signed-in healer (opt-in auto-submit). PUT /api/v1/auth/me/review-preferences */
+    @PutMapping("/me/review-preferences")
+    @RequiresCaseReview
+    public ResponseEntity<HealerResponse> updateReviewPreferences(
+            @Valid @RequestBody ReviewPreferencesRequest request) {
+        return ResponseEntity.ok(authService.updateReviewPreferences(request));
+    }
+
+    /** Permanently erases the signed-in healer's own account and data (type-to-confirm: their e-mail). */
+    @PostMapping("/erase-account")
+    public ResponseEntity<EraseAccountResponse> eraseAccount(@Valid @RequestBody EraseAccountRequest request) {
+        return ResponseEntity.ok(healerEraseService.eraseOwn(request.confirmation()));
     }
 
     @PostMapping("/change-password")

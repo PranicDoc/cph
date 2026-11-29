@@ -10,14 +10,18 @@ import { CreditHistory } from "../components/CreditHistory";
 import { Skeleton } from "../components/ui/skeleton";
 import {
   useHealerProfile, useUpdateProfile, useChangePassword,
-  useLinkGoogle, useUnlinkGoogle,
+  useLinkGoogle, useUnlinkGoogle, useUpdateReviewPreferences,
 } from "../hooks/useHealerProfile";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { useCaseReviewEnabled } from "../hooks/useCaseReviewEnabled";
+import { AUTO_SUBMIT_LABEL, AUTO_SUBMIT_NOTE, NO_INSTRUCTOR_LINE } from "../hooks/useHealerProfile";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { DeleteMyAccount } from "../components/DeleteMyAccount";
 import NewProfile from "../ui-new/pages/NewProfile";
 
 const GOOGLE_G_ICON = "https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg";
@@ -54,6 +58,8 @@ export default function Profile() {
   const changePwMutation = useChangePassword();
   const linkGoogleMutation = useLinkGoogle();
   const unlinkGoogleMutation = useUnlinkGoogle();
+  const reviewPrefMutation = useUpdateReviewPreferences();
+  const caseReviewEnabled = useCaseReviewEnabled();
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ fullName: "", email: "", phone: "" });
@@ -61,6 +67,7 @@ export default function Profile() {
   const [pwEditing, setPwEditing] = useState(false);
   const [pwDraft, setPwDraft] = useState({ current: "", newPwd: "", confirm: "" });
   const [confirmingUnlink, setConfirmingUnlink] = useState(false);
+  const [confirmingName, setConfirmingName] = useState(false);
 
   const displayName = profile?.fullName ?? user?.fullName ?? "";
   const displayEmail = profile?.email ?? user?.email ?? "";
@@ -74,12 +81,20 @@ export default function Profile() {
 
   const cancelEdit = () => setEditing(false);
 
-  const saveEdit = () => {
+  const nameCost = profile?.nextNameChangeCost ?? 0;
+  const nameCostLine = nameCost > 0 ? `Your next name change costs ${nameCost} credits` : "Your next name change is free";
+
+  const save = () => {
+    setConfirmingName(false);
     updateMutation.mutate(
       { fullName: draft.fullName, email: draft.email, phone: draft.phone || undefined },
-      { onSuccess: () => setEditing(false) }
+      // 402: not enough credits for the name change; the hook toasts why, this offers the way to buy.
+      { onSuccess: () => setEditing(false), onError: (e: any) => e?.response?.status === 402 && setShowUpgrade(true) }
     );
   };
+
+  // Every full-name change is confirmed first, stating its cost (free ones too).
+  const saveEdit = () => (draft.fullName.trim() !== displayName.trim() ? setConfirmingName(true) : save());
 
   const cancelPwEdit = () => {
     setPwEditing(false);
@@ -162,6 +177,17 @@ export default function Profile() {
         onConfirm={handleConfirmUnlink}
       />
 
+      <ConfirmDialog
+        open={confirmingName}
+        onOpenChange={setConfirmingName}
+        title="Change your name?"
+        description={nameCost > 0
+          ? `This name change costs ${nameCost} credits. Each later change costs twice as much.`
+          : "This name change is free. Later changes cost credits, starting at 25."}
+        confirmLabel={nameCost > 0 ? `Change name for ${nameCost} credits` : "Change name"}
+        onConfirm={save}
+      />
+
       {/* ── Upgrade modal ── */}
       <UpgradePlanDialog open={showUpgrade} onOpenChange={setShowUpgrade} ownerId={user.id} />
     </>
@@ -185,6 +211,7 @@ export default function Profile() {
             enterEdit,
             cancelEdit,
             saveEdit,
+            nameCostLine,
             savingProfile: updateMutation.isPending,
             pwEditing,
             setPwEditing,
@@ -196,6 +223,10 @@ export default function Profile() {
             linkGoogle: handleLinkGoogle,
             linkingGoogle: linkGoogleMutation.isPending,
             askUnlinkGoogle: () => setConfirmingUnlink(true),
+            autoSubmitForReview: !!profile?.autoSubmitForReview,
+            setAutoSubmitForReview: (on: boolean) => reviewPrefMutation.mutate(on),
+            savingReviewPref: reviewPrefMutation.isPending,
+            noInstructorLinked: profile?.reviewerLinked === false,
             openUpgrade: () => setShowUpgrade(true),
           }}
         />
@@ -300,6 +331,7 @@ export default function Profile() {
                   onChange={(e) => setDraft((d) => ({ ...d, fullName: e.target.value }))}
                   required
                 />
+                <p className="text-xs text-text-light mt-1">{nameCostLine}</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
@@ -466,6 +498,28 @@ export default function Profile() {
         )}
       </div>
 
+      {/* ── Case review ── */}
+      {caseReviewEnabled && (
+      <div className="bg-card border border-border rounded-xl shadow-sm p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-primary-dark">Case review</h2>
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="auto-submit-review" className="text-sm font-normal">
+            {AUTO_SUBMIT_LABEL}
+          </Label>
+          <Switch
+            id="auto-submit-review"
+            checked={!!profile?.autoSubmitForReview}
+            disabled={isLoading || reviewPrefMutation.isPending}
+            onCheckedChange={(on) => reviewPrefMutation.mutate(on)}
+          />
+        </div>
+        <p className="text-xs text-text-light">{AUTO_SUBMIT_NOTE}</p>
+        {profile?.reviewerLinked === false && (
+          <p className="text-xs text-text-light">{NO_INSTRUCTOR_LINE}</p>
+        )}
+      </div>
+      )}
+
       {/* ── Google Account ── */}
       <div className="bg-card border border-border rounded-xl shadow-sm p-5 space-y-4">
         <div className="flex items-center justify-between">
@@ -582,6 +636,8 @@ export default function Profile() {
       </div>
 
       <CreditHistory />
+
+      <DeleteMyAccount name={displayName} email={displayEmail} />
 
       {dialogs}
     </div>

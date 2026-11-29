@@ -15,6 +15,12 @@ interface UseHealingSessionWizardParams {
   symptoms: any[];
   /** Set when correcting a saved session: saving updates it instead of creating a new one. */
   sessionId?: string;
+  /** The saved session's date when correcting one; otherwise the session date starts at today. */
+  initialSessionDate?: string;
+  /** The saved session's number when correcting one. */
+  initialSessionNumber?: number | null;
+  /** Pre-filled (editable) number for a new session: the healer still confirms or changes it. */
+  suggestedSessionNumber?: number;
   onSaved?: () => void;
 }
 
@@ -32,6 +38,9 @@ export function useHealingSessionWizard({
   caseId,
   symptoms,
   sessionId,
+  initialSessionDate,
+  initialSessionNumber,
+  suggestedSessionNumber,
   onSaved,
 }: UseHealingSessionWizardParams) {
   const [step, setStep] = useState(1);
@@ -49,7 +58,21 @@ export function useHealingSessionWizard({
   const queryClient = useQueryClient();
 
   const referenceData = useReferenceData();
-  const { form } = useHealingSessionForm(symptoms);
+  const { form } = useHealingSessionForm(symptoms, initialSessionDate);
+  // The session date (printed on the scan sheet): today unless the healer changes it in the scan step.
+  const [sessionDate, setSessionDateState] = useState<string>(initialSessionDate ?? (form.state.values.sessionDate as string));
+  const setSessionDate = useCallback(
+    (value: string) => {
+      setSessionDateState(value);
+      form.setFieldValue("sessionDate", value);
+    },
+    [form]
+  );
+
+  // Typed by the healer (never generated server-side); kept as text so it can be cleared while editing.
+  const [sessionNumber, setSessionNumber] = useState<string>(
+    String(initialSessionNumber ?? suggestedSessionNumber ?? "")
+  );
 
   const handleBack = useCallback(() => {
     setStep((current) => Math.max(1, current - 1));
@@ -61,6 +84,15 @@ export function useHealingSessionWizard({
       (meta: any) => meta.errors && meta.errors.length > 0
     );
     if (hasErrors) {
+      return;
+    }
+    const parsedSessionNumber = Number(sessionNumber);
+    if (!Number.isInteger(parsedSessionNumber) || parsedSessionNumber < 1) {
+      toast.error("Enter the session number (a whole number, 1 or more)");
+      return;
+    }
+    if (!sessionDate) {
+      toast.error("Enter the session date");
       return;
     }
     if (step < FINAL_FORM_STEP) {
@@ -98,6 +130,7 @@ export function useHealingSessionWizard({
       }
       const payload = constructHealingSessionPayload({
         caseId,
+        sessionNumber: parsedSessionNumber,
         sessionDate: values.sessionDate,
         startTime: values.startTime,
         endTime: values.endTime,
@@ -111,7 +144,7 @@ export function useHealingSessionWizard({
       });
 
       if (sessionId) {
-        await api.put(`/api/v1/sessions/${sessionId}`, { scans: payload.scans });
+        await api.put(`/api/v1/sessions/${sessionId}`, { scans: payload.scans, sessionDate: values.sessionDate, sessionNumber: parsedSessionNumber });
         await queryClient.invalidateQueries({ queryKey: ["patients"] });
         toast.success("Session updated");
         onSaved?.();
@@ -140,7 +173,7 @@ export function useHealingSessionWizard({
     } finally {
       setIsSubmitting(false);
     }
-  }, [caseId, form, isSubmitting, onSaved, postScanChakraData, preScanChakraData, queryClient, sessionId, step]);
+  }, [caseId, form, isSubmitting, onSaved, sessionNumber, sessionDate, postScanChakraData, preScanChakraData, queryClient, sessionId, step]);
 
   return {
     step,
@@ -149,6 +182,10 @@ export function useHealingSessionWizard({
     preScanChakraData,
     postScanChakraData,
     isSubmitting,
+    sessionDate,
+    setSessionDate,
+    sessionNumber,
+    setSessionNumber,
     setPreScanChakraData,
     setPostScanChakraData,
     handleBack,

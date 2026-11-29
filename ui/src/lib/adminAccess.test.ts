@@ -3,6 +3,7 @@ import { Users } from "lucide-react";
 import { adminItemForPath, canSeeNavItem, firstAdminPath, hasPermission, visibleNavItems, type MyPermissions } from "./adminAccess";
 import type { AdminNavItem } from "../config/adminNavItems";
 import type { SidebarNavItem } from "../components/Sidebar";
+import { adminNavItems } from "../config/adminNavItems";
 
 const items: AdminNavItem[] = [
   { label: "Accounts", path: "/admin/accounts", icon: Users, anyOf: ["CREDIT_ACCOUNTS"] },
@@ -60,5 +61,59 @@ describe("navigation by permission", () => {
     expect(adminItemForPath("/admin/roles/123/edit", items)?.label).toBe("Roles");
     expect(adminItemForPath("/admin/accounts/HEALER/1/transactions", items)?.label).toBe("Accounts");
     expect(adminItemForPath("/admin", items)).toBeUndefined();
+  });
+
+  it("navShowsReviewsOnlyWithCaseReview", () => {
+    const reviews: SidebarNavItem = {
+      label: "Reviews", path: "/reviews", icon: Users, requires: { resource: "CASE", operation: "REVIEW" },
+    };
+    expect(canSeeNavItem({ grants: { CASE: ["READ", "UPDATE"] } }, reviews)).toBe(false);
+    expect(canSeeNavItem({ grants: { CASE: ["REVIEW"] } }, reviews)).toBe(true);
+    expect(canSeeNavItem(undefined, reviews)).toBe(false);
+  });
+});
+
+describe("navigation by feature flag", () => {
+  const reviews: SidebarNavItem = {
+    label: "Reviews",
+    path: "/reviews",
+    icon: Users,
+    requires: { resource: "CASE", operation: "REVIEW" },
+    requiresFeature: "caseReview",
+  };
+  const reviewer = { CASE: ["REVIEW"] };
+
+  it("hides a feature item while the flag is off or absent, even for a user holding the permission", () => {
+    expect(canSeeNavItem({ grants: reviewer, caseReviewEnabled: false }, reviews)).toBe(false);
+    expect(canSeeNavItem({ grants: reviewer }, reviews)).toBe(false);
+    expect(canSeeNavItem(undefined, reviews)).toBe(false);
+  });
+
+  it("shows it once the flag is on and the user holds the permission", () => {
+    expect(canSeeNavItem({ grants: reviewer, caseReviewEnabled: true }, reviews)).toBe(true);
+    expect(canSeeNavItem({ grants: { CASE: ["READ"] }, caseReviewEnabled: true }, reviews)).toBe(false);
+  });
+
+  it("leaves items without a feature requirement alone", () => {
+    const patients: SidebarNavItem = { label: "Patients", path: "/p", icon: Users, anyOf: ["PATIENT"] };
+    expect(canSeeNavItem({ grants: { PATIENT: ["READ"] }, caseReviewEnabled: false }, patients)).toBe(true);
+  });
+});
+
+describe("All reviews nav item", () => {
+  const labels = (perms: MyPermissions) => visibleNavItems(perms, adminNavItems).map((i) => i.label);
+  const admin: MyPermissions = { grants: { CREDIT_ACCOUNTS: ["READ", "ADMIN"] }, caseReviewEnabled: true };
+
+  it("is shown to a super admin while case review is on", () => {
+    expect(labels({ ...admin, superAdmin: true })).toContain("All reviews");
+  });
+
+  it("is hidden from anyone else, even with the same grants", () => {
+    expect(labels(admin)).not.toContain("All reviews");
+    expect(labels({ ...admin, superAdmin: false })).not.toContain("All reviews");
+  });
+
+  it("is hidden while case review is off", () => {
+    expect(labels({ ...admin, superAdmin: true, caseReviewEnabled: false })).not.toContain("All reviews");
   });
 });

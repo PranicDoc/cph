@@ -129,9 +129,9 @@ class LegacyEndpointCutoverSweepTest {
      * never drift apart.
      */
     private static final List<CutoverController> CONTROLLERS = List.of(
-            new CutoverController(AdminCreditController.class, 10, 10),
+            new CutoverController(AdminCreditController.class, 11, 11),
             new CutoverController(AdminInviteController.class, 4, 4),
-            new CutoverController(HealerController.class, 3, 3),
+            new CutoverController(HealerController.class, 4, 4),
             new CutoverController(ConsentController.class, 6, 1),
             new CutoverController(ConsentTypeController.class, 5, 5),
             // 23 from Phase 40 + the 2 protocol->chakra->color relationship reads, + 4
@@ -144,8 +144,8 @@ class LegacyEndpointCutoverSweepTest {
             new CutoverController(RbacCatalogController.class, 1, 1),
             new CutoverController(RoleUserAssignmentController.class, 3, 3));
 
-    private static final int EXPECTED_TOTAL_MAPPED = 71;
-    private static final int EXPECTED_TOTAL_GATED = 66;
+    private static final int EXPECTED_TOTAL_MAPPED = 73;
+    private static final int EXPECTED_TOTAL_GATED = 68;
 
     /**
      * The seven Phase-42 healer controllers. Their per-controller mapped/gated
@@ -156,7 +156,9 @@ class LegacyEndpointCutoverSweepTest {
     private static final List<Class<?>> PHASE_42_HEALER_CONTROLLERS = List.of(
             PatientController.class, SessionController.class, CaseController.class,
             ScanController.class, ProtocolController.class, FeedbackController.class,
-            CreditProxyController.class);
+            CreditProxyController.class,
+            com.pranicdoc.cph.review.controller.HealerReviewController.class,
+            com.pranicdoc.cph.review.controller.ReviewerController.class);
 
     /**
      * {@code @RestController} classes deliberately covered by NEITHER sweep, keyed
@@ -195,6 +197,16 @@ class LegacyEndpointCutoverSweepTest {
                         + "in play; served by InternalApiSecurityConfig's own filter chain, where "
                         + "InternalApiKeyFilter checks X-Internal-Key (404 when unconfigured), pinned in "
                         + "InternalApiKeyFilterTest");
+        m.put(com.pranicdoc.cph.review.controller.InternalPdfJobController.class.getName(),
+                "machine-to-machine PDF-completed webhook from pdfWorker (POST /api/v1/internal/pdf-jobs/"
+                        + "{jobId}/completed) — no user in play; served by InternalApiSecurityConfig's own "
+                        + "filter chain, where InternalApiKeyFilter checks X-Internal-Key (404 when "
+                        + "unconfigured), pinned in InternalApiKeyFilterTest and InternalPdfJobControllerTest");
+        m.put("com.pranicdoc.cph.review.stream.EventStreamController",
+                "per-user stream, carries only that user's events (GET /api/v1/events/stream, SSE) — "
+                        + "self-service for every authenticated healer, asserted open by "
+                        + "HealerControllerGateSweepTest.eventStreamControllerRemainsUngated; patient "
+                        + "tokens are refused in SecurityConfig");
         m.put(BootstrapController.class.getName(),
                 "asserted open by HealerControllerGateSweepTest.bootstrapControllerBootstrapIsUngated"
                         + "AndAssignRoleStaysCoarseGated — bootstrap is permitAll and self-locks; "
@@ -207,6 +219,20 @@ class LegacyEndpointCutoverSweepTest {
                         + "'UPDATE') — pinned in BaselineRoleBackfillControllerAuthorizationContract"
                         + "Test — so it is not an ungated hole; it is simply owned by neither sweep's "
                         + "pinned counts");
+        m.put("com.pranicdoc.cph.review.controller.AdminReviewerAssignmentController",
+                "SUPADM-only (link healers to reviewing instructors): no RBAC permission opens it, "
+                        + "so it carries no @PreAuthorize gate; every route calls "
+                        + "AdminAuthz.assertSuperAdmin(), pinned in AdminReviewerAssignmentController"
+                        + "AuthorizationContractTest (403 for a non-SUPADM on all four routes)");
+        m.put("com.pranicdoc.cph.review.controller.AdminReviewController",
+                "SUPADM-only (list of every case review): no RBAC permission opens it, so it carries "
+                        + "no @PreAuthorize gate; its route calls AdminAuthz.assertSuperAdmin(), pinned in "
+                        + "AdminReviewerAssignmentControllerAuthorizationContractTest (403 for a non-SUPADM "
+                        + "and for a patient token)");
+        m.put("com.pranicdoc.cph.admin.AdminCacheController",
+                "SUPADM-only (internal cache refresh): no RBAC permission opens it, so it carries no "
+                        + "@PreAuthorize gate; both routes call AdminAuthz.assertSuperAdmin(), pinned in "
+                        + "AdminCacheControllerTest (403 for a healer and for a patient)");
         return m;
     }
 
@@ -382,7 +408,7 @@ class LegacyEndpointCutoverSweepTest {
         }
 
         assertThat(literals)
-                .as("the allow-list check must run over all 66 gates on the surface, never an empty set")
+                .as("the allow-list check must run over all 67 gates on the surface, never an empty set")
                 .hasSize(EXPECTED_TOTAL_GATED);
 
         for (String literal : literals) {
@@ -428,14 +454,14 @@ class LegacyEndpointCutoverSweepTest {
     @Test
     void deliberatelyRetainedSupadmSitesStillExist() {
         Map<String, Integer> expectedCounts = new LinkedHashMap<>();
-        expectedCounts.put("com/pranicdoc/cph/admin/AdminAuthz.java", 2);
+        expectedCounts.put("com/pranicdoc/cph/admin/AdminAuthz.java", 3); // + assertSuperAdmin (custom-plan grant)
         expectedCounts.put("com/pranicdoc/cph/auth/service/impl/HealerServiceImpl.java", 1);
         expectedCounts.put("com/pranicdoc/cph/auth/controller/AdminInviteController.java", 0);
         expectedCounts.put("com/pranicdoc/cph/rbac/RbacAuthz.java", 1);
 
         String rationale =
                 "These sites are authorization controls the cutover must PRESERVE, not "
-                        + "leftovers to sweep: AdminAuthz holds two ABAC row-scoping checks that decide "
+                        + "leftovers to sweep: AdminAuthz holds two ABAC row-scoping checks (plus assertSuperAdmin, which keeps the custom-plan grant with super admins even if the RBAC permission is granted to another role) that decide "
                         + "whether a permitted admin may act on ANOTHER healer's row (healerScopeFilter "
                         + "+ assertHealerAccess); HealerServiceImpl has the self-vs-other scoping in "
                         + "setActiveStatus; RbacAuthz holds the single sanctioned SUPADM bypass the whole "

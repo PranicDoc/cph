@@ -1,14 +1,11 @@
 // src/schemas/sessionSchema.ts
 import { createElement } from "react";
+import { TEXT_LIMITS } from "../../lib/textLimits";
 import { ProtocolOption } from "../../components/ProtocolOption";
 import { FormSchema } from "../../components/DynamicFormEngine";
 import type { Protocol } from "../../hooks/admin/useMasterData";
-import {
-  hasChiefComplaint,
-  hasProtocol,
-  CHIEF_COMPLAINT_REQUIRED,
-  PROTOCOL_REQUIRED,
-} from "./sessionValidation";
+import { hasProtocol, chiefComplaintMessage, PROTOCOL_REQUIRED } from "./sessionValidation";
+import { caseSheetComplaintFields } from "./chiefComplaintFields";
 
 export const COMMON_SYMPTOMS = [
   "Headache",
@@ -21,18 +18,10 @@ export const COMMON_SYMPTOMS = [
 
 export function buildSessionSchema(protocols: Protocol[]): FormSchema {
   return [
+  ...caseSheetComplaintFields((_value, formValues) => chiefComplaintMessage(formValues)),
   {
-    fieldsContainerClassName: "grid grid-cols-1 md:grid-cols-2 gap-4 mt-4",
+    fieldsContainerClassName: "grid grid-cols-1 gap-4 mt-4",
     fields: [
-      {
-        name: "medicalCondition",
-        label: "Chief Complaint",
-        type: "textarea",
-        placeholder: "E.g. Stomachache for 4 days or Neck pain for 5 days...",
-        required: true,
-        validate: (_value, formValues) =>
-          hasChiefComplaint(formValues) ? undefined : CHIEF_COMPLAINT_REQUIRED,
-      },
       {
         name: "labFindings",
         label: "Lab Findings",
@@ -46,6 +35,7 @@ export function buildSessionSchema(protocols: Protocol[]): FormSchema {
     fields: [
       {
         name: "symptoms",
+        maxLength: TEXT_LIMITS.symptomName,
         label: "Symptoms",
         type: "tag",
         placeholder: "Type to add symptoms...",
@@ -112,6 +102,7 @@ export function buildSessionSchema(protocols: Protocol[]): FormSchema {
       },
       {
         name: "healingDetails.detailedProtocol",
+        maxLength: TEXT_LIMITS.mediumBox,
         label: "Marilltte Protocol",
         type: "textarea",
         wrapperClassName: "row-span-2",
@@ -124,6 +115,7 @@ export function buildSessionSchema(protocols: Protocol[]): FormSchema {
     fields: [
       {
         name: "complementaryDetails",
+        maxLength: TEXT_LIMITS.explain,
         label: "Complementary Modalities",
         type: "textarea",
         placeholder: "Example: Accupunture, Cupping, Osteopathy, Flower medicine...",
@@ -131,6 +123,7 @@ export function buildSessionSchema(protocols: Protocol[]): FormSchema {
       },
       {
         name: "infectiousDetails",
+        maxLength: TEXT_LIMITS.explain,
         label: "Infectious Illness",
         type: "textarea",
         placeholder: "Please mention infectious illness if any...",

@@ -3,6 +3,11 @@ import { versioned } from "../../ui-version";
 import { useNavigate } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useAdminAccounts } from "../../hooks/admin/useAdminAccounts";
+import { useAuth } from "../../context/AuthContext";
+import CustomPlanSheet from "../../ui-new/admin/CustomPlanSheet";
+import { EraseHealerSheet } from "../../components/admin/EraseHealerSheet";
+import { RefreshCacheSheet } from "../../components/admin/RefreshCacheSheet";
+import { DeletedPatientsPanel } from "../../components/admin/DeletedPatientsPanel";
 import { ChevronRight, ChevronLeft } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { formatPlanEnd } from "../../lib/validity";
@@ -127,6 +132,11 @@ const accountColumns: ColumnDef<AccountRow, unknown>[] = [
 
 function ClassicAccountsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "SUPADM";
+  const [customOpen, setCustomOpen] = useState(false);
+  const [eraseOpen, setEraseOpen] = useState(false);
+  const [cacheOpen, setCacheOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [ownerTypeFilter, setOwnerTypeFilter] = useState<string>("");
   const { data, isLoading, isError } = useAdminAccounts(ownerTypeFilter || undefined, page);
@@ -166,6 +176,16 @@ function ClassicAccountsPage() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-xl md:text-2xl font-bold text-text">Credit Accounts</h1>
+        <div className="flex items-center gap-2">
+        {isSuperAdmin && (
+          <Button size="sm" onClick={() => setCustomOpen(true)}>Set custom plan</Button>
+        )}
+        {isSuperAdmin && (
+          <Button size="sm" variant="destructive-soft" onClick={() => setEraseOpen(true)}>Erase healer</Button>
+        )}
+        {isSuperAdmin && (
+          <Button size="sm" variant="outline" onClick={() => setCacheOpen(true)}>Refresh cache</Button>
+        )}
         <Select
           value={ownerTypeFilter || "ALL"}
           onValueChange={(v) => {
@@ -182,7 +202,12 @@ function ClassicAccountsPage() {
             <SelectItem value="HEALER">Healer</SelectItem>
           </SelectContent>
         </Select>
+        </div>
       </div>
+
+      {customOpen && <CustomPlanSheet onClose={() => setCustomOpen(false)} />}
+      {eraseOpen && <EraseHealerSheet onClose={() => setEraseOpen(false)} />}
+      {cacheOpen && <RefreshCacheSheet onClose={() => setCacheOpen(false)} />}
 
       {isLoading && <p className="text-text-light">Loading accounts…</p>}
       {isError && <p className="text-red-500">Failed to load accounts.</p>}
@@ -242,6 +267,8 @@ function ClassicAccountsPage() {
           <Pagination />
         </>
       )}
+
+      {isSuperAdmin && <DeletedPatientsPanel />}
     </div>
   );
 }

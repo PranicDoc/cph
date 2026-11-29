@@ -11,6 +11,9 @@ import com.pranicdoc.cph.healing.controller.SessionController;
 import com.pranicdoc.cph.notification.controller.WhatsappWebhookController;
 import com.pranicdoc.cph.patient.controller.PatientController;
 import com.pranicdoc.cph.payments.CreditProxyController;
+import com.pranicdoc.cph.review.controller.HealerReviewController;
+import com.pranicdoc.cph.review.controller.ReviewerController;
+import com.pranicdoc.cph.review.stream.EventStreamController;
 import com.pranicdoc.cph.rbac.model.Operation;
 import com.pranicdoc.cph.rbac.model.Resource;
 import org.junit.jupiter.api.Test;
@@ -98,6 +101,13 @@ class HealerControllerGateSweepTest {
             Pattern.compile("^@rbacAuthz\\.hasPermission\\('([A-Z_]+)','([A-Z]+)'\\)$");
 
     /**
+     * The one gate that is not the bare form: the instructor routes are open by CASE:REVIEW <em>or</em>
+     * by being assigned as someone's reviewer ({@code ReviewAuthz}). Only {@link ReviewerController} may
+     * use it, and every one of its routes must use exactly this literal.
+     */
+    private static final String REVIEWER_GATE = "@reviewAuthz.canReview()";
+
+    /**
      * The 9 {@code AuthController} routes that are {@code permitAll} in
      * {@code SecurityConfig} — reached before any principal exists.
      */
@@ -111,8 +121,8 @@ class HealerControllerGateSweepTest {
      * locked for {@code ConsentController}.
      */
     private static final Set<String> AUTH_SELF_SERVICE_ROUTES = Set.of(
-            "getCurrentUser", "getMyPermissions", "getCurrentHealer", "updateProfile", "updateUiVersion",
-            "changePassword", "linkGoogle", "unlinkGoogle", "clearPatientSession");
+            "getCurrentUser", "getMyPermissions", "getCurrentHealer", "updateProfile", "updateUiVersion", "updateReviewPreferences",
+            "changePassword", "eraseAccount", "linkGoogle", "unlinkGoogle", "clearPatientSession");
 
     // ─── Phase 42 seven-controller healer surface (added by plan 42-11) ──────
 
@@ -128,8 +138,8 @@ class HealerControllerGateSweepTest {
      * The seven Phase-42 healer controllers with hardcoded per-controller
      * {@code (expectedMapped, expectedGated)} counts. These were DERIVED, not
      * pasted: each triple is the value recorded in the Wave-2 summaries
-     * (42-02 {@code PatientController} 11/9/2, 42-04 {@code SessionController}
-     * 5/5/0, <b>42-13</b> {@code CaseController} 21/17/4 (22/18/4 since the unlock endpoint, 23/19/4 since the HPU prefill read, 24/20/4 since manual feedback) — superseding 42-03's
+     * (42-02 {@code PatientController} 11/9/2 (12/10/2 once the personal-data update endpoint was removed, 14/12/2 with the two declaration-date endpoints), 42-04 {@code SessionController}
+     * 5/5/0, <b>42-13</b> {@code CaseController} 21/17/4 (22/18/4 since the unlock endpoint, 23/19/4 since the HPU prefill read, 24/20/4 since manual feedback, 26/22/4 since usual picks) — superseding 42-03's
      * 18/14/4 after the CR-01 route split added three ungated
      * {@code /api/v1/cases/self-service} patient twins and gated their three
      * healer-path siblings, 42-05 {@code ScanController} 1/1/0 +
@@ -140,16 +150,20 @@ class HealerControllerGateSweepTest {
      * 21 are handler methods only (Pitfall 6 / D-18, recorded in 42-03).
      */
     private static final List<SweptController> CONTROLLERS = List.of(
-            new SweptController(PatientController.class, 11, 9),
-            new SweptController(SessionController.class, 6, 6),
-            new SweptController(CaseController.class, 24, 20),
+            new SweptController(PatientController.class, 14, 12),
+            new SweptController(SessionController.class, 7, 7),
+            new SweptController(CaseController.class, 26, 22),
             new SweptController(ScanController.class, 1, 1),
             new SweptController(ProtocolController.class, 1, 1),
             new SweptController(FeedbackController.class, 2, 0),
-            new SweptController(CreditProxyController.class, 6, 6));
+            new SweptController(CreditProxyController.class, 6, 6),
+            // Case review, healer side: all eight routes gated CASE:UPDATE (class-level mapping not counted).
+            new SweptController(HealerReviewController.class, 8, 8),
+            // Case review, instructor side: all eight inbox routes (incl. approve / request-changes) gated by REVIEWER_GATE.
+            new SweptController(ReviewerController.class, 8, 8));
 
-    private static final int EXPECTED_TOTAL_MAPPED = 51;
-    private static final int EXPECTED_TOTAL_GATED = 43;
+    private static final int EXPECTED_TOTAL_MAPPED = 73;
+    private static final int EXPECTED_TOTAL_GATED = 65;
 
     /**
      * The eight request-mapped methods on the seven that are DELIBERATELY ungated,
@@ -291,18 +305,18 @@ class HealerControllerGateSweepTest {
                 .as("AuthController request-mapped method count — an added or removed endpoint must "
                         + "redden the build rather than silently escape this open-list (anti-vacuous "
                         + "guard T-42-Assurance-O1)")
-                .isEqualTo(18);
+                .isEqualTo(20);
 
         TreeSet<String> ungated = ungatedMethodNames(AuthController.class);
         assertThat(ungated)
                 .as("every AuthController request-mapped method must carry NO @PreAuthorize — D-07: "
                         + "openness is proven by annotation absence plus this named allow-list, never "
                         + "a @PreAuthorize(\"permitAll()\") marker annotation")
-                .hasSize(18)
+                .hasSize(20)
                 .containsExactlyInAnyOrder(
                         "login", "refresh", "logout", "acceptInvite", "signup", "forgotPassword", "resetPassword", "initSession",
-                        "initFeedbackSession", "getCurrentUser", "getMyPermissions", "getCurrentHealer", "updateProfile", "updateUiVersion",
-                        "changePassword", "linkGoogle", "unlinkGoogle", "clearPatientSession");
+                        "initFeedbackSession", "getCurrentUser", "getMyPermissions", "getCurrentHealer", "updateProfile", "updateUiVersion", "updateReviewPreferences",
+                        "changePassword", "eraseAccount", "linkGoogle", "unlinkGoogle", "clearPatientSession");
 
         assertThat(AUTH_PERMIT_ALL_ROUTES)
                 .as("pre-auth 9 — permitAll in SecurityConfig; there is no authenticated principal "
@@ -312,11 +326,11 @@ class HealerControllerGateSweepTest {
                 .allMatch(ungated::contains);
 
         assertThat(AUTH_SELF_SERVICE_ROUTES)
-                .as("self-service 9 — every authenticated principal must reach their own identity, own permissions, "
+                .as("self-service 11 — every authenticated principal must reach their own identity, own permissions, "
                         + "profile and UI preference (classic / new view) without a grant, the same posture Phase 40 locked for "
                         + "ConsentController's self-service endpoints; gating /me or /profile would "
                         + "break a freshly-onboarded healer who holds no grants at all (T-42-DoS-O2)")
-                .hasSize(9)
+                .hasSize(11)
                 .allMatch(ungated::contains);
 
         TreeSet<String> union = new TreeSet<>(AUTH_PERMIT_ALL_ROUTES);
@@ -330,6 +344,35 @@ class HealerControllerGateSweepTest {
                 .as("AuthController.java comment-stripped source must contain zero occurrences of "
                         + "PreAuthorize — openness is asserted by absence (D-07), and no "
                         + "@PreAuthorize(\"permitAll()\") marker annotation may be introduced")
+                .isEqualTo(0);
+    }
+
+    // ─── Case review — EventStreamController stays ungated (per-user SSE stream) ──
+
+    /**
+     * The one {@code EventStreamController} route reachable by every authenticated healer
+     * without a capability grant, with the reason it stays open.
+     */
+    private static final Map<String, String> REVIEW_STREAM_SELF_SERVICE_ROUTES = Map.of(
+            "stream", "per-user stream, carries only that user's events");
+
+    @Test
+    void eventStreamControllerRemainsUngated() {
+        assertThat(requestMappedCount(EventStreamController.class))
+                .as("EventStreamController request-mapped method count — anti-vacuous guard")
+                .isEqualTo(1);
+
+        assertThat(ungatedMethodNames(EventStreamController.class))
+                .as("GET /api/v1/events/stream is self-service: %s. It is keyed to the caller's own "
+                        + "id and an instructor holding CASE:REVIEW and a healer holding CASE:UPDATE both "
+                        + "need it, so no single capability gate fits; patient tokens are refused in "
+                        + "SecurityConfig", REVIEW_STREAM_SELF_SERVICE_ROUTES.get("stream"))
+                .containsExactlyInAnyOrderElementsOf(REVIEW_STREAM_SELF_SERVICE_ROUTES.keySet());
+
+        assertThat(countOccurrences(
+                readStrippedSource(sourcePathFor(EventStreamController.class)), "PreAuthorize"))
+                .as("EventStreamController.java comment-stripped source must contain zero "
+                        + "occurrences of PreAuthorize — openness asserted by absence (D-07)")
                 .isEqualTo(0);
     }
 
@@ -444,9 +487,9 @@ class HealerControllerGateSweepTest {
     @Test
     void everyGatedEndpointOnTheHealerSurfaceUsesTheBareDynamicForm() {
         assertThat(CONTROLLERS)
-                .as("the Phase-42 healer surface is exactly the seven controllers plans "
-                        + "42-02..42-06 gated")
-                .hasSize(7);
+                .as("the healer surface is the seven Phase-42 controllers plus the case-review "
+                        + "HealerReviewController and ReviewerController")
+                .hasSize(9);
         assertThat(CONTROLLERS.stream().mapToInt(SweptController::expectedMapped).sum())
                 .as("EXPECTED_TOTAL_MAPPED must equal the sum of the per-controller expectedMapped "
                         + "rows — a constant adjusted away from the row sum hides a real drift "
@@ -470,6 +513,13 @@ class HealerControllerGateSweepTest {
                     continue;
                 }
                 gated++;
+                if (controller.type() == ReviewerController.class) {
+                    assertThat(preAuthorize.value())
+                            .as("ReviewerController.%s: @PreAuthorize must be exactly %s",
+                                    method.getName(), REVIEWER_GATE)
+                            .isEqualTo(REVIEWER_GATE);
+                    continue;
+                }
                 assertThat(preAuthorize.value())
                         .as("%s.%s: @PreAuthorize must be exactly a bare "
                                 + "@rbacAuthz.hasPermission('RESOURCE','VERB') expression (D-02/D-16) "
@@ -526,7 +576,13 @@ class HealerControllerGateSweepTest {
                 .hasSize(EXPECTED_TOTAL_GATED);
 
         Set<Resource> resolvedResources = new LinkedHashSet<>();
+        assertThat(literals.stream().filter(REVIEWER_GATE::equals).count())
+                .as("only the eight instructor routes use the assignment-aware gate")
+                .isEqualTo(8);
         for (String literal : literals) {
+            if (REVIEWER_GATE.equals(literal)) {
+                continue; // not a (resource, verb) literal; pinned per route by the Test 1 sweep
+            }
             Matcher matcher = BARE_GATE.matcher(literal);
             assertThat(matcher.matches())
                     .as("%s must be a bare @rbacAuthz.hasPermission('R','V') expression", literal)

@@ -1,5 +1,9 @@
 package com.pranicdoc.cph.common.security;
 
+import jakarta.servlet.DispatcherType;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import com.pranicdoc.cph.common.ratelimit.RateLimitFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -49,6 +53,9 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
+                        // The async dispatch that ends a long-lived response (the events SSE stream)
+                        // runs without the JWT filter; its original request was already authorized.
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         // Public endpoints
                         .requestMatchers(
                                 "/api/v1/auth/login",
@@ -84,6 +91,21 @@ public class SecurityConfig {
                         // CaseController route split from being a bypass of the new
                         // CASE:UPDATE / CASE:READ gates.
                         .requestMatchers("/api/v1/cases/self-service", "/api/v1/cases/self-service/**").hasRole("PATIENT")
+                        // A SELF_REG patient link's subject is the owning healer, so without this
+                        // rule the link could read and change that healer's profile.
+                        .requestMatchers("/api/v1/auth/profile").not().hasRole("PATIENT")
+                        // Same reason: a SELF_REG link (role PATIENT, subject = the owning healer) would
+                        // otherwise resolve that healer's CASE:UPDATE / CASE:REVIEW grants on every review
+                        // route and receive their review events. allOf(authenticated) too, since
+                        // not().hasRole alone admits anonymous callers.
+                        // /api/v1/events/** is the SSE stream. review-preferences is the healer's own
+                        // auto-submit opt-in, which a patient link must not be able to change.
+                        // /api/v1/admin/reviews is the super admin's list of every review.
+                        .requestMatchers("/api/v1/reviews/**", "/api/v1/events/**",
+                                "/api/v1/auth/me/review-preferences",
+                                "/api/v1/admin/reviews", "/api/v1/admin/reviews/**").access(AuthorizationManagers.allOf(
+                                AuthenticatedAuthorizationManager.authenticated(),
+                                AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole("PATIENT"))))
                         // All other requests require authentication
                         .anyRequest().authenticated()
                 )

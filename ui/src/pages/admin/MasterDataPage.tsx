@@ -1,3 +1,4 @@
+import { TEXT_LIMITS } from "@/lib/textLimits";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useUiVersion } from "../../ui-version";
 import { useForm } from "@tanstack/react-form";
@@ -49,6 +50,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { SelectField, TextField, TextareaField } from "@/components/form/Field";
 import { MultiSelect } from "@/components/ui/multi-select/multi-select";
+import { SingleSelect } from "@/components/ui/single-select";
 import { cn, extractDetail } from "@/lib/utils";
 import {
   COLOR_CATEGORIES,
@@ -256,14 +258,14 @@ function ColorModal({
         <Field label="Name">
           <form.Field
             name="name"
-            children={(field) => <TextField field={field} className={fieldCls} />}
+            children={(field) => <TextField field={field} maxLength={TEXT_LIMITS.shortText} className={fieldCls} />}
           />
         </Field>
         <Field label="Code (e.g. VIOLET)">
           <form.Field
             name="code"
             children={(field) => (
-              <TextField field={field} disabled={!!initial} className={fieldCls} />
+              <TextField field={field} maxLength={TEXT_LIMITS.colorCode} className={fieldCls} />
             )}
           />
         </Field>
@@ -278,7 +280,7 @@ function ColorModal({
                   onChange={(e) => field.handleChange(e.target.value)}
                   className="w-10 h-10 rounded cursor-pointer border p-0.5"
                 />
-                <TextField field={field} placeholder="#ffffff" className={fieldCls} />
+                <TextField field={field} placeholder="#ffffff" maxLength={7} className={fieldCls} />
               </div>
             )}
           />
@@ -1225,19 +1227,14 @@ function ChakraColorForm({
   return (
     <div className="border border-dashed border-border rounded-lg p-3 space-y-2.5">
       <Field label="Chakra">
-        <select
+        <SingleSelect
           value={chakraId}
-          onChange={(e) => setChakraId(e.target.value)}
+          onChange={setChakraId}
           disabled={!!editing}
-          className={cn(fieldCls, "w-full rounded-md bg-background")}
-        >
-          <option value="">Select a chakra…</option>
-          {chakraOptions.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          placeholder="Select a chakra…"
+          options={chakraOptions.map((c) => ({ value: c.id, label: c.name }))}
+          className={cn(fieldCls, "flex w-full items-center justify-between gap-2 rounded-md bg-background text-left")}
+        />
       </Field>
       <Field label="Cleansing colors">
         <MultiSelect<string>
@@ -1954,17 +1951,12 @@ function WipeMasterDataControl() {
   return (
     <div className="mb-6 border border-red-200 bg-red-50 rounded-lg p-3 flex flex-wrap items-center gap-3">
       <span className="text-sm text-red-700 font-medium">Danger zone —</span>
-      <select
+      <SingleSelect
         value={type}
-        onChange={(e) => setType(e.target.value as MasterDataType)}
-        className={cn(fieldCls, "rounded-md bg-background")}
-      >
-        {WIPE_TYPE_OPTIONS.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+        onChange={(v) => setType(v as MasterDataType)}
+        options={WIPE_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+        className={cn(fieldCls, "flex items-center justify-between gap-2 rounded-md bg-background text-left")}
+      />
       <Button
         type="button"
         variant="outline"

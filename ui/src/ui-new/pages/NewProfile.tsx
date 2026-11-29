@@ -4,6 +4,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCreditAccount } from "../../hooks/useCreditAccount";
 import { planEndLine } from "../lib/planEnd";
 import { CreditHistoryCard } from "../components/CreditHistoryCard";
+import { HlSwitch } from "../components/Controls";
+import { useCaseReviewEnabled } from "../../hooks/useCaseReviewEnabled";
+import { AUTO_SUBMIT_LABEL, AUTO_SUBMIT_NOTE, NO_INSTRUCTOR_LINE } from "../../hooks/useHealerProfile";
 
 const GOOGLE_G_ICON = "https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg";
 
@@ -11,6 +14,8 @@ type Draft = { fullName: string; email: string; phone: string };
 type PwDraft = { current: string; newPwd: string; confirm: string };
 
 /** Everything the classic Profile page owns; the new view only lays it out differently. */
+import { DeleteMyAccount } from "../../components/DeleteMyAccount";
+
 export interface ProfilePageState {
   isLoading: boolean;
   displayName: string;
@@ -25,6 +30,8 @@ export interface ProfilePageState {
   enterEdit: () => void;
   cancelEdit: () => void;
   saveEdit: () => void;
+  /** "Your next name change is free" / "... costs N credits". */
+  nameCostLine: string;
   savingProfile: boolean;
   pwEditing: boolean;
   setPwEditing: (on: boolean) => void;
@@ -36,6 +43,11 @@ export interface ProfilePageState {
   linkGoogle: () => void;
   linkingGoogle: boolean;
   askUnlinkGoogle: () => void;
+  autoSubmitForReview: boolean;
+  setAutoSubmitForReview: (on: boolean) => void;
+  savingReviewPref: boolean;
+  /** True once the profile loaded and no instructor is linked. */
+  noInstructorLinked: boolean;
   openUpgrade: () => void;
 }
 
@@ -74,6 +86,7 @@ function RowsSkeleton({ rows }: { rows: number }) {
 
 export default function NewProfile({ page }: { page: ProfilePageState }) {
   const { data: account, isLoading: accountLoading } = useCreditAccount();
+  const caseReviewEnabled = useCaseReviewEnabled();
   const credits = account ? account.free_balance + account.paid_balance : null;
 
   return (
@@ -102,6 +115,7 @@ export default function NewProfile({ page }: { page: ProfilePageState }) {
               <div className="stack" style={{ gap: 16 }}>
                 <Field id="pf-name" label="Full name" type="text" required value={page.draft.fullName}
                   onChange={(e) => page.setDraft((d) => ({ ...d, fullName: e.target.value }))} />
+                <div className="small muted" style={{ marginTop: -10 }}>{page.nameCostLine}</div>
                 <Field id="pf-email" label="Email" type="email" required value={page.draft.email}
                   onChange={(e) => page.setDraft((d) => ({ ...d, email: e.target.value }))} />
                 <Field id="pf-phone" label="Phone" type="tel" placeholder="Optional" value={page.draft.phone}
@@ -179,6 +193,25 @@ export default function NewProfile({ page }: { page: ProfilePageState }) {
 
           <CreditHistoryCard />
 
+          {caseReviewEnabled && (
+          <section className="surface card">
+            <div className="card-h">
+              <h2>Case review</h2>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+              <span>{AUTO_SUBMIT_LABEL}</span>
+              <HlSwitch
+                checked={page.autoSubmitForReview}
+                onChange={page.setAutoSubmitForReview}
+                label={AUTO_SUBMIT_LABEL}
+                disabled={page.isLoading || page.savingReviewPref}
+              />
+            </div>
+            <div className="small muted" style={{ marginTop: 10 }}>{AUTO_SUBMIT_NOTE}</div>
+            {page.noInstructorLinked && <div className="small muted" style={{ marginTop: 6 }}>{NO_INSTRUCTOR_LINE}</div>}
+          </section>
+          )}
+
           <section className="surface card">
             <div className="card-h">
               <h2>Google account</h2>
@@ -219,6 +252,9 @@ export default function NewProfile({ page }: { page: ProfilePageState }) {
             {page.isLoading ? <RowsSkeleton rows={1} /> : <InfoRow icon={Activity} label="Healing level" value={page.displayLevel} />}
           </section>
         </div>
+      </div>
+      <div style={{ marginTop: 24 }}>
+        <DeleteMyAccount name={page.displayName} email={page.displayEmail} />
       </div>
     </div>
   );

@@ -4,12 +4,14 @@ import com.pranicdoc.cph.analytics.dto.DashboardPatientGrowth;
 import com.pranicdoc.cph.common.audit.Auditable;
 import com.pranicdoc.cph.common.dto.PageResponse;
 import com.pranicdoc.cph.common.enums.CaseStatus;
+import com.pranicdoc.cph.common.exception.CaseLockedException;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.common.tenant.TenantContext;
 import com.pranicdoc.cph.healing.mapper.DeclarationMapper;
 import com.pranicdoc.cph.healing.model.CaseMedicalSnapshot;
 import com.pranicdoc.cph.healing.model.Declaration;
+import com.pranicdoc.cph.healing.model.DeclarationDates;
 import com.pranicdoc.cph.healing.model.HealingCase;
 import com.pranicdoc.cph.healing.repository.CaseRepository;
 import com.pranicdoc.cph.patient.dto.*;
@@ -18,11 +20,14 @@ import com.pranicdoc.cph.patient.model.PatientMedicalHistory;
 import com.pranicdoc.cph.patient.model.RegistrationLink;
 import com.pranicdoc.cph.patient.repository.PatientRepository;
 import com.pranicdoc.cph.patient.repository.RegistrationLinkRepository;
+import com.pranicdoc.cph.review.service.ReviewDismissalService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,10 +45,13 @@ import java.util.UUID;
 public class PatientService {
 
     private final PatientRepository patientRepository;
+    private final PatientTrashService trashService;
     private final RegistrationLinkRepository registrationLinkRepository;
     private final CaseRepository caseRepository;
     private final DeclarationMapper declarationMapper;
     private final SecurityContextUtil securityContextUtil;
+    // The medical history and declaration date are part of the case PDF: editing them dismisses approvals.
+    private final ReviewDismissalService reviewDismissalService;
     @Value("${app.base.url:http://localhost:3000}")
     private String baseUrl;
 
@@ -93,22 +101,7 @@ public class PatientService {
 
         PatientMedicalHistory history = patient.getMedicalHistory();
         if (history != null) {
-            CaseMedicalSnapshot snapshot = CaseMedicalSnapshot.builder()
-                    .healingCase(healingCase)
-                    .generalHealth(history.getGeneralHealth())
-                    .diet(history.getDiet())
-                    .exercise(history.getExercise())
-                    .exerciseFrequency(history.getExerciseFrequency())
-                    .hypertension(history.getHypertension())
-                    .giIssues(history.getGiIssues())
-                    .stressDepressionAnxiety(history.getStressDepressionAnxiety())
-                    .pregnant(history.getPregnant())
-                    .cancer(history.getCancer())
-                    .cancerLocation(history.getCancerLocation())
-                    .cancerDetails(history.getCancerDetails())
-                    .additionalNotes(history.getAdditionalNotes())
-                    .build();
-            healingCase.setMedicalSnapshot(snapshot);
+            CaseMedicalSnapshot.upsert(healingCase, history);
         }
 
         HealingCase savedCase = caseRepository.save(healingCase);
@@ -137,7 +130,7 @@ public class PatientService {
 
     @Transactional(readOnly = true)
     public PatientResponse getById(UUID id) {
-        return toResponse(findOrThrow(id));
+        return toResponse(findOwnedOrThrow(id));
     }
 
     @Transactional(readOnly = true)
@@ -147,37 +140,35 @@ public class PatientService {
         return PageResponse.from(page);
     }
 
-    @Auditable(action = "UPDATE_PATIENT")
-    public PatientResponse update(UUID id, PatientUpdateRequest request) {
-        Patient patient = findOrThrow(id);
-        if (request.firstName() != null) patient.setFirstName(request.firstName());
-        if (request.lastName() != null) patient.setLastName(request.lastName());
-        if (request.dob() != null) patient.setDob(request.dob());
-        if (request.gender() != null) patient.setGender(request.gender());
-        if (request.maritalStatus() != null) patient.setMaritalStatus(request.maritalStatus());
-        if (request.email() != null) patient.setEmail(request.email());
-        if (request.contactWhatsapp() != null) patient.setContact(request.contactWhatsapp());
-        if (request.occupation() != null) patient.setOccupation(request.occupation());
-        if (request.addressLine1() != null) patient.setAddressLine1(request.addressLine1());
-        if (request.addressLine2() != null) patient.setAddressLine2(request.addressLine2());
-        if (request.city() != null) patient.setCity(request.city());
-        if (request.state() != null) patient.setState(request.state());
-        if (request.zip() != null) patient.setZip(request.zip());
-        return toResponse(patientRepository.save(patient));
-    }
-
     @Auditable(action = "DELETE_PATIENT")
     public void softDelete(UUID id) {
-        Patient patient = findOrThrow(id);
-        patient.softDelete();
-        patientRepository.save(patient);
+        findOwnedOrThrow(id);
+        trashService.moveToTrash(id);
+    }
+
+    private void assertSuperAdmin() {
+        if (!"SUPADM".equals(securityContextUtil.getCurrentRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only a super admin can do this");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<TrashedPatientResponse> listTrash() {
+        assertSuperAdmin();
+        return trashService.listTrash();
+    }
+
+    @Auditable(action = "RESTORE_PATIENT")
+    public void restore(UUID id) {
+        assertSuperAdmin();
+        trashService.restore(id);
     }
 
     // --- Medical History ---
 
     @Auditable(action = "UPDATE_MEDICAL_HISTORY")
     public MedicalHistoryResponse updateMedicalHistory(UUID patientId, MedicalHistoryRequest request) {
-        Patient patient = findOrThrow(patientId);
+        Patient patient = findOwnedOrThrow(patientId);
         PatientMedicalHistory history = patient.getMedicalHistory();
 
         if (history == null) {
@@ -186,30 +177,59 @@ public class PatientService {
             patient.setMedicalHistory(history);
         }
 
-        history.setGeneralHealth(request.generalHealth());
-        history.setDiet(request.diet());
-        history.setExercise(request.exercise());
-        history.setExerciseFrequency(request.exerciseFrequency());
-        history.setHypertension(request.hypertension());
-        history.setGiIssues(request.giIssues());
-        history.setStressDepressionAnxiety(request.stressDepressionAnxiety());
-        history.setPregnant(request.pregnant());
-        history.setCancer(request.cancer());
-        history.setCancerLocation(request.cancerLocation());
-        history.setCancerDetails(request.cancerDetails());
-        history.setAdditionalNotes(request.additionalNotes());
+        history.apply(request);
 
         patientRepository.save(patient);
+        // The case PDF / Case Summary read each case's snapshot: keep it at the current values.
+        List<UUID> touchedCaseIds = new ArrayList<>();
+        for (HealingCase healingCase : caseRepository.findAllByPatientId(patientId)) {
+            CaseMedicalSnapshot.upsert(healingCase, history);
+            touchedCaseIds.add(healingCase.getId());
+        }
+        reviewDismissalService.onCasesModified(touchedCaseIds, "Medical history edited");
         return toMedicalHistoryResponse(history);
     }
 
     @Transactional(readOnly = true)
     public MedicalHistoryResponse getMedicalHistory(UUID patientId) {
-        Patient patient = findOrThrow(patientId);
+        Patient patient = findOwnedOrThrow(patientId);
         if (patient.getMedicalHistory() == null) {
             throw new ResourceNotFoundException("Medical history not found for patient: " + patientId);
         }
         return toMedicalHistoryResponse(patient.getMedicalHistory());
+    }
+
+    // --- Declaration date (of the patient's latest case) ---
+
+    @Transactional(readOnly = true)
+    public DeclarationDateResponse getDeclarationDate(UUID patientId) {
+        findOwnedOrThrow(patientId);
+        HealingCase latest = caseRepository.findFirstByPatientIdOrderByCreatedAtDesc(patientId).orElse(null);
+        if (latest == null || latest.getDeclaration() == null) {
+            return new DeclarationDateResponse(null, false, false);
+        }
+        return new DeclarationDateResponse(
+                DeclarationDates.toDate(latest.getDeclaration().getSignedAt()),
+                true,
+                latest.getStatus() != CaseStatus.LOCKED);
+    }
+
+    @Auditable(action = "UPDATE_DECLARATION_DATE")
+    public DeclarationDateResponse updateDeclarationDate(UUID patientId, DeclarationDateRequest request) {
+        findOwnedOrThrow(patientId);
+        HealingCase latest = caseRepository.findFirstByPatientIdOrderByCreatedAtDesc(patientId)
+                .orElseThrow(() -> new ResourceNotFoundException("No case found for patient: " + patientId));
+        if (latest.getStatus() == CaseStatus.LOCKED) {
+            throw new CaseLockedException();
+        }
+        Declaration declaration = latest.getDeclaration();
+        if (declaration == null) {
+            throw new ResourceNotFoundException("No declaration found for patient: " + patientId);
+        }
+        declaration.setSignedAt(DeclarationDates.toSignedAt(request.declarationDate()));
+        caseRepository.save(latest);
+        reviewDismissalService.onCaseModified(latest.getId(), "Declaration date edited");
+        return new DeclarationDateResponse(request.declarationDate(), true, true);
     }
 
     // --- Helpers ---
@@ -219,13 +239,28 @@ public class PatientService {
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", id));
     }
 
+    /**
+     * Loading by id skips the tenant filter, so check the owner here: a healer reaches only their own
+     * patients (a super admin reaches any); anyone else gets "not found", as if it did not exist.
+     */
+    private Patient findOwnedOrThrow(UUID id) {
+        Patient patient = findOrThrow(id);
+        if (!"SUPADM".equals(securityContextUtil.getCurrentRole())) {
+            UUID healerId = securityContextUtil.getCurrentHealerIdOrNull();
+            if (healerId == null || !healerId.equals(patient.getHealerId())) {
+                throw new ResourceNotFoundException("Patient", id);
+            }
+        }
+        return patient;
+    }
+
     private PatientResponse toResponse(Patient p) {
         return new PatientResponse(
                 p.getId(), p.getFirstName(), p.getLastName(), p.getDob(),
                 p.getGender(), p.getMaritalStatus(), p.getEmail(), p.getContact(),
                 p.getOccupation(), p.getAddressLine1(), p.getAddressLine2(),
                 p.getCity(), p.getState(), p.getZip(),
-                p.getCreatedAt(), p.getUpdatedAt()
+                p.getCreatedAt(), p.getUpdatedAt(), p.getPatientCode()
         );
     }
 
@@ -235,7 +270,9 @@ public class PatientService {
                 h.getGeneralHealth(), h.getDiet(), h.getExercise(), h.getExerciseFrequency(),
                 h.getHypertension(), h.getGiIssues(), h.getStressDepressionAnxiety(),
                 h.getPregnant(), h.getCancer(), h.getCancerLocation(),
-                h.getCancerDetails(), h.getAdditionalNotes()
+                h.getCancerDetails(), h.getAdditionalNotes(),
+                h.getHeightCm(), h.getWeightKg(), h.getPastHistory(), h.getSurgicalHistory(),
+                h.getFamilyHistory(), h.getPsychosocialHistory()
         );
     }
 
