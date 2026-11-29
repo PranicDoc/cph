@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { toast } from "sonner";
 import api from "../../lib/axios";
 import { extractDetail } from "../../lib/utils";
@@ -51,10 +52,18 @@ export function useAdminPackages() {
 
 export function useCreatePackage() {
   const qc = useQueryClient();
+  // Retrying the same package reuses its key, so a lost response can't create it twice.
+  const attempt = useRef<{ body: string; key: string } | null>(null);
   return useMutation({
-    mutationFn: (payload: CreatePackagePayload) =>
-      api.post("/api/admin/credit/packages", payload).then((r) => r.data),
+    mutationFn: (payload: CreatePackagePayload) => {
+      const body = JSON.stringify(payload);
+      if (attempt.current?.body !== body) attempt.current = { body, key: crypto.randomUUID() };
+      return api
+        .post("/api/admin/credit/packages", payload, { headers: { "X-Idempotency-Key": attempt.current.key } })
+        .then((r) => r.data);
+    },
     onSuccess: () => {
+      attempt.current = null;
       qc.invalidateQueries({ queryKey: QK });
       toast.success("Saved");
     },

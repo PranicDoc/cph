@@ -169,6 +169,17 @@ public class CreditServiceImpl implements CreditService {
     }
 
     @Override
+    @Caching(
+        evict = {
+            @CacheEvict(value = "dashboard.summary", key = "#healerId"),
+            @CacheEvict(value = "dashboard.credit-usage", allEntries = true)
+        }
+    )
+    public void refreshAfterPayment(UUID healerId) {
+        creditGateService.clearExhausted(healerId);
+    }
+
+    @Override
     public BalanceCreditResponse getBalance(OwnerType ownerType, UUID ownerId) {
         return creditServiceRestClient.getBalance(ownerType, ownerId);
     }

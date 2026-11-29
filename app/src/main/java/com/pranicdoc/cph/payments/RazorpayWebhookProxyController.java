@@ -1,5 +1,7 @@
 package com.pranicdoc.cph.payments;
 
+import com.pranicdoc.cph.payments.dto.WebhookResult;
+import com.pranicdoc.cph.payments.service.CreditService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +29,7 @@ public class RazorpayWebhookProxyController {
 
     private final CreditServiceClient creditServiceClient;
     private final RazorpayWebhookVerifier verifier;
+    private final CreditService creditService;
 
     @PostMapping("/razorpay")
     public ResponseEntity<Void> razorpay(
@@ -50,7 +53,10 @@ public class RazorpayWebhookProxyController {
             log.warn("Razorpay webhook with an invalid signature refused");
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid webhook signature");
         }
-        creditServiceClient.forwardRazorpayWebhook(rawBody, signature);
+        WebhookResult settled = creditServiceClient.forwardRazorpayWebhook(rawBody, signature);
+        if (settled != null && "HEALER".equals(settled.ownerType())) {
+            creditService.refreshAfterPayment(settled.ownerId());
+        }
         return ResponseEntity.ok().build();
     }
 }

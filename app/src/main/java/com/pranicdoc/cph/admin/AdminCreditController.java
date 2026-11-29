@@ -73,9 +73,14 @@ public class AdminCreditController {
 
     @PostMapping("/packages")
     @PreAuthorize("@rbacAuthz.hasPermission('PACKAGES','CREATE')")
-    public ResponseEntity<String> createPackage(@RequestBody String body) {
+    public ResponseEntity<String> createPackage(
+            @RequestBody String body,
+            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey) {
         return ResponseEntity.ok(creditServiceRestClient.post()
                 .uri("/credits/admin/packages")
+                .headers(h -> {
+                    if (idempotencyKey != null && !idempotencyKey.isBlank()) h.set("X-Idempotency-Key", idempotencyKey);
+                })
                 .body(body)
                 .retrieve()
                 .onStatus(org.springframework.http.HttpStatusCode::isError, (req, resp) -> {
@@ -239,12 +244,24 @@ public class AdminCreditController {
     public ResponseEntity<String> adjust(
             @PathVariable String ownerType,
             @PathVariable UUID ownerId,
-            @RequestBody String body) {
+            @RequestBody String body,
+            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey) {
         enforceOwnerAccess(ownerType, ownerId);
+        // An adjustment adds or removes credits, so a retry without a key would apply it twice.
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Missing X-Idempotency-Key header");
+        }
         String result = creditServiceRestClient.post()
                 .uri("/credits/adjust")
+                .header("X-Idempotency-Key", idempotencyKey)
                 .body(body)
                 .retrieve()
+                .onStatus(org.springframework.http.HttpStatusCode::isError, (req, resp) -> {
+                    throw UpstreamErrors.toException(resp.getStatusCode(),
+                            new String(resp.getBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8),
+                            objectMapper);
+                })
                 .body(String.class);
         clearExhaustedIfHealer(ownerType, ownerId);
         return ResponseEntity.ok(result);

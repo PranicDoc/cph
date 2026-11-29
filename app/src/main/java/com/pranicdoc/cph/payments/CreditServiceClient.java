@@ -100,8 +100,8 @@ public class CreditServiceClient {
     }
 
     /** Passes a Razorpay webhook through byte-for-byte; the signature is over the exact raw body. */
-    public void forwardRazorpayWebhook(byte[] rawBody, String signature) {
-        restClient.post()
+    public WebhookResult forwardRazorpayWebhook(byte[] rawBody, String signature) {
+        return restClient.post()
                 .uri("/credits/webhooks/razorpay")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("X-Razorpay-Signature", signature)
@@ -111,7 +111,7 @@ public class CreditServiceClient {
                     throw new ResponseStatusException(resp.getStatusCode(),
                             new String(resp.getBody().readAllBytes(), StandardCharsets.UTF_8));
                 })
-                .toBodilessEntity();
+                .body(WebhookResult.class);
     }
 
     public BalanceCreditResponse getBalance(OwnerType ownerType, UUID ownerId) {

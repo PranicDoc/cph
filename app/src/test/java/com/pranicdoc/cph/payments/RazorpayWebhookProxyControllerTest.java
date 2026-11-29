@@ -48,6 +48,9 @@ class RazorpayWebhookProxyControllerTest {
     private CreditServiceClient creditServiceClient;
 
     @MockBean
+    private com.pranicdoc.cph.payments.service.CreditService creditService;
+
+    @MockBean
     private JwtService jwtService;
     @MockBean
     private TenantInterceptor tenantInterceptor;
@@ -66,6 +69,32 @@ class RazorpayWebhookProxyControllerTest {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         return HexFormat.of().formatHex(mac.doFinal(body));
+    }
+
+    private void deliverSigned() throws Exception {
+        mockMvc.perform(post("/api/webhooks/razorpay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Razorpay-Signature", sign(RAW, SECRET))
+                        .content(RAW))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void settledHealerPayment_refreshesWhatCphCached() throws Exception {
+        java.util.UUID healerId = java.util.UUID.randomUUID();
+        when(creditServiceClient.forwardRazorpayWebhook(any(), any()))
+                .thenReturn(new com.pranicdoc.cph.payments.dto.WebhookResult("HEALER", healerId));
+
+        deliverSigned();
+
+        verify(creditService).refreshAfterPayment(healerId);
+    }
+
+    @Test
+    void eventThatSettledNobody_refreshesNothing() throws Exception {
+        deliverSigned();
+
+        verify(creditService, never()).refreshAfterPayment(any());
     }
 
     @Test
