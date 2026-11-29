@@ -32,7 +32,7 @@ class FeatureFlagsTest {
     private FeatureFlags flags(TreatmentSource src, boolean dflt) {
         ObjectProvider<TreatmentSource> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(src);
-        return new FeatureFlags(provider, securityContext, dflt);
+        return new FeatureFlags(provider, securityContext, dflt, dflt);
     }
 
     @Test
@@ -46,6 +46,26 @@ class FeatureFlagsTest {
         assertThat(flags(null, true).caseReviewEnabledFor(B)).isTrue();
         assertThat(flags(null, false).caseReviewEnabled()).isFalse();
         assertThat(flags(null, false).caseReviewEnabledFor(null)).isFalse();
+    }
+
+    @Test
+    void razorpayCheckoutIsItsOwnFlag() {
+        when(source.treatment(A.toString(), FeatureFlags.RAZORPAY_CHECKOUT_FLAG)).thenReturn("on");
+        when(source.treatment(A.toString(), FeatureFlags.CASE_REVIEW_FLAG)).thenReturn("off");
+
+        assertThat(flags(source, false).razorpayCheckoutEnabled()).isTrue();
+        assertThat(flags(source, false).caseReviewEnabled()).isFalse();
+        assertThat(FeatureFlags.RAZORPAY_CHECKOUT_FLAG).isEqualTo("razorpay_checkout_enabled");
+    }
+
+    @Test
+    void razorpayCheckoutIsOffWithoutASignedInHealerOrWhenEvaluationFails() {
+        when(securityContext.getCurrentHealerIdOrNull()).thenReturn(null);
+        assertThat(flags(source, true).razorpayCheckoutEnabled()).isFalse();
+
+        when(securityContext.getCurrentHealerIdOrNull()).thenReturn(A);
+        when(source.treatment(anyString(), anyString())).thenThrow(new IllegalStateException("fme down"));
+        assertThat(flags(source, true).razorpayCheckoutEnabled()).isFalse();
     }
 
     @Test

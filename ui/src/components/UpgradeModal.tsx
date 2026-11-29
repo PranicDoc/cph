@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { CreditCard } from "lucide-react";
 import { useCreditPackages, isBuiltInFreePlan, type PackageResponse } from "../hooks/useCreditPackages";
-import { usePurchasePackage } from "../hooks/usePurchasePackage";
+import { usePurchasePackage, PaymentRefunding } from "../hooks/usePurchasePackage";
+import { useRazorpayCheckoutEnabled } from "../hooks/useRazorpayCheckoutEnabled";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -24,6 +25,8 @@ export function UpgradeModal({
 }: UpgradeModalProps) {
   const { data: packages, isLoading, error } = useCreditPackages();
   const { mutate: purchase, isPending } = usePurchasePackage();
+  const canPayOnline = useRazorpayCheckoutEnabled();
+  const needsOnlinePayment = (pkg: PackageResponse) => pkg.price_paise > 0 && !canPayOnline;
   const [selectedPkgId, setSelectedPkgId] = useState<string | null>(null);
   // CR-04: persist idempotency key in ref so retries reuse the same key; reset on success
   const idempotencyKeyRef = useRef<{ pkgId: string; key: string } | null>(null);
@@ -48,8 +51,10 @@ export function UpgradeModal({
           onClose();
           onRetry();
         },
-        onError: () => {
-          // key is kept in ref so a retry reuses the same idempotency key
+        onError: (e) => {
+          // key is kept in ref so a retry reuses the same idempotency key,
+          // except after a refund: that order is finished.
+          if (e instanceof PaymentRefunding) idempotencyKeyRef.current = null;
           setSelectedPkgId(null);
         },
       }
@@ -80,6 +85,11 @@ export function UpgradeModal({
             <p className="text-sm text-text-light">
               You've run out of credits. Choose a plan to keep starting new cases.
             </p>
+            {(packages ?? []).some(needsOnlinePayment) && (
+              <p className="text-sm text-text-light">
+                Online payment isn't available yet. Please contact us to move to a paid plan.
+              </p>
+            )}
           </div>
 
           {isLoading ? (
@@ -114,7 +124,7 @@ export function UpgradeModal({
                     ) : (
                       <Button
                         onClick={() => handleUpgrade(pkg)}
-                        disabled={isPending}
+                        disabled={isPending || needsOnlinePayment(pkg)}
                         className="w-full"
                       >
                         {isThisSelected ? (
@@ -122,6 +132,8 @@ export function UpgradeModal({
                             <Spinner size="sm" className="text-current" />
                             Processing…
                           </span>
+                        ) : needsOnlinePayment(pkg) ? (
+                          "Not available yet"
                         ) : isFree ? (
                           "Start free trial"
                         ) : (

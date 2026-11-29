@@ -28,6 +28,20 @@ interface OrderResponse {
   purchase: PurchaseResponse | null;
 }
 
+/** Paid, but the credits could not be added: the server refunds the payment. */
+export class PaymentRefunding extends Error {
+  constructor() {
+    super("We couldn't add your credits, so your payment is being refunded in full.");
+  }
+}
+
+/** Paid, but the confirmation did not get through: the webhook or the recheck settles it. */
+export class PaymentUnconfirmed extends Error {
+  constructor() {
+    super("We could not confirm your payment yet. Please don't pay again: your credits will be added, or the payment refunded.");
+  }
+}
+
 export function usePurchasePackage() {
   const qc = useQueryClient();
   return useMutation<PurchaseResponse, Error, PurchasePayload>({
@@ -60,11 +74,17 @@ export function usePurchasePackage() {
         paymentId = paid.razorpay_payment_id;
         signature = paid.razorpay_signature;
       }
-      const { data } = await api.post<PurchaseResponse>(
-        `/api/credits/purchase/orders/${order.order_id}/confirm`,
-        { ...owner, payment_id: paymentId, signature }
-      );
-      return data;
+      try {
+        const { data } = await api.post<PurchaseResponse>(
+          `/api/credits/purchase/orders/${order.order_id}/confirm`,
+          { ...owner, payment_id: paymentId, signature }
+        );
+        return data;
+      } catch (e) {
+        if (order.gateway === "noop") throw e;
+        const status = (e as { response?: { status?: number } }).response?.status;
+        throw status === 409 ? new PaymentRefunding() : new PaymentUnconfirmed();
+      }
     },
     onSuccess: () => {
       // Without this, PlanPicker keeps showing the pre-purchase plan_tier/balance
@@ -79,6 +99,12 @@ export function usePurchasePackage() {
     onError: (e) => {
       if (e instanceof CheckoutCancelled) {
         toast.info("Payment cancelled");
+        return;
+      }
+      if (e instanceof PaymentRefunding || e instanceof PaymentUnconfirmed) {
+        // The balance may already have moved (the webhook can win the race).
+        qc.invalidateQueries({ queryKey: ["credit-account"] });
+        toast.error(e.message, { duration: 15000 });
         return;
       }
       toast.error(extractDetail(e) || "Purchase failed — please try again", {

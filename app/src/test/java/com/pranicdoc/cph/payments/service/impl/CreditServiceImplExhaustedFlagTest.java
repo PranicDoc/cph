@@ -23,7 +23,8 @@ class CreditServiceImplExhaustedFlagTest {
     private final CreditServiceClient client = mock(CreditServiceClient.class);
     private final CreditGateService creditGateService = mock(CreditGateService.class);
     private final CreditServiceImpl service =
-            new CreditServiceImpl(securityContextUtil, client, mock(HealerRepository.class), creditGateService);
+            new CreditServiceImpl(securityContextUtil, client, mock(HealerRepository.class), creditGateService,
+                    org.mockito.Mockito.mock(com.pranicdoc.cph.common.feature.FeatureFlags.class));
 
     private void balance(int free, int paid) {
         when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);

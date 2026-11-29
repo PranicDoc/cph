@@ -15,10 +15,14 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.AdditionalMatchers.aryEq;
@@ -32,7 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** The public Razorpay webhook proxy: no auth, no CSRF, body forwarded byte-for-byte. */
 @WebMvcTest(RazorpayWebhookProxyController.class)
-@Import({SecurityConfig.class, GlobalExceptionHandler.class})
+@Import({SecurityConfig.class, GlobalExceptionHandler.class, RazorpayWebhookVerifier.class})
+@TestPropertySource(properties = "razorpay.webhook-secret=" + RazorpayWebhookProxyControllerTest.SECRET)
 @ActiveProfiles("test")
 class RazorpayWebhookProxyControllerTest {
 
@@ -55,6 +60,37 @@ class RazorpayWebhookProxyControllerTest {
     private static final byte[] RAW = "{ \"event\" :\"payment.captured\",\n \"note\":\"café\" }  "
             .getBytes(StandardCharsets.UTF_8);
 
+    static final String SECRET = "wh_secret_0123456789";
+
+    private static String sign(byte[] body, String secret) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        return HexFormat.of().formatHex(mac.doFinal(body));
+    }
+
+    @Test
+    void wrongSignature_returns400_andNothingForwarded() throws Exception {
+        for (String bad : new String[] {sign(RAW, "another_secret_0123456"), "sig-abc"}) {
+            mockMvc.perform(post("/api/webhooks/razorpay")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .header("X-Razorpay-Signature", bad)
+                            .content(RAW))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(creditServiceClient, never()).forwardRazorpayWebhook(any(), any());
+    }
+
+    @Test
+    void oversizedBody_returns413_evenWithAValidSignature() throws Exception {
+        byte[] huge = new byte[RazorpayWebhookProxyController.MAX_WEBHOOK_BYTES + 1];
+        mockMvc.perform(post("/api/webhooks/razorpay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Razorpay-Signature", sign(huge, SECRET))
+                        .content(huge))
+                .andExpect(status().isPayloadTooLarge());
+        verify(creditServiceClient, never()).forwardRazorpayWebhook(any(), any());
+    }
+
     @BeforeEach
     void letRequestsThroughTenantInterceptor() throws Exception {
         // The mocked interceptor otherwise answers false and short-circuits before the handler.
@@ -65,11 +101,11 @@ class RazorpayWebhookProxyControllerTest {
     void forwardsRawBytesAndSignature_withoutAuth_andReturns200() throws Exception {
         mockMvc.perform(post("/api/webhooks/razorpay")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .header("X-Razorpay-Signature", "sig-abc")
+                        .header("X-Razorpay-Signature", sign(RAW, SECRET))
                         .content(RAW))
                 .andExpect(status().isOk());
 
-        verify(creditServiceClient).forwardRazorpayWebhook(aryEq(RAW), eq("sig-abc"));
+        verify(creditServiceClient).forwardRazorpayWebhook(aryEq(RAW), eq(sign(RAW, SECRET)));
     }
 
     @Test
@@ -89,7 +125,7 @@ class RazorpayWebhookProxyControllerTest {
 
         mockMvc.perform(post("/api/webhooks/razorpay")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .header("X-Razorpay-Signature", "sig-abc")
+                        .header("X-Razorpay-Signature", sign(RAW, SECRET))
                         .content(RAW))
                 .andExpect(status().isUnauthorized());
     }

@@ -5,7 +5,8 @@ import {
   isBuiltInFreePlan,
   type PackageResponse,
 } from "../hooks/useCreditPackages";
-import { usePurchasePackage } from "../hooks/usePurchasePackage";
+import { usePurchasePackage, PaymentRefunding } from "../hooks/usePurchasePackage";
+import { useRazorpayCheckoutEnabled } from "../hooks/useRazorpayCheckoutEnabled";
 import { useCreditAccount } from "../hooks/useCreditAccount";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -33,6 +34,7 @@ export function PlanPicker({
   const { data: packages, isLoading, error } = useCreditPackages();
   const { data: account } = useCreditAccount();
   const { mutate: purchase, isPending } = usePurchasePackage();
+  const canPayOnline = useRazorpayCheckoutEnabled();
   const [selectedPkgId, setSelectedPkgId] = useState<string | null>(null);
   // CR-04: persist idempotency key in ref so retries reuse the same key; reset on success
   const idempotencyKeyRef = useRef<{ pkgId: string; key: string } | null>(null);
@@ -40,6 +42,13 @@ export function PlanPicker({
   const currentTier = account?.plan_tier?.toUpperCase();
   const isCurrentPlan = (pkg: PackageResponse) =>
     !!currentTier && pkg.name.toUpperCase() === currentTier;
+
+  const needsOnlinePayment = (pkg: PackageResponse) => pkg.price_paise > 0 && !canPayOnline;
+  const paymentNote = (packages ?? []).some(needsOnlinePayment) ? (
+    <p className="muted small text-sm text-text-light" style={{ textAlign: "center" }}>
+      Online payment isn't available yet. Please contact us to move to a paid plan.
+    </p>
+  ) : null;
 
   const handleSelectPlan = (pkg: PackageResponse) => {
     if (isCurrentPlan(pkg)) return;
@@ -65,8 +74,10 @@ export function PlanPicker({
           idempotencyKeyRef.current = null;
           onComplete();
         },
-        onError: () => {
-          // key is kept in ref so a retry reuses the same idempotency key
+        onError: (e) => {
+          // key is kept in ref so a retry reuses the same idempotency key,
+          // except after a refund: that order is finished.
+          if (e instanceof PaymentRefunding) idempotencyKeyRef.current = null;
           setSelectedPkgId(null);
         },
       }
@@ -102,6 +113,7 @@ export function PlanPicker({
               {sortedPkgs.length === 0 && (
                 <p className="muted" style={{ textAlign: "center" }}>You are on our highest plan. Your plan stays active until it ends.</p>
               )}
+              {paymentNote}
               <div className="plans">
                 {sortedPkgs.map((pkg) => {
                   const isFree = pkg.price_paise === 0;
@@ -124,10 +136,10 @@ export function PlanPicker({
                         type="button"
                         className={isCurrent ? "btn btn-secondary" : "btn btn-primary"}
                         style={{ width: "100%" }}
-                        disabled={isPending || isCurrent}
+                        disabled={isPending || isCurrent || needsOnlinePayment(pkg)}
                         onClick={() => handleSelectPlan(pkg)}
                       >
-                        {busy ? "Processing…" : isCurrent ? "Current plan" : isFree ? (isBuiltInFreePlan(pkg) ? "Get started free" : "Start free trial") : "Select plan"}
+                        {busy ? "Processing…" : isCurrent ? "Current plan" : needsOnlinePayment(pkg) ? "Not available yet" : isFree ? (isBuiltInFreePlan(pkg) ? "Get started free" : "Start free trial") : "Select plan"}
                       </button>
                     </div>
                   );
@@ -198,6 +210,8 @@ export function PlanPicker({
         </p>
       )}
 
+      {paymentNote}
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {sorted.map((pkg) => {
           const isFree = pkg.price_paise === 0;
@@ -231,7 +245,7 @@ export function PlanPicker({
               <div className="flex-1" />
               <Button
                 onClick={() => handleSelectPlan(pkg)}
-                disabled={isPending || isCurrent}
+                disabled={isPending || isCurrent || needsOnlinePayment(pkg)}
                 className={cn(
                   "w-full",
                   isFree && isBuiltInFreePlan(pkg) && !isCurrent && "bg-border text-text hover:bg-border/80"
@@ -244,6 +258,8 @@ export function PlanPicker({
                   </span>
                 ) : isCurrent ? (
                   "Current Plan"
+                ) : needsOnlinePayment(pkg) ? (
+                  "Not available yet"
                 ) : isFree ? (
                   isBuiltInFreePlan(pkg) ? "Get Started Free" : "Start Free Trial"
                 ) : (

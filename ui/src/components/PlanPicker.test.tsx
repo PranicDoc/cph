@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const { mockPurchase, mockPackages } = vi.hoisted(() => ({
+const { mockPurchase, mockPackages, mockOnline } = vi.hoisted(() => ({
+  mockOnline: vi.fn(() => true),
   mockPurchase: vi.fn(),
   mockPackages: vi.fn(),
 }));
 
+vi.mock("../hooks/useRazorpayCheckoutEnabled", () => ({ useRazorpayCheckoutEnabled: () => mockOnline() }));
 vi.mock("../ui-version", () => ({ useUiVersion: () => ({ isNewView: false }) }));
 vi.mock("../hooks/usePurchasePackage", () => ({
   usePurchasePackage: () => ({ mutate: mockPurchase, isPending: false }),
@@ -94,5 +96,29 @@ describe("PlanPicker, idempotency keys", () => {
     expect(keys[0][1]).toBe(keys[1][1]);
     expect(keys[2][0]).not.toBe(keys[0][0]);
     expect(keys[2][1]).not.toBe(keys[0][1]);
+  });
+});
+
+describe("PlanPicker, online payment switched off", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockOnline.mockReturnValue(false);
+    mockPackages.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: [
+        pkg({ id: "trial", name: "BETA TRIAL", display_order: 1 }),
+        pkg({ id: "gold", name: "GOLD", price_paise: 49900, display_order: 2 }),
+      ],
+    });
+  });
+
+  it("disables paid plans, says why, and keeps the free trial", async () => {
+    render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Not available yet" })).toBeDisabled();
+    expect(screen.getByText(/Online payment isn.t available yet/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Start Free Trial" }));
+    expect(mockPurchase).toHaveBeenCalledTimes(1);
   });
 });

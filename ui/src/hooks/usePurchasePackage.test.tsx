@@ -17,7 +17,7 @@ vi.mock("../lib/razorpay", async () => {
   return { ...actual, loadRazorpayCheckout: load, openRazorpayCheckout: open };
 });
 
-import { usePurchasePackage } from "./usePurchasePackage";
+import { usePurchasePackage, PaymentRefunding } from "./usePurchasePackage";
 import { CheckoutCancelled } from "../lib/razorpay";
 
 const payload = { packageId: "p1", ownerType: "HEALER", ownerId: "u1", idempotencyKey: "k1" };
@@ -121,5 +121,29 @@ describe("usePurchasePackage", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error?.message).toBe("Payment order mismatch");
     expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  const paid = { razorpay_payment_id: "pay_1", razorpay_order_id: "order_1", razorpay_signature: "sig" };
+
+  it("a 409 after payment says the money is being refunded", async () => {
+    post.mockResolvedValueOnce(order({})).mockRejectedValueOnce({ response: { status: 409 } });
+    load.mockResolvedValue(undefined);
+    open.mockResolvedValue(paid);
+    const { result } = setup();
+    result.current.mutate(payload);
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toBeInstanceOf(PaymentRefunding);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("being refunded"), expect.anything());
+  });
+
+  it("any other failure after payment never says the purchase failed", async () => {
+    post.mockResolvedValueOnce(order({})).mockRejectedValueOnce(new Error("Network Error"));
+    load.mockResolvedValue(undefined);
+    open.mockResolvedValue(paid);
+    const { result, spy } = setup();
+    result.current.mutate(payload);
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("could not confirm your payment yet"), expect.anything());
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["credit-account"] });
   });
 });

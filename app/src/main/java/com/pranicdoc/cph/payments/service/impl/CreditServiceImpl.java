@@ -6,6 +6,7 @@ import com.pranicdoc.cph.auth.model.Healer;
 import com.pranicdoc.cph.auth.repository.HealerRepository;
 import com.pranicdoc.cph.common.dto.ApiResponse;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
+import com.pranicdoc.cph.common.feature.FeatureFlags;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.payments.CreditServiceClient;
 import com.pranicdoc.cph.payments.dto.AccountResponse;
@@ -32,14 +33,17 @@ public class CreditServiceImpl implements CreditService {
     private final CreditServiceClient creditServiceRestClient;
     private final HealerRepository healerRepository;
     private final CreditGateService creditGateService;
+    private final FeatureFlags featureFlags;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public CreditServiceImpl(SecurityContextUtil securityContextUtil, CreditServiceClient creditServiceRestClient,
-                              HealerRepository healerRepository, CreditGateService creditGateService) {
+                              HealerRepository healerRepository, CreditGateService creditGateService,
+                              FeatureFlags featureFlags) {
         this.securityContextUtil = securityContextUtil;
         this.creditServiceRestClient = creditServiceRestClient;
         this.healerRepository = healerRepository;
         this.creditGateService = creditGateService;
+        this.featureFlags = featureFlags;
     }
 
     @Override
@@ -60,6 +64,7 @@ public class CreditServiceImpl implements CreditService {
         }
     )
     public String purchase(String requestBody, @Nullable String idempotencyKey) {
+        assertPurchaseAllowed(assertCallerOwnsAccount(requestBody));
         String result = creditServiceRestClient.purchase(requestBody, idempotencyKey);
         creditGateService.clearExhausted(securityContextUtil.getCurrentHealerId());
         return result;
@@ -76,7 +81,7 @@ public class CreditServiceImpl implements CreditService {
         }
     )
     public String createOrder(String requestBody, String idempotencyKey) {
-        assertCallerOwnsAccount(requestBody);
+        assertPurchaseAllowed(assertCallerOwnsAccount(requestBody));
         String result = creditServiceRestClient.createOrder(requestBody, idempotencyKey);
         if ("PAID".equals(upstreamStatus(result))) {
             creditGateService.clearExhausted(securityContextUtil.getCurrentHealerId());
@@ -102,7 +107,7 @@ public class CreditServiceImpl implements CreditService {
      * The account being bought for must be the caller's. HEALER: ownerId must be the caller's
      * healer id. Any other owner type (CLINIC) is rejected with 403.
      */
-    private void assertCallerOwnsAccount(String requestBody) {
+    private JsonNode assertCallerOwnsAccount(String requestBody) {
         JsonNode body;
         try {
             body = objectMapper.readTree(requestBody);
@@ -121,6 +126,37 @@ public class CreditServiceImpl implements CreditService {
         if (caller == null || !caller.toString().equalsIgnoreCase(body.get("ownerId").asText())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your credit account");
         }
+        return body;
+    }
+
+    /**
+     * With razorpay_checkout_enabled off only free packages may be taken. Confirm is deliberately not
+     * checked, so a payment already made is always settled. creditService names the field packageId on
+     * orders; the legacy purchase route accepts the same body.
+     */
+    private void assertPurchaseAllowed(JsonNode body) {
+        if (featureFlags.razorpayCheckoutEnabled()) {
+            return;
+        }
+        if (!isFreePackage(body.path("packageId").asText(""))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Online payment is not available for your account yet");
+        }
+    }
+
+    /** Fails closed: an unknown package or an unreadable list counts as paid. */
+    private boolean isFreePackage(String packageId) {
+        String json = creditServiceRestClient.getPackages(OwnerType.HEALER, securityContextUtil.getCurrentHealerId());
+        try {
+            for (JsonNode pkg : objectMapper.readTree(json)) {
+                if (packageId.equals(pkg.path("id").asText())) {
+                    return pkg.path("price_paise").asInt(-1) == 0;
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Could not read the package list: {}", e.toString());
+        }
+        return false;
     }
 
     private String upstreamStatus(String json) {

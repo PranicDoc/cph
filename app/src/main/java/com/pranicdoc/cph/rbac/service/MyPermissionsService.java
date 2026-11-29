@@ -47,7 +47,8 @@ public class MyPermissionsService {
 
     public MyPermissionsResponse current() {
         if (rbacAuthz.isSuperAdmin()) {
-            return new MyPermissionsResponse(ALL_GRANTS, Map.of(), featureFlags.caseReviewEnabled());
+            return new MyPermissionsResponse(ALL_GRANTS, Map.of(), featureFlags.caseReviewEnabled(),
+                    featureFlags.razorpayCheckoutEnabled());
         }
         UUID healerId = securityContextUtil.getCurrentHealerId();
         Map<String, List<String>> grants = new TreeMap<>();
@@ -57,7 +58,7 @@ public class MyPermissionsService {
             grants.merge(Resource.CASE.name(), names(List.of(Operation.REVIEW)), MyPermissionsService::union);
         }
         return new MyPermissionsResponse(grants, elevationService.activeFor(healerId),
-                featureFlags.caseReviewEnabled());
+                featureFlags.caseReviewEnabled(), featureFlags.razorpayCheckoutEnabled());
     }
 
     /** Both verb-name lists, without duplicates, in {@link Operation} order. */

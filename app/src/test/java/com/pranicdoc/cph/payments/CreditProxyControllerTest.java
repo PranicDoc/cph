@@ -121,6 +121,9 @@ class CreditProxyControllerTest {
     @MockBean
     private HealerRepository healerRepository;
 
+    @MockBean
+    private com.pranicdoc.cph.common.feature.FeatureFlags featureFlags;
+
     private static final UUID HEALER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final String ACCESS_TOKEN = "test-access-token";
 
@@ -129,6 +132,7 @@ class CreditProxyControllerTest {
         // Behavioural tests are about proxy forwarding, not authorization: authenticate as SUPADM
         // so RbacAuthz short-circuits to true and every request reaches the handler.
         lenient().when(securityContextUtil.getCurrentRole()).thenReturn("SUPADM");
+        lenient().when(featureFlags.razorpayCheckoutEnabled()).thenReturn(true);
         lenient().when(creditServiceClient.getPackages(any(), any())).thenReturn("[{\"name\":\"FREE\",\"credits\":10}]");
         lenient().when(creditServiceClient.purchase(any(), any()))
                 .thenReturn("{\"purchase_reference\":\"uuid\",\"credits_added\":50}");
@@ -166,13 +170,83 @@ class CreditProxyControllerTest {
     @Test
     void purchase_returns200WithPurchaseResponse() throws Exception {
         authenticateAsSupadm();
-        String requestBody = "{\"package_id\":\"uuid\",\"owner_type\":\"HEALER\",\"owner_id\":\"uuid\",\"idempotency_key\":\"key\"}";
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        String requestBody = ORDER_BODY_HEALER;
 
         mockMvc.perform(post("/api/credits/purchase")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody)
                         .cookie(accessCookie()))
                 .andExpect(status().isOk());
+    }
+
+    // ---- razorpay_checkout_enabled off: only free packages, whatever route is used ----
+
+    private void razorpayOffWithPackages() {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(featureFlags.razorpayCheckoutEnabled()).thenReturn(false);
+        when(creditServiceClient.getPackages(any(), any()))
+                .thenReturn("[{\"id\":\"p1\",\"price_paise\":49900},{\"id\":\"trial\",\"price_paise\":0}]");
+    }
+
+    @Test
+    void flagOff_paidOrder_returns403AndNeverCallsUpstream() throws Exception {
+        razorpayOffWithPackages();
+
+        postOrder(ORDER_BODY_HEALER).andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).createOrder(any(), any());
+    }
+
+    @Test
+    void flagOff_freePackageOrder_isAllowed() throws Exception {
+        razorpayOffWithPackages();
+        when(creditServiceClient.createOrder(any(), any())).thenReturn("{\"status\":\"PAID\"}");
+
+        postOrder(ORDER_BODY_HEALER.replace("\"p1\"", "\"trial\"")).andExpect(status().isCreated());
+    }
+
+    @Test
+    void flagOff_unknownPackageOrUnreadableList_failsClosed() throws Exception {
+        razorpayOffWithPackages();
+        postOrder(ORDER_BODY_HEALER.replace("\"p1\"", "\"nope\"")).andExpect(status().isForbidden());
+
+        when(creditServiceClient.getPackages(any(), any())).thenReturn("not json");
+        postOrder(ORDER_BODY_HEALER).andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).createOrder(any(), any());
+    }
+
+    @Test
+    void flagOff_legacyPaidPurchase_returns403() throws Exception {
+        razorpayOffWithPackages();
+
+        mockMvc.perform(post("/api/credits/purchase").contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER_BODY_HEALER).cookie(accessCookie()))
+                .andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).purchase(any(), any());
+    }
+
+    @Test
+    void legacyPurchaseForAnotherHealersAccount_returns403() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+
+        mockMvc.perform(post("/api/credits/purchase").contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER_BODY_OTHER_HEALER).cookie(accessCookie()))
+                .andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).purchase(any(), any());
+    }
+
+    @Test
+    void flagOff_confirmStillWorks_soATakenPaymentIsNeverStranded() throws Exception {
+        razorpayOffWithPackages();
+        when(creditServiceClient.confirmOrder(any(), any())).thenReturn("{}");
+
+        postConfirm(CONFIRM_BODY_HEALER).andExpect(status().isOk());
     }
 
     private static final String ORDER_BODY_HEALER =

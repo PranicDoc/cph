@@ -23,7 +23,8 @@ class CreditServiceImplPackagesTest {
         when(client.getPackages(OwnerType.HEALER, healerId)).thenReturn("[{\"name\":\"ENTERPRISE\"}]");
 
         var service = new CreditServiceImpl(securityContextUtil, client, mock(HealerRepository.class),
-                mock(com.pranicdoc.cph.payments.service.CreditGateService.class));
+                mock(com.pranicdoc.cph.payments.service.CreditGateService.class),
+                org.mockito.Mockito.mock(com.pranicdoc.cph.common.feature.FeatureFlags.class));
 
         assertEquals("[{\"name\":\"ENTERPRISE\"}]", service.getPackages().data());
     }
