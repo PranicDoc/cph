@@ -5,7 +5,10 @@ import { extractDetail } from "../lib/utils";
 import { CheckoutCancelled, loadRazorpayCheckout, openRazorpayCheckout } from "../lib/razorpay";
 
 export interface PurchasePayload {
-  packageId: string;
+  /** A plan (with its billing period) or a top-up pack. */
+  packageId?: string;
+  billingCycle?: "MONTHLY" | "YEARLY";
+  topupPackId?: string;
   ownerType: string;
   ownerId: string;
   idempotencyKey: string;
@@ -49,7 +52,12 @@ export function usePurchasePackage() {
       const owner = { ownerType: payload.ownerType, ownerId: payload.ownerId };
       const { data: order } = await api.post<OrderResponse>(
         "/api/credits/purchase/orders",
-        { packageId: payload.packageId, ...owner },
+        {
+          packageId: payload.packageId,
+          billingCycle: payload.billingCycle,
+          topupPackId: payload.topupPackId,
+          ...owner,
+        },
         { headers: { "X-Idempotency-Key": payload.idempotencyKey } }
       );
       if (order.status === "PAID") {
@@ -93,6 +101,7 @@ export function usePurchasePackage() {
       qc.invalidateQueries({ queryKey: ["my-credit-transactions"] });
       // An upgrade changes which plans may still be offered (only higher ones).
       qc.invalidateQueries({ queryKey: ["credit-packages"] });
+      qc.invalidateQueries({ queryKey: ["topup-packs"] });
       qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
       toast.success("Purchase successful");
     },

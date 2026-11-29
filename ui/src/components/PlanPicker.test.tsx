@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const { mockPurchase, mockPackages, mockOnline } = vi.hoisted(() => ({
+const { mockPurchase, mockPackages, mockOnline, mockTopups } = vi.hoisted(() => ({
+  mockTopups: vi.fn(),
   mockOnline: vi.fn(() => true),
   mockPurchase: vi.fn(),
   mockPackages: vi.fn(),
 }));
 
 vi.mock("../hooks/useRazorpayCheckoutEnabled", () => ({ useRazorpayCheckoutEnabled: () => mockOnline() }));
+vi.mock("../hooks/useTopupPacks", () => ({ useTopupPacks: () => ({ data: mockTopups() }) }));
 vi.mock("../ui-version", () => ({ useUiVersion: () => ({ isNewView: false }) }));
 vi.mock("../hooks/usePurchasePackage", () => ({
   usePurchasePackage: () => ({ mutate: mockPurchase, isPending: false }),
@@ -86,11 +88,14 @@ describe("PlanPicker, idempotency keys", () => {
     });
     render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
     const user = userEvent.setup();
-    const buttons = () => screen.getAllByRole("button").filter((b) => /upgrade|buy|select|start|get/i.test(b.textContent ?? ""));
     mockPurchase.mockClear();
-    await user.click(buttons()[0]);
-    await user.click(buttons()[0]);
-    await user.click(buttons()[1]);
+    // A paid plan is confirmed before it is bought; cards are listed in display order.
+    await user.click(screen.getAllByRole("button", { name: "Select Plan" })[0]);
+    await user.click(screen.getByRole("button", { name: /^Pay / }));
+    await user.click(screen.getByRole("button", { name: /^Pay / }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getAllByRole("button", { name: "Select Plan" })[1]);
+    await user.click(screen.getByRole("button", { name: /^Pay / }));
     const keys = mockPurchase.mock.calls.map((c) => [c[0].packageId, c[0].idempotencyKey]);
     expect(keys[0][0]).toBe(keys[1][0]);
     expect(keys[0][1]).toBe(keys[1][1]);
@@ -120,5 +125,71 @@ describe("PlanPicker, online payment switched off", () => {
     expect(screen.getByText(/Online payment isn.t available yet/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Start Free Trial" }));
     expect(mockPurchase).toHaveBeenCalledTimes(1);
+  });
+});
+
+const cycle = (billing_cycle: string, over: Record<string, unknown> = {}) => ({
+  billing_cycle, list_price_paise: 600000, price_paise: 500000, renewal_price_paise: 600000,
+  offer_tag: "Opening offer", credits: 25, purchasable: true, ...over,
+});
+
+describe("PlanPicker, monthly and yearly", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockOnline.mockReturnValue(true);
+    mockTopups.mockReturnValue({
+      eligible: true,
+      packs: [{ id: "t1", credits: 5, list_price_paise: 125000, price_paise: 110000, offer_tag: "Great deal" }],
+    });
+    mockPackages.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: [pkg({
+        id: "pro", name: "PRO", price_paise: 600000, display_order: 3,
+        prices: [
+          cycle("MONTHLY", { list_price_paise: 50000, price_paise: 50000, renewal_price_paise: 50000, offer_tag: null, credits: 2 }),
+          cycle("YEARLY"),
+        ],
+      })],
+    });
+  });
+
+  it("opens on yearly with the offer, its tag and how long it lasts", () => {
+    render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Yearly" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Opening offer")).toBeInTheDocument();
+    expect(screen.getByText("₹5,000 for the first year, then ₹6,000 per year")).toBeInTheDocument();
+    expect(screen.getByText("25 credits")).toBeInTheDocument();
+  });
+
+  it("switching to monthly, then confirming, buys the monthly price", async () => {
+    const user = userEvent.setup();
+    render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: "Monthly" }));
+    await user.click(screen.getByRole("button", { name: "Select Plan" }));
+    expect(mockPurchase).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Pay ₹500" }));
+
+    expect(mockPurchase.mock.calls[0][0]).toMatchObject({ packageId: "pro", billingCycle: "MONTHLY", ownerId: "u1" });
+  });
+
+  it("buys a top-up pack from the bottom button", async () => {
+    const user = userEvent.setup();
+    render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: "Top up credits" }));
+    await user.click(screen.getByRole("button", { name: "Pay ₹1,100" }));
+
+    expect(mockPurchase.mock.calls[0][0]).toMatchObject({ topupPackId: "t1" });
+    expect(mockPurchase.mock.calls[0][0].packageId).toBeUndefined();
+  });
+
+  it("without a paid plan the top-up button is disabled", () => {
+    mockTopups.mockReturnValue({ eligible: false, packs: [] });
+    render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Top up credits" })).toBeDisabled();
   });
 });

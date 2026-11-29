@@ -5,7 +5,17 @@ import api from "../../lib/axios";
 import { extractDetail } from "../../lib/utils";
 import type { ValidityUnit } from "../../lib/validity";
 
+export interface AdminPrice {
+  billing_cycle: "MONTHLY" | "YEARLY" | "ONE_TIME";
+  list_price_paise: number;
+  offer_price_paise: number | null;
+  credits: number;
+  offer_tag: string | null;
+  active: boolean;
+}
+
 export interface AdminPackage {
+  prices?: AdminPrice[];
   id: string;
   name: string;
   credits: number;
@@ -20,6 +30,7 @@ export interface AdminPackage {
 }
 
 export interface CreatePackagePayload {
+  prices?: AdminPrice[];
   name: string;
   credits: number;
   price_paise: number;
@@ -31,6 +42,7 @@ export interface CreatePackagePayload {
 }
 
 export interface UpdatePackagePayload {
+  prices?: AdminPrice[];
   name?: string;
   credits?: number;
   price_paise?: number;

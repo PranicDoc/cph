@@ -2,6 +2,7 @@ package com.pranicdoc.cph.payments.service.impl;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.pranicdoc.cph.auth.model.Healer;
 import com.pranicdoc.cph.auth.repository.HealerRepository;
 import com.pranicdoc.cph.common.dto.ApiResponse;
@@ -48,7 +49,17 @@ public class CreditServiceImpl implements CreditService {
 
     @Override
     public ApiResponse<String> getPackages() {
-        return ApiResponse.of(creditServiceRestClient.getPackages(
+        return ApiResponse.of(packagesFor(securityContextUtil.getCurrentHealerId()));
+    }
+
+    private String packagesFor(UUID healerId) {
+        return creditServiceRestClient.getPackages(OwnerType.HEALER, healerId,
+                featureFlags.monthlyOfferRecurring(), featureFlags.yearlyOfferRecurring());
+    }
+
+    @Override
+    public ApiResponse<String> getTopupPacks() {
+        return ApiResponse.of(creditServiceRestClient.getTopupPacks(
                 OwnerType.HEALER, securityContextUtil.getCurrentHealerId()));
     }
 
@@ -81,8 +92,9 @@ public class CreditServiceImpl implements CreditService {
         }
     )
     public String createOrder(String requestBody, String idempotencyKey) {
-        assertPurchaseAllowed(assertCallerOwnsAccount(requestBody));
-        String result = creditServiceRestClient.createOrder(requestBody, idempotencyKey);
+        JsonNode body = assertCallerOwnsAccount(requestBody);
+        assertPurchaseAllowed(body);
+        String result = creditServiceRestClient.createOrder(withOfferFlags(body), idempotencyKey);
         if ("PAID".equals(upstreamStatus(result))) {
             creditGateService.clearExhausted(securityContextUtil.getCurrentHealerId());
         }
@@ -130,6 +142,19 @@ public class CreditServiceImpl implements CreditService {
     }
 
     /**
+     * The offer flags decide what is charged, so they are always set here: whatever the browser sent
+     * is overwritten.
+     */
+    private String withOfferFlags(JsonNode body) {
+        if (!(body instanceof ObjectNode order)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body must be a JSON object");
+        }
+        order.put("monthlyOfferRecurring", featureFlags.monthlyOfferRecurring());
+        order.put("yearlyOfferRecurring", featureFlags.yearlyOfferRecurring());
+        return order.toString();
+    }
+
+    /**
      * With razorpay_checkout_enabled off only free packages may be taken. Confirm is deliberately not
      * checked, so a payment already made is always settled. creditService names the field packageId on
      * orders; the legacy purchase route accepts the same body.
@@ -138,19 +163,33 @@ public class CreditServiceImpl implements CreditService {
         if (featureFlags.razorpayCheckoutEnabled()) {
             return;
         }
-        if (!isFreePackage(body.path("packageId").asText(""))) {
+        // A top-up always costs money.
+        if (body.hasNonNull("topupPackId")
+                || !isFree(body.path("packageId").asText(""), body.path("billingCycle").asText(""))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Online payment is not available for your account yet");
         }
     }
 
-    /** Fails closed: an unknown package or an unreadable list counts as paid. */
-    private boolean isFreePackage(String packageId) {
-        String json = creditServiceRestClient.getPackages(OwnerType.HEALER, securityContextUtil.getCurrentHealerId());
+    /** Fails closed: an unknown package or period, or an unreadable list, counts as paid. */
+    private boolean isFree(String packageId, String billingCycle) {
+        String json = packagesFor(securityContextUtil.getCurrentHealerId());
         try {
             for (JsonNode pkg : objectMapper.readTree(json)) {
-                if (packageId.equals(pkg.path("id").asText())) {
+                if (!packageId.equals(pkg.path("id").asText())) {
+                    continue;
+                }
+                JsonNode prices = pkg.path("prices");
+                if (prices.isEmpty()) {
                     return pkg.path("price_paise").asInt(-1) == 0;
+                }
+                for (JsonNode price : prices) {
+                    boolean chosen = billingCycle.isEmpty()
+                            ? prices.size() == 1
+                            : billingCycle.equals(price.path("billing_cycle").asText());
+                    if (chosen) {
+                        return price.path("price_paise").asInt(-1) == 0;
+                    }
                 }
             }
         } catch (Exception e) {

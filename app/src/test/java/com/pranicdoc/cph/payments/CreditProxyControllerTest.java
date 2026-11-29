@@ -133,7 +133,7 @@ class CreditProxyControllerTest {
         // so RbacAuthz short-circuits to true and every request reaches the handler.
         lenient().when(securityContextUtil.getCurrentRole()).thenReturn("SUPADM");
         lenient().when(featureFlags.razorpayCheckoutEnabled()).thenReturn(true);
-        lenient().when(creditServiceClient.getPackages(any(), any())).thenReturn("[{\"name\":\"FREE\",\"credits\":10}]");
+        lenient().when(creditServiceClient.getPackages(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn("[{\"name\":\"FREE\",\"credits\":10}]");
         lenient().when(creditServiceClient.purchase(any(), any()))
                 .thenReturn("{\"purchase_reference\":\"uuid\",\"credits_added\":50}");
     }
@@ -186,7 +186,7 @@ class CreditProxyControllerTest {
         authenticateAsSupadm();
         when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
         when(featureFlags.razorpayCheckoutEnabled()).thenReturn(false);
-        when(creditServiceClient.getPackages(any(), any()))
+        when(creditServiceClient.getPackages(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean()))
                 .thenReturn("[{\"id\":\"p1\",\"price_paise\":49900},{\"id\":\"trial\",\"price_paise\":0}]");
     }
 
@@ -212,7 +212,7 @@ class CreditProxyControllerTest {
         razorpayOffWithPackages();
         postOrder(ORDER_BODY_HEALER.replace("\"p1\"", "\"nope\"")).andExpect(status().isForbidden());
 
-        when(creditServiceClient.getPackages(any(), any())).thenReturn("not json");
+        when(creditServiceClient.getPackages(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn("not json");
         postOrder(ORDER_BODY_HEALER).andExpect(status().isForbidden());
 
         verify(creditServiceClient, never()).createOrder(any(), any());
@@ -247,6 +247,42 @@ class CreditProxyControllerTest {
         when(creditServiceClient.confirmOrder(any(), any())).thenReturn("{}");
 
         postConfirm(CONFIRM_BODY_HEALER).andExpect(status().isOk());
+    }
+
+    @Test
+    void createOrder_offerFlagsComeFromCph_neverFromTheBrowser() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(featureFlags.monthlyOfferRecurring()).thenReturn(true);
+        when(featureFlags.yearlyOfferRecurring()).thenReturn(false);
+        when(creditServiceClient.createOrder(any(), any())).thenReturn("{\"status\":\"CREATED\"}");
+
+        postOrder(ORDER_BODY_HEALER.replace("}", ",\"monthlyOfferRecurring\":false,\"yearlyOfferRecurring\":true}"))
+                .andExpect(status().isCreated());
+
+        org.mockito.ArgumentCaptor<String> sent = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(creditServiceClient).createOrder(sent.capture(), any());
+        org.assertj.core.api.Assertions.assertThat(sent.getValue())
+                .contains("\"monthlyOfferRecurring\":true")
+                .contains("\"yearlyOfferRecurring\":false");
+    }
+
+    @Test
+    void flagOff_topupIsRefused_andAFreeCycleOfAPaidPackageIsNot() throws Exception {
+        razorpayOffWithPackages();
+        postOrder("{\"topupPackId\":\"t1\",\"ownerType\":\"HEALER\",\"ownerId\":\"" + HEALER_ID + "\"}")
+                .andExpect(status().isForbidden());
+
+        when(creditServiceClient.getPackages(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenReturn("[{\"id\":\"p1\",\"price_paise\":0,\"prices\":["
+                        + "{\"billing_cycle\":\"MONTHLY\",\"price_paise\":0},"
+                        + "{\"billing_cycle\":\"YEARLY\",\"price_paise\":500000}]}]");
+        postOrder(ORDER_BODY_HEALER.replace("}", ",\"billingCycle\":\"YEARLY\"}")).andExpect(status().isForbidden());
+        postOrder(ORDER_BODY_HEALER).andExpect(status().isForbidden());
+        verify(creditServiceClient, never()).createOrder(any(), any());
+
+        when(creditServiceClient.createOrder(any(), any())).thenReturn("{\"status\":\"PAID\"}");
+        postOrder(ORDER_BODY_HEALER.replace("}", ",\"billingCycle\":\"MONTHLY\"}")).andExpect(status().isCreated());
     }
 
     private static final String ORDER_BODY_HEALER =
@@ -287,7 +323,8 @@ class CreditProxyControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(content().json("{\"status\":\"CREATED\",\"order_id\":\"order_1\"}"));
 
-        verify(creditServiceClient).createOrder(ORDER_BODY_HEALER, "idem-9");
+        verify(creditServiceClient).createOrder(
+                org.mockito.ArgumentMatchers.contains("\"packageId\":\"p1\""), org.mockito.ArgumentMatchers.eq("idem-9"));
     }
 
     @Test

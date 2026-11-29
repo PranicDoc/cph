@@ -1,27 +1,30 @@
-import { useRef, useState } from "react";
-import { CreditCard, CheckCircle2, X } from "lucide-react";
-import {
-  useCreditPackages,
-  isBuiltInFreePlan,
-  type PackageResponse,
-} from "../hooks/useCreditPackages";
-import { usePurchasePackage, PaymentRefunding } from "../hooks/usePurchasePackage";
+import { useRef, useState, type ReactNode } from "react";
+import { CheckCircle2, CreditCard, X } from "lucide-react";
+import { useCreditPackages, isBuiltInFreePlan } from "../hooks/useCreditPackages";
+import { usePurchasePackage, PaymentRefunding, type PurchasePayload } from "../hooks/usePurchasePackage";
 import { useRazorpayCheckoutEnabled } from "../hooks/useRazorpayCheckoutEnabled";
 import { useCreditAccount } from "../hooks/useCreditAccount";
+import { useTopupPacks } from "../hooks/useTopupPacks";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import { useUiVersion } from "../ui-version";
-import { formatPlanEnd, formatValidity } from "../lib/validity";
+import { formatPlanEnd } from "../lib/validity";
+import { cardsFor, hasCycles, lasts, offerMessage, perLabel, rupees, type PlanCard, type ToggleCycle } from "../lib/plans";
 
 interface PlanPickerProps {
   ownerId: string;
   ownerType: string;
   onComplete: () => void;
   onSkip?: () => void;
-  /** New view in a dialog: draws the dialog header and a Close footer. */
+  /** In a dialog: adds a Close button. */
   onClose?: () => void;
+  title?: string;
+  intro?: string;
 }
+
+type Step = { name: "plans" } | { name: "confirm"; card: PlanCard } | { name: "topup" };
+
+const offerBadge = "self-start rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-bold text-warning";
 
 export function PlanPicker({
   ownerId,
@@ -29,131 +32,80 @@ export function PlanPicker({
   onComplete,
   onSkip,
   onClose,
+  title = "Choose a plan",
+  intro = "Credits let you start new patient cases.",
 }: PlanPickerProps) {
-  const { isNewView } = useUiVersion();
   const { data: packages, isLoading, error } = useCreditPackages();
   const { data: account } = useCreditAccount();
+  const { data: topups } = useTopupPacks();
   const { mutate: purchase, isPending } = usePurchasePackage();
   const canPayOnline = useRazorpayCheckoutEnabled();
-  const [selectedPkgId, setSelectedPkgId] = useState<string | null>(null);
-  // CR-04: persist idempotency key in ref so retries reuse the same key; reset on success
-  const idempotencyKeyRef = useRef<{ pkgId: string; key: string } | null>(null);
+  const [cycle, setCycle] = useState<ToggleCycle>("YEARLY");
+  const [step, setStep] = useState<Step>({ name: "plans" });
+  const [packId, setPackId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  // CR-04: a retry of the same thing reuses its key; anything else gets a new one.
+  const attempt = useRef<{ product: string; key: string } | null>(null);
 
-  const currentTier = account?.plan_tier?.toUpperCase();
-  const isCurrentPlan = (pkg: PackageResponse) =>
-    !!currentTier && pkg.name.toUpperCase() === currentTier;
-
-  const needsOnlinePayment = (pkg: PackageResponse) => pkg.price_paise > 0 && !canPayOnline;
-  const paymentNote = (packages ?? []).some(needsOnlinePayment) ? (
-    <p className="muted small text-sm text-text-light" style={{ textAlign: "center" }}>
-      Online payment isn't available yet. Please contact us to move to a paid plan.
-    </p>
-  ) : null;
-
-  const handleSelectPlan = (pkg: PackageResponse) => {
-    if (isCurrentPlan(pkg)) return;
-    // Only the built-in FREE plan needs no purchase; a free trial package is claimed like any other.
-    if (isBuiltInFreePlan(pkg)) {
-      onComplete();
-      return;
-    }
-    // A key belongs to one package: choosing a different package gets a fresh key.
-    if (idempotencyKeyRef.current?.pkgId !== pkg.id) {
-      idempotencyKeyRef.current = { pkgId: pkg.id, key: crypto.randomUUID() };
-    }
-    setSelectedPkgId(pkg.id);
+  const buy = (product: string, what: Pick<PurchasePayload, "packageId" | "billingCycle" | "topupPackId">) => {
+    if (attempt.current?.product !== product) attempt.current = { product, key: crypto.randomUUID() };
+    setBusyId(product);
     purchase(
-      {
-        packageId: pkg.id,
-        ownerType,
-        ownerId,
-        idempotencyKey: idempotencyKeyRef.current.key,
-      },
+      { ...what, ownerType, ownerId, idempotencyKey: attempt.current.key },
       {
         onSuccess: () => {
-          idempotencyKeyRef.current = null;
+          attempt.current = null;
           onComplete();
         },
         onError: (e) => {
-          // key is kept in ref so a retry reuses the same idempotency key,
-          // except after a refund: that order is finished.
-          if (e instanceof PaymentRefunding) idempotencyKeyRef.current = null;
-          setSelectedPkgId(null);
+          // The key is kept for a retry, except after a refund: that order is finished.
+          if (e instanceof PaymentRefunding) attempt.current = null;
+          setBusyId(null);
         },
       }
     );
   };
 
-  if (isNewView && onClose) {
-    const sortedPkgs = [...(packages ?? [])].sort((a, b) => a.display_order - b.display_order);
-    return (
-      <>
-        <header style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, padding: "22px 24px 16px", borderBottom: "1px solid var(--hair)" }}>
-          <div>
-            <h2>Choose a plan</h2>
-            <p className="muted" style={{ marginTop: 4 }}>Select a credit plan to start new patient cases.</p>
-          </div>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
-            <X className="ico" />
-          </button>
-        </header>
-        <div className="stack" style={{ flex: 1, minHeight: 0, overflow: "auto", padding: "20px 24px" }}>
-          {isLoading ? (
-            <div style={{ display: "flex", justifyContent: "center", padding: 32 }}><Spinner size="lg" /></div>
-          ) : error ? (
-            <p className="muted" style={{ textAlign: "center" }}>Failed to load plans. Please try again.</p>
-          ) : (
-            <>
-              {account?.plan_expires_at && (
-                <div className="small muted" style={{ textAlign: "center" }}>
-                  Your {account.plan_tier} plan is active until{" "}
-                  {new Date(account.plan_expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.
-                </div>
-              )}
-              {sortedPkgs.length === 0 && (
-                <p className="muted" style={{ textAlign: "center" }}>You are on our highest plan. Your plan stays active until it ends.</p>
-              )}
-              {paymentNote}
-              <div className="plans">
-                {sortedPkgs.map((pkg) => {
-                  const isFree = pkg.price_paise === 0;
-                  const isCurrent = isCurrentPlan(pkg);
-                  const busy = selectedPkgId === pkg.id && isPending;
-                  return (
-                    <div key={pkg.id} className="surface card" style={{ display: "flex", flexDirection: "column", gap: 10, boxShadow: isCurrent ? "0 0 0 2px var(--primary)" : undefined }}>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                        <div style={{ fontWeight: 700, fontSize: 16 }}>{pkg.name}</div>
-                        {isCurrent && <span className="badge">Current</span>}
-                      </div>
-                      <div className="small muted">
-                        {pkg.credits} credits{pkg.validity_value ? ` · valid ${formatValidity(pkg.validity_value, pkg.validity_unit)}` : ""}
-                      </div>
-                      <div className="num" style={{ fontSize: 20, fontWeight: 650 }}>
-                        {isFree ? "Free" : `₹${(pkg.price_paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
-                      </div>
-                      <div style={{ flex: 1 }} />
-                      <button
-                        type="button"
-                        className={isCurrent ? "btn btn-secondary" : "btn btn-primary"}
-                        style={{ width: "100%" }}
-                        disabled={isPending || isCurrent || needsOnlinePayment(pkg)}
-                        onClick={() => handleSelectPlan(pkg)}
-                      >
-                        {busy ? "Processing…" : isCurrent ? "Current plan" : needsOnlinePayment(pkg) ? "Not available yet" : isFree ? (isBuiltInFreePlan(pkg) ? "Get started free" : "Start free trial") : "Select plan"}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
+  const buyPlan = ({ pkg, price }: PlanCard) =>
+    buy(`${pkg.id}:${price.billing_cycle}`, {
+      packageId: pkg.id,
+      ...(price.billing_cycle === "ONE_TIME" ? {} : { billingCycle: price.billing_cycle }),
+    });
+
+  const needsOnlinePayment = (paise: number) => paise > 0 && !canPayOnline;
+  const isCurrent = ({ pkg, price }: PlanCard) =>
+    !!account?.plan_tier
+    && pkg.name.toUpperCase() === account.plan_tier.toUpperCase()
+    && (!account.plan_cycle || price.billing_cycle === account.plan_cycle);
+
+  const select = (card: PlanCard) => {
+    if (isCurrent(card)) return;
+    // Only the built-in FREE plan needs no purchase; a free trial is claimed like any other.
+    if (isBuiltInFreePlan(card.pkg)) onComplete();
+    else if (card.price.price_paise === 0) buyPlan(card);
+    else setStep({ name: "confirm", card });
+  };
+
+  const frame = (heading: string, sub: string, body: ReactNode, footer?: ReactNode) => (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="flex items-start justify-between gap-3 p-5 pb-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-xl font-bold text-primary-dark">
+            <CreditCard className="h-5 w-5 text-primary" />
+            {heading}
+          </h2>
+          <p className="mt-1 text-sm text-text-light">{sub}</p>
         </div>
-        <footer style={{ display: "flex", justifyContent: "flex-end", gap: 10, padding: "14px 24px", borderTop: "1px solid var(--hair)" }}>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>
-        </footer>
-      </>
-    );
-  }
+        {onClose && (
+          <Button variant="outline" size="icon" aria-label="Close" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </Button>
+        )}
+      </header>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-4">{body}</div>
+      {footer && <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">{footer}</footer>}
+    </div>
+  );
 
   if (isLoading) {
     return (
@@ -165,14 +117,10 @@ export function PlanPicker({
 
   if (error) {
     return (
-      <div className="text-center py-12 text-text-light">
+      <div className="py-12 text-center text-text-light">
         <p>Failed to load plans. Please try again.</p>
         {onSkip && (
-          <Button
-            variant="link"
-            onClick={onSkip}
-            className="mt-4 h-auto p-0 text-sm font-normal text-current underline"
-          >
+          <Button variant="link" onClick={onSkip} className="mt-4 h-auto p-0 text-sm font-normal text-current underline">
             Skip for now
           </Button>
         )}
@@ -180,96 +128,205 @@ export function PlanPicker({
     );
   }
 
-  const sorted = [...(packages ?? [])].sort(
-    (a, b) => a.display_order - b.display_order
-  );
-
-  return (
-    <div className="space-y-6">
-      <div className={isNewView ? "space-y-1 text-left" : "text-center space-y-2"}>
-        <div className={isNewView ? "flex items-center gap-2" : "flex items-center justify-center gap-2"}>
-          {!isNewView && <CreditCard className="w-6 h-6 text-primary" />}
-          <h2 className="text-xl sm:text-2xl font-bold text-primary-dark">
-            Choose a Plan
-          </h2>
+  if (step.name === "confirm") {
+    const { card } = step;
+    const message = offerMessage(card.price);
+    const id = `${card.pkg.id}:${card.price.billing_cycle}`;
+    const period = card.price.billing_cycle === "ONE_TIME" ? "" : card.price.billing_cycle === "YEARLY" ? ", yearly" : ", monthly";
+    return frame(
+      `${card.pkg.name}${period}`,
+      `${card.price.credits} credits`,
+      <>
+        <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span>Pay today</span>
+            <span className="text-2xl font-bold tabular-nums">{rupees(card.price.price_paise)}</span>
+          </div>
+          {message && <p className="rounded-lg bg-primary/10 px-3 py-2 text-sm">{message}</p>}
+          <div className="flex justify-between border-t border-border pt-3 text-sm">
+            <span className="text-text-light">Lasts</span>
+            <span className="font-semibold">{lasts(card)}</span>
+          </div>
         </div>
-        <p className="text-text-light">
-          Select a credit plan to start new patient cases.
+        <p className="rounded-lg bg-primary/10 px-3 py-2 text-sm">
+          This is a one-time payment. To continue after the plan ends, buy it again. Unused plan credits don't carry over.
         </p>
-      </div>
+        <p className="text-xs text-text-light">
+          If payment succeeds but your credits can't be added, we refund the payment in full automatically.
+        </p>
+      </>,
+      <>
+        <Button variant="outline" disabled={isPending} onClick={() => setStep({ name: "plans" })}>Back</Button>
+        <Button disabled={isPending} onClick={() => buyPlan(card)}>
+          {busyId === id && isPending ? "Processing…" : `Pay ${rupees(card.price.price_paise)}`}
+        </Button>
+      </>
+    );
+  }
 
+  if (step.name === "topup") {
+    const packs = topups?.packs ?? [];
+    const chosen = packs.find((p) => p.id === packId) ?? packs[0];
+    return frame(
+      "Top up credits",
+      "Extra credits on your current plan.",
+      <>
+        <p className="rounded-lg bg-warning/15 px-3 py-2 text-sm text-warning">
+          These credits end with your plan{account?.plan_expires_at ? ` on ${formatPlanEnd(account.plan_expires_at)}` : ""}.
+          They don't carry over, even if you buy the plan again.
+        </p>
+        {packs.length === 0 && <p className="text-text-light">No top-up packs are on sale right now.</p>}
+        <div className="space-y-2">
+          {packs.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={chosen?.id === p.id}
+              onClick={() => setPackId(p.id)}
+              className={cn(
+                "flex w-full items-center justify-between gap-3 rounded-xl border bg-card p-4 text-left",
+                chosen?.id === p.id ? "border-primary ring-1 ring-primary" : "border-border"
+              )}
+            >
+              <span className="flex flex-col gap-1">
+                <span className="font-bold">{p.credits} credits</span>
+                {p.offer_tag && <span className={offerBadge}>{p.offer_tag}</span>}
+              </span>
+              <span className="tabular-nums">
+                {p.price_paise < p.list_price_paise && (
+                  <span className="mr-2 text-sm text-text-light line-through">{rupees(p.list_price_paise)}</span>
+                )}
+                <span className="text-xl font-bold">{rupees(p.price_paise)}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </>,
+      <>
+        <Button variant="outline" disabled={isPending} onClick={() => setStep({ name: "plans" })}>Back to plans</Button>
+        {chosen && (
+          <Button disabled={isPending || !canPayOnline} onClick={() => buy(`topup:${chosen.id}`, { topupPackId: chosen.id })}>
+            {isPending ? "Processing…" : `Pay ${rupees(chosen.price_paise)}`}
+          </Button>
+        )}
+      </>
+    );
+  }
+
+  const cards = cardsFor(packages ?? [], cycle);
+  const paymentNote = cards.some((c) => needsOnlinePayment(c.price.price_paise));
+  const canTopUp = !!topups?.eligible && canPayOnline;
+
+  return frame(
+    title,
+    intro,
+    <>
       {account?.plan_expires_at && (
-        <p className={isNewView ? "text-sm text-text-light" : "text-center text-sm text-text-light"}>
+        <p className="text-sm text-text-light">
           Your {account.plan_tier} plan is active until {formatPlanEnd(account.plan_expires_at)}.
         </p>
       )}
-
-      {sorted.length === 0 && (
-        <p className="text-center text-text-light">
-          You are on our highest plan. Your plan stays active until it ends.
+      {hasCycles(packages ?? []) && (
+        <div className="flex justify-center">
+          <div role="group" aria-label="Billing period" className="inline-flex gap-1 rounded-full bg-primary/10 p-1">
+            {(["YEARLY", "MONTHLY"] as const).map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={cycle === c}
+                onClick={() => setCycle(c)}
+                className={cn("min-h-10 rounded-full px-5 text-sm font-semibold", cycle === c && "bg-primary text-white")}
+              >
+                {c === "YEARLY" ? "Yearly" : "Monthly"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {paymentNote && (
+        <p className="text-center text-sm text-text-light">
+          Online payment isn't available yet. Please contact us to move to a paid plan.
         </p>
       )}
-
-      {paymentNote}
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {sorted.map((pkg) => {
-          const isFree = pkg.price_paise === 0;
-          const isThisSelected = selectedPkgId === pkg.id && isPending;
-          const isCurrent = isCurrentPlan(pkg);
-
+      {cards.length === 0 && (
+        <p className="text-center text-text-light">
+          {(packages ?? []).length === 0
+            ? "You are on our highest plan. Your plan stays active until it ends."
+            : "No plans are sold on this billing period. Try the other one."}
+        </p>
+      )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {cards.map((card) => {
+          const { pkg, price } = card;
+          const current = isCurrent(card);
+          const unavailable = needsOnlinePayment(price.price_paise);
+          const offer = price.price_paise < price.list_price_paise;
+          const message = offerMessage(price);
           return (
             <div
-              key={pkg.id}
+              key={`${pkg.id}:${price.billing_cycle}`}
               className={cn(
-                "rounded-xl border p-5 space-y-3 shadow-sm bg-card flex flex-col",
-                isCurrent ? "border-primary ring-1 ring-primary" : "border-border"
+                "flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm",
+                current ? "border-primary ring-1 ring-primary" : "border-border"
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-base sm:text-lg font-bold text-primary-dark leading-tight">{pkg.name}</p>
-                {isCurrent && (
-                  <span className="flex items-center gap-1 text-xs font-semibold text-primary shrink-0">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                <p className="font-bold leading-tight text-primary-dark">{pkg.name}</p>
+                {current && (
+                  <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
                     Current
                   </span>
                 )}
               </div>
-              <p className="text-text-light text-sm">
-                {pkg.credits} credits
-                {pkg.validity_value ? ` · valid ${formatValidity(pkg.validity_value, pkg.validity_unit)}` : ""}
-              </p>
-              <p className="text-base sm:text-lg font-semibold text-primary">
-                {isFree ? "Free" : `₹${(pkg.price_paise / 100).toFixed(2)}`}
-              </p>
+              {price.offer_tag && <span className={offerBadge}>{price.offer_tag}</span>}
+              <div>
+                {offer && (
+                  <p className="text-sm text-text-light">
+                    <span className="line-through">{rupees(price.list_price_paise)}</span>{" "}
+                    <span className="font-semibold text-success">Save {rupees(price.list_price_paise - price.price_paise)}</span>
+                  </p>
+                )}
+                <p>
+                  <span className="text-2xl font-bold tabular-nums">{price.price_paise === 0 ? "Free" : rupees(price.price_paise)}</span>{" "}
+                  <span className="text-sm text-text-light">{price.price_paise === 0 ? "" : perLabel(price)}</span>
+                </p>
+              </div>
+              {message && <p className="text-xs font-semibold">{message}</p>}
+              <p className="border-t border-border pt-2 text-sm text-text-light">{price.credits} credits</p>
               <div className="flex-1" />
               <Button
-                onClick={() => handleSelectPlan(pkg)}
-                disabled={isPending || isCurrent || needsOnlinePayment(pkg)}
-                className={cn(
-                  "w-full",
-                  isFree && isBuiltInFreePlan(pkg) && !isCurrent && "bg-border text-text hover:bg-border/80"
-                )}
+                className="w-full"
+                disabled={isPending || current || unavailable || !price.purchasable}
+                onClick={() => select(card)}
               >
-                {isThisSelected ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <Spinner size="sm" className="text-current" />
-                    Processing…
-                  </span>
-                ) : isCurrent ? (
-                  "Current Plan"
-                ) : needsOnlinePayment(pkg) ? (
-                  "Not available yet"
-                ) : isFree ? (
-                  isBuiltInFreePlan(pkg) ? "Get Started Free" : "Start Free Trial"
-                ) : (
-                  "Select Plan"
-                )}
+                {busyId === `${pkg.id}:${price.billing_cycle}` && isPending
+                  ? "Processing…"
+                  : current ? "Current Plan"
+                  : unavailable ? "Not available yet"
+                  : !price.purchasable ? "Not an upgrade"
+                  : price.price_paise === 0 ? (isBuiltInFreePlan(pkg) ? "Get Started Free" : "Start Free Trial")
+                  : "Select Plan"}
               </Button>
             </div>
           );
         })}
       </div>
-    </div>
+      <p className="text-center text-xs text-text-light">Unused plan credits don't carry over when you buy a plan again.</p>
+    </>,
+    <>
+      <div>
+        <p className="text-sm font-semibold">Need a few more credits?</p>
+        <p className="text-xs text-text-light">
+          {topups?.eligible ? "Top-up credits end when your current plan ends." : "Top-ups are available on a paid plan."}
+        </p>
+      </div>
+      <div className="flex gap-2">
+        {onSkip && <Button variant="outline" onClick={onSkip}>Skip for now</Button>}
+        <Button variant="outline" disabled={!canTopUp || isPending} onClick={() => setStep({ name: "topup" })}>
+          Top up credits
+        </Button>
+      </div>
+    </>
   );
 }

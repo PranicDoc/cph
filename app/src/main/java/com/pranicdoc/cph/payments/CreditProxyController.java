@@ -47,6 +47,13 @@ public class CreditProxyController {
         return ResponseEntity.ok(creditService.getPackages());
     }
 
+    /** GET /api/credits/topup-packs — packs on sale and whether the caller may buy one. */
+    @PreAuthorize("@rbacAuthz.hasPermission('CREDIT_ACCOUNTS','READ')")
+    @GetMapping("/topup-packs")
+    public ResponseEntity<ApiResponse<String>> getTopupPacks() {
+        return ResponseEntity.ok(creditService.getTopupPacks());
+    }
+
     /**
      * POST /api/credits/purchase — forwards a purchase request to creditService.
      * Accepts and forwards the request body verbatim to avoid coupling cph to creditService DTO types.

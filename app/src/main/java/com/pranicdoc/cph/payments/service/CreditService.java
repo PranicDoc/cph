@@ -15,6 +15,8 @@ public interface CreditService {
     void refreshAfterPayment(java.util.UUID healerId);
 
     ApiResponse<String> getPackages();
+
+    ApiResponse<String> getTopupPacks();
     String purchase(String requestBody, @Nullable String idempotencyKey);
     /** Starts a checkout order; the body's owner must be the caller. Returns the upstream JSON verbatim. */
     String createOrder(String requestBody, String idempotencyKey);

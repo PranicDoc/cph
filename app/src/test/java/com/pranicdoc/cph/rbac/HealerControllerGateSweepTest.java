@@ -156,14 +156,14 @@ class HealerControllerGateSweepTest {
             new SweptController(ScanController.class, 1, 1),
             new SweptController(ProtocolController.class, 1, 1),
             new SweptController(FeedbackController.class, 2, 0),
-            new SweptController(CreditProxyController.class, 6, 6),
+            new SweptController(CreditProxyController.class, 7, 7),
             // Case review, healer side: all eight routes gated CASE:UPDATE (class-level mapping not counted).
             new SweptController(HealerReviewController.class, 8, 8),
             // Case review, instructor side: all eight inbox routes (incl. approve / request-changes) gated by REVIEWER_GATE.
             new SweptController(ReviewerController.class, 8, 8));
 
-    private static final int EXPECTED_TOTAL_MAPPED = 73;
-    private static final int EXPECTED_TOTAL_GATED = 65;
+    private static final int EXPECTED_TOTAL_MAPPED = 74;
+    private static final int EXPECTED_TOTAL_GATED = 66;
 
     /**
      * The eight request-mapped methods on the seven that are DELIBERATELY ungated,

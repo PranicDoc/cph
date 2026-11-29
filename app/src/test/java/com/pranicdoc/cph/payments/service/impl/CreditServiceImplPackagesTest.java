@@ -20,7 +20,7 @@ class CreditServiceImplPackagesTest {
         SecurityContextUtil securityContextUtil = mock(SecurityContextUtil.class);
         CreditServiceClient client = mock(CreditServiceClient.class);
         when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
-        when(client.getPackages(OwnerType.HEALER, healerId)).thenReturn("[{\"name\":\"ENTERPRISE\"}]");
+        when(client.getPackages(OwnerType.HEALER, healerId, false, false)).thenReturn("[{\"name\":\"ENTERPRISE\"}]");
 
         var service = new CreditServiceImpl(securityContextUtil, client, mock(HealerRepository.class),
                 mock(com.pranicdoc.cph.payments.service.CreditGateService.class),

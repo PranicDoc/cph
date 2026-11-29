@@ -43,9 +43,24 @@ public class CreditServiceClient {
     }
 
     /** Packages this account may buy now: while a paid plan is active only higher plans come back. */
-    public String getPackages(OwnerType ownerType, UUID ownerId) {
+    public String getPackages(OwnerType ownerType, UUID ownerId, boolean monthlyOfferRecurring,
+                              boolean yearlyOfferRecurring) {
         return restClient.get()
-                .uri("/credits/packages?ownerType={ownerType}&ownerId={ownerId}", ownerType, ownerId)
+                .uri("/credits/packages?ownerType={ownerType}&ownerId={ownerId}"
+                                + "&monthlyOfferRecurring={monthly}&yearlyOfferRecurring={yearly}",
+                        ownerType, ownerId, monthlyOfferRecurring, yearlyOfferRecurring)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, resp) -> {
+                    throw new ResponseStatusException(resp.getStatusCode(),
+                            new String(resp.getBody().readAllBytes(), StandardCharsets.UTF_8));
+                })
+                .body(String.class);
+    }
+
+    /** Top-up packs and whether this account may buy one. */
+    public String getTopupPacks(OwnerType ownerType, UUID ownerId) {
+        return restClient.get()
+                .uri("/credits/topup-packs?ownerType={ownerType}&ownerId={ownerId}", ownerType, ownerId)
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, (req, resp) -> {
                     throw new ResponseStatusException(resp.getStatusCode(),

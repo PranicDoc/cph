@@ -62,14 +62,15 @@ class CreditProxyControllerAuthorizationContractTest {
     /** methodName -> expected @PreAuthorize literal. All 6 request-mapped methods. */
     private static final List<String[]> EXPECTED_GATES = List.of(
             new String[]{"getPackages",       CREDIT_ACCOUNTS_READ},
+            new String[]{"getTopupPacks",     CREDIT_ACCOUNTS_READ},
             new String[]{"purchase",          TXN_WRITE},
             new String[]{"createOrder",       TXN_WRITE},
             new String[]{"confirmOrder",      TXN_WRITE},
             new String[]{"createAccount",     CREDIT_ACCOUNTS_CREATE},
             new String[]{"getMyTransactions", TXN_READ});
 
-    private static final int EXPECTED_MAPPED = 6;
-    private static final int EXPECTED_GATED = 6;
+    private static final int EXPECTED_MAPPED = 7;
+    private static final int EXPECTED_GATED = 7;
 
     private static final List<Class<? extends Annotation>> REQUEST_MAPPING_ANNOTATIONS = List.of(
             GetMapping.class, PostMapping.class, PutMapping.class, PatchMapping.class,

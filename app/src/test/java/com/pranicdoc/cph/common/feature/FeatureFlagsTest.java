@@ -32,7 +32,7 @@ class FeatureFlagsTest {
     private FeatureFlags flags(TreatmentSource src, boolean dflt) {
         ObjectProvider<TreatmentSource> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(src);
-        return new FeatureFlags(provider, securityContext, dflt, dflt);
+        return new FeatureFlags(provider, securityContext, dflt, dflt, dflt, dflt);
     }
 
     @Test
@@ -66,6 +66,15 @@ class FeatureFlagsTest {
         when(securityContext.getCurrentHealerIdOrNull()).thenReturn(A);
         when(source.treatment(anyString(), anyString())).thenThrow(new IllegalStateException("fme down"));
         assertThat(flags(source, true).razorpayCheckoutEnabled()).isFalse();
+    }
+
+    @Test
+    void eachOfferFlagIsReadOnItsOwn() {
+        when(source.treatment(A.toString(), "monthly_offer_recurring_enabled")).thenReturn("on");
+        when(source.treatment(A.toString(), "yearly_offer_recurring_enabled")).thenReturn("off");
+
+        assertThat(flags(source, false).monthlyOfferRecurring()).isTrue();
+        assertThat(flags(source, false).yearlyOfferRecurring()).isFalse();
     }
 
     @Test

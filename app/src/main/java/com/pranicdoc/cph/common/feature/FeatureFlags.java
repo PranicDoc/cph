@@ -24,21 +24,32 @@ public class FeatureFlags {
     /** Online (Razorpay) payment for paid packages. */
     public static final String RAZORPAY_CHECKOUT_FLAG = "razorpay_checkout_enabled";
 
+    /** On: the monthly offer price is charged every month. Off: the first month only. */
+    public static final String MONTHLY_OFFER_RECURRING_FLAG = "monthly_offer_recurring_enabled";
+    /** On: the yearly offer price is charged every year. Off: the first year only. */
+    public static final String YEARLY_OFFER_RECURRING_FLAG = "yearly_offer_recurring_enabled";
+
     private static final String ON = "on";
 
     private final ObjectProvider<TreatmentSource> source;
     private final SecurityContextUtil securityContext;
     private final boolean caseReviewDefault;
     private final boolean razorpayCheckoutDefault;
+    private final boolean monthlyOfferRecurringDefault;
+    private final boolean yearlyOfferRecurringDefault;
 
     // Hand-written: @Value constructor parameter.
     public FeatureFlags(ObjectProvider<TreatmentSource> source, SecurityContextUtil securityContext,
                         @Value("${features.case-review.default:false}") boolean caseReviewDefault,
-                        @Value("${features.razorpay-checkout.default:false}") boolean razorpayCheckoutDefault) {
+                        @Value("${features.razorpay-checkout.default:false}") boolean razorpayCheckoutDefault,
+                        @Value("${features.monthly-offer-recurring.default:false}") boolean monthlyOfferRecurringDefault,
+                        @Value("${features.yearly-offer-recurring.default:false}") boolean yearlyOfferRecurringDefault) {
         this.source = source;
         this.securityContext = securityContext;
         this.caseReviewDefault = caseReviewDefault;
         this.razorpayCheckoutDefault = razorpayCheckoutDefault;
+        this.monthlyOfferRecurringDefault = monthlyOfferRecurringDefault;
+        this.yearlyOfferRecurringDefault = yearlyOfferRecurringDefault;
     }
 
     /** Case review for the signed-in healer; off when nobody is signed in. */
@@ -54,6 +65,16 @@ public class FeatureFlags {
     /** Paying online for the signed-in healer; off when nobody is signed in. */
     public boolean razorpayCheckoutEnabled() {
         return enabled(RAZORPAY_CHECKOUT_FLAG, securityContext.getCurrentHealerIdOrNull(), razorpayCheckoutDefault);
+    }
+
+    public boolean monthlyOfferRecurring() {
+        return enabled(MONTHLY_OFFER_RECURRING_FLAG, securityContext.getCurrentHealerIdOrNull(),
+                monthlyOfferRecurringDefault);
+    }
+
+    public boolean yearlyOfferRecurring() {
+        return enabled(YEARLY_OFFER_RECURRING_FLAG, securityContext.getCurrentHealerIdOrNull(),
+                yearlyOfferRecurringDefault);
     }
 
     private boolean enabled(String flag, UUID healerId, boolean dflt) {
