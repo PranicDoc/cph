@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftsFrom, pricesToSave } from "./PackagePrices";
+import { draftsFrom, pricesToSave } from "./priceDrafts";
 
 const drafts = (over: Record<string, unknown>) => {
   const d = draftsFrom();

@@ -14,7 +14,8 @@ import type { AdminPackage, CreatePackagePayload } from "../../hooks/admin/useAd
 import { VALIDITY_UNITS, formatValidity, type ValidityUnit } from "../../lib/validity";
 import { HlField, HlSelect, HlSwitch } from "../components/Controls";
 import { extractDetail } from "../../lib/utils";
-import { CYCLES, PriceBlock, draftsFrom, pricesToSave } from "./PackagePrices";
+import { PriceBlock } from "./PackagePrices";
+import { CYCLES, draftsFrom, pricesToSave } from "./priceDrafts";
 import { TopupPacksPanel } from "./TopupPacksPanel";
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
