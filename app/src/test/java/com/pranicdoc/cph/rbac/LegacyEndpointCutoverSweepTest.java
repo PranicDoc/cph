@@ -130,6 +130,8 @@ class LegacyEndpointCutoverSweepTest {
      */
     private static final List<CutoverController> CONTROLLERS = List.of(
             new CutoverController(AdminCreditController.class, 15, 15),
+            new CutoverController(com.pranicdoc.cph.admin.AdminCouponController.class, 4, 4),
+            new CutoverController(com.pranicdoc.cph.payments.SubscriptionProxyController.class, 5, 5),
             new CutoverController(AdminInviteController.class, 4, 4),
             new CutoverController(HealerController.class, 4, 4),
             new CutoverController(ConsentController.class, 6, 1),
@@ -144,8 +146,8 @@ class LegacyEndpointCutoverSweepTest {
             new CutoverController(RbacCatalogController.class, 1, 1),
             new CutoverController(RoleUserAssignmentController.class, 3, 3));
 
-    private static final int EXPECTED_TOTAL_MAPPED = 77;
-    private static final int EXPECTED_TOTAL_GATED = 72;
+    private static final int EXPECTED_TOTAL_MAPPED = 86;
+    private static final int EXPECTED_TOTAL_GATED = 81;
 
     /**
      * The seven Phase-42 healer controllers. Their per-controller mapped/gated

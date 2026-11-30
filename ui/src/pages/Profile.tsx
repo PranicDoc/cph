@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import { useUiVersion } from "../ui-version";
 import { UpgradePlanDialog } from "../components/UpgradePlanDialog";
 import { CreditHistory } from "../components/CreditHistory";
+import { AutoRenewCard } from "../components/AutoRenewCard";
 import { Skeleton } from "../components/ui/skeleton";
 import {
   useHealerProfile, useUpdateProfile, useChangePassword,
@@ -634,6 +635,8 @@ export default function Profile() {
           Upgrade Plan
         </Button>
       </div>
+
+      <AutoRenewCard className="bg-card border border-border rounded-xl shadow-sm p-5" />
 
       <CreditHistory />
 

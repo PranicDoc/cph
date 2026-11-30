@@ -9,6 +9,7 @@ export interface MyPermissions {
   /** The global case-review feature flag; absent or false hides every review surface. */
   caseReviewEnabled?: boolean;
   razorpayCheckoutEnabled?: boolean;
+  autoRenewEnabled?: boolean;
   /** Not from the server: useMyPermissions adds it from the signed-in account's role. */
   superAdmin?: boolean;
 }

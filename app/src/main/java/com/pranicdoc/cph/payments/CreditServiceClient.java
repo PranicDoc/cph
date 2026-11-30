@@ -1,8 +1,11 @@
 package com.pranicdoc.cph.payments;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pranicdoc.cph.payments.dto.*;
 import jakarta.annotation.Nullable;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -14,6 +17,8 @@ import java.util.UUID;
 
 @Service
 public class CreditServiceClient {
+    private static final ObjectMapper JSON = new ObjectMapper();
+
     private final RestClient restClient;
 
     public CreditServiceClient(@Qualifier("creditServiceRestClient") RestClient restClient) {
@@ -69,6 +74,24 @@ public class CreditServiceClient {
                 .body(String.class);
     }
 
+    /** Sends a JSON body (null = none) and returns creditService's JSON, passing its errors through. */
+    public String exchange(HttpMethod method, String uri, @Nullable Object body, @Nullable String idempotencyKey,
+                           Object... uriVariables) {
+        var spec = restClient.method(method).uri(uri, uriVariables).contentType(MediaType.APPLICATION_JSON);
+        if (idempotencyKey != null) {
+            spec = spec.header("X-Idempotency-Key", idempotencyKey);
+        }
+        if (body != null) {
+            spec.body(body);
+        }
+        return spec.retrieve()
+                .onStatus(HttpStatusCode::isError, (req, resp) -> {
+                    throw new ResponseStatusException(resp.getStatusCode(),
+                            readableError(new String(resp.getBody().readAllBytes(), StandardCharsets.UTF_8)));
+                })
+                .body(String.class);
+    }
+
     public String purchase(String requestBody, @Nullable String idempotencyKey) {
         var spec = restClient.post()
                 .uri("/credits/purchase")
@@ -95,7 +118,7 @@ public class CreditServiceClient {
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, (req, resp) -> {
                     throw new ResponseStatusException(resp.getStatusCode(),
-                            new String(resp.getBody().readAllBytes(), StandardCharsets.UTF_8));
+                            readableError(new String(resp.getBody().readAllBytes(), StandardCharsets.UTF_8)));
                 })
                 .body(String.class);
     }
@@ -138,6 +161,16 @@ public class CreditServiceClient {
                             new String(resp.getBody().readAllBytes(), StandardCharsets.UTF_8));
                 })
                 .body(BalanceCreditResponse.class);
+    }
+
+    /** creditService answers with a problem document; the buyer should see only its sentence. */
+    static String readableError(String body) {
+        try {
+            String detail = JSON.readTree(body).path("detail").asText("");
+            return detail.isBlank() ? body : detail;
+        } catch (JsonProcessingException e) {
+            return body;
+        }
     }
 
     public PagedTransactionResponse getTransactions(OwnerType ownerType, UUID ownerId, int page, int size) {

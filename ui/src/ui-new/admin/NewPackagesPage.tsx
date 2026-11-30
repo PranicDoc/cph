@@ -107,6 +107,13 @@ function PackageSheet({ initial, onClose, onDelete }: { initial?: AdminPackage; 
                 <PriceBlock key={c.cycle} {...c} draft={drafts[c.cycle]} onChange={(next) => setDrafts((d) => ({ ...d, [c.cycle]: next }))} />
               ))}
 
+              {initial && (
+                <div className="help">
+                  If a change alters what auto-renewing subscribers pay, or stops selling their billing period, auto-renew is
+                  stopped for them. They keep access until their period ends, are told by email and can subscribe again.
+                </div>
+              )}
+
               <div>
                 <label className="lbl" htmlFor="pf-valid">One-time plan validity</label>
                 <div className="row2">

@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { formatPlanEnd } from "../lib/validity";
-import { cardsFor, hasCycles, lasts, offerMessage, perLabel, rupees, type PlanCard, type ToggleCycle } from "../lib/plans";
+import { PlanConfirm } from "./PlanConfirm";
+import { cardsFor, hasCycles, offerMessage, perLabel, rupees, type PlanCard, type ToggleCycle } from "../lib/plans";
 
 interface PlanPickerProps {
   ownerId: string;
@@ -47,7 +48,7 @@ export function PlanPicker({
   // CR-04: a retry of the same thing reuses its key; anything else gets a new one.
   const attempt = useRef<{ product: string; key: string } | null>(null);
 
-  const buy = (product: string, what: Pick<PurchasePayload, "packageId" | "billingCycle" | "topupPackId">) => {
+  const buy = (product: string, what: Pick<PurchasePayload, "packageId" | "billingCycle" | "topupPackId" | "couponCode">) => {
     if (attempt.current?.product !== product) attempt.current = { product, key: crypto.randomUUID() };
     setBusyId(product);
     purchase(
@@ -66,9 +67,10 @@ export function PlanPicker({
     );
   };
 
-  const buyPlan = ({ pkg, price }: PlanCard) =>
-    buy(`${pkg.id}:${price.billing_cycle}`, {
+  const buyPlan = ({ pkg, price }: PlanCard, couponCode?: string) =>
+    buy(`${pkg.id}:${price.billing_cycle}${couponCode ? `:${couponCode}` : ""}`, {
       packageId: pkg.id,
+      ...(couponCode ? { couponCode } : {}),
       ...(price.billing_cycle === "ONE_TIME" ? {} : { billingCycle: price.billing_cycle }),
     });
 
@@ -130,37 +132,15 @@ export function PlanPicker({
 
   if (step.name === "confirm") {
     const { card } = step;
-    const message = offerMessage(card.price);
-    const id = `${card.pkg.id}:${card.price.billing_cycle}`;
-    const period = card.price.billing_cycle === "ONE_TIME" ? "" : card.price.billing_cycle === "YEARLY" ? ", yearly" : ", monthly";
-    return frame(
-      `${card.pkg.name}${period}`,
-      `${card.price.credits} credits`,
-      <>
-        <div className="space-y-3 rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center justify-between gap-3">
-            <span>Pay today</span>
-            <span className="text-2xl font-bold tabular-nums">{rupees(card.price.price_paise)}</span>
-          </div>
-          {message && <p className="rounded-lg bg-primary/10 px-3 py-2 text-sm">{message}</p>}
-          <div className="flex justify-between border-t border-border pt-3 text-sm">
-            <span className="text-text-light">Lasts</span>
-            <span className="font-semibold">{lasts(card)}</span>
-          </div>
-        </div>
-        <p className="rounded-lg bg-primary/10 px-3 py-2 text-sm">
-          This is a one-time payment. To continue after the plan ends, buy it again. Unused plan credits don't carry over.
-        </p>
-        <p className="text-xs text-text-light">
-          If payment succeeds but your credits can't be added, we refund the payment in full automatically.
-        </p>
-      </>,
-      <>
-        <Button variant="outline" disabled={isPending} onClick={() => setStep({ name: "plans" })}>Back</Button>
-        <Button disabled={isPending} onClick={() => buyPlan(card)}>
-          {busyId === id && isPending ? "Processing…" : `Pay ${rupees(card.price.price_paise)}`}
-        </Button>
-      </>
+    return (
+      <PlanConfirm
+        card={card}
+        frame={frame}
+        paying={isPending}
+        onPayOnce={(couponCode) => buyPlan(card, couponCode)}
+        onBack={() => setStep({ name: "plans" })}
+        onSubscribed={onComplete}
+      />
     );
   }
 

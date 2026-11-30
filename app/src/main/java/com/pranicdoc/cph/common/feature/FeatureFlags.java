@@ -29,6 +29,9 @@ public class FeatureFlags {
     /** On: the yearly offer price is charged every year. Off: the first year only. */
     public static final String YEARLY_OFFER_RECURRING_FLAG = "yearly_offer_recurring_enabled";
 
+    /** Whether a healer may choose auto-renew. Off: monthly and yearly are bought again by hand. */
+    public static final String AUTO_RENEW_FLAG = "subscription_autorenew_enabled";
+
     private static final String ON = "on";
 
     private final ObjectProvider<TreatmentSource> source;
@@ -37,19 +40,22 @@ public class FeatureFlags {
     private final boolean razorpayCheckoutDefault;
     private final boolean monthlyOfferRecurringDefault;
     private final boolean yearlyOfferRecurringDefault;
+    private final boolean autoRenewDefault;
 
     // Hand-written: @Value constructor parameter.
     public FeatureFlags(ObjectProvider<TreatmentSource> source, SecurityContextUtil securityContext,
                         @Value("${features.case-review.default:false}") boolean caseReviewDefault,
                         @Value("${features.razorpay-checkout.default:false}") boolean razorpayCheckoutDefault,
                         @Value("${features.monthly-offer-recurring.default:false}") boolean monthlyOfferRecurringDefault,
-                        @Value("${features.yearly-offer-recurring.default:false}") boolean yearlyOfferRecurringDefault) {
+                        @Value("${features.yearly-offer-recurring.default:false}") boolean yearlyOfferRecurringDefault,
+                        @Value("${features.subscription-autorenew.default:false}") boolean autoRenewDefault) {
         this.source = source;
         this.securityContext = securityContext;
         this.caseReviewDefault = caseReviewDefault;
         this.razorpayCheckoutDefault = razorpayCheckoutDefault;
         this.monthlyOfferRecurringDefault = monthlyOfferRecurringDefault;
         this.yearlyOfferRecurringDefault = yearlyOfferRecurringDefault;
+        this.autoRenewDefault = autoRenewDefault;
     }
 
     /** Case review for the signed-in healer; off when nobody is signed in. */
@@ -75,6 +81,12 @@ public class FeatureFlags {
     public boolean yearlyOfferRecurring() {
         return enabled(YEARLY_OFFER_RECURRING_FLAG, securityContext.getCurrentHealerIdOrNull(),
                 yearlyOfferRecurringDefault);
+    }
+
+    /** Auto-renew needs online payment too. */
+    public boolean autoRenewEnabled() {
+        return razorpayCheckoutEnabled()
+                && enabled(AUTO_RENEW_FLAG, securityContext.getCurrentHealerIdOrNull(), autoRenewDefault);
     }
 
     private boolean enabled(String flag, UUID healerId, boolean dflt) {

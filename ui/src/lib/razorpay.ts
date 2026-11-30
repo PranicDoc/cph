@@ -6,6 +6,12 @@ export interface RazorpaySuccess {
   razorpay_signature: string;
 }
 
+export interface RazorpaySubscriptionSuccess {
+  razorpay_payment_id: string;
+  razorpay_subscription_id: string;
+  razorpay_signature: string;
+}
+
 export class CheckoutCancelled extends Error {
   constructor(message = "Payment cancelled") {
     super(message);
@@ -15,15 +21,17 @@ export class CheckoutCancelled extends Error {
 
 interface RazorpayOptions {
   key: string;
-  order_id: string;
-  amount: number;
-  currency: string;
+  /** A one-time payment names an order and its amount; auto-renew names a subscription. */
+  order_id?: string;
+  amount?: number;
+  currency?: string;
+  subscription_id?: string;
   name: string;
   description: string;
   handler: (response: RazorpaySuccess) => void;
   modal: { ondismiss: () => void };
   /** Lists the payment methods up front so none is hidden behind "More payment options". */
-  config: {
+  config?: {
     display: {
       blocks: Record<string, { name: string; instruments: { method: string }[] }>;
       sequence: string[];
@@ -88,7 +96,7 @@ export function openRazorpayCheckout(o: {
       order_id: o.orderId,
       amount: o.amountPaise,
       currency: o.currency,
-      name: "PranicDoc",
+      name: "HealingARK",
       description: o.description,
       handler: (response) => resolve(response),
       modal: { ondismiss: () => reject(new CheckoutCancelled()) },
@@ -108,6 +116,36 @@ export function openRazorpayCheckout(o: {
       },
     });
     // Do not settle here: Razorpay keeps the modal open for a retry. Only a success or dismiss settles.
+    rzp.on("payment.failed", (r) => o.onPaymentFailed?.(r.error?.description ?? ""));
+    rzp.open();
+  });
+}
+
+/**
+ * Authorises auto-renew. Razorpay itself offers only the methods that can be charged again, so no
+ * list of methods is forced here.
+ */
+export function openRazorpaySubscription(o: {
+  keyId: string;
+  subscriptionId: string;
+  description: string;
+  onPaymentFailed?: (description: string) => void;
+}): Promise<RazorpaySubscriptionSuccess> {
+  return new Promise<RazorpaySubscriptionSuccess>((resolve, reject) => {
+    const Ctor = window.Razorpay;
+    if (!Ctor) {
+      reject(new Error("Payment gateway is not loaded"));
+      return;
+    }
+    const rzp = new Ctor({
+      key: o.keyId,
+      subscription_id: o.subscriptionId,
+      name: "HealingARK",
+      description: o.description,
+      // For a subscription, checkout answers with the subscription ID instead of an order ID.
+      handler: (response) => resolve(response as unknown as RazorpaySubscriptionSuccess),
+      modal: { ondismiss: () => reject(new CheckoutCancelled()) },
+    });
     rzp.on("payment.failed", (r) => o.onPaymentFailed?.(r.error?.description ?? ""));
     rzp.open();
   });

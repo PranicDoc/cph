@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import api from "../lib/axios";
 import { extractDetail } from "../lib/utils";
@@ -9,6 +9,8 @@ export interface PurchasePayload {
   packageId?: string;
   billingCycle?: "MONTHLY" | "YEARLY";
   topupPackId?: string;
+  /** Plans only. */
+  couponCode?: string;
   ownerType: string;
   ownerId: string;
   idempotencyKey: string;
@@ -45,6 +47,37 @@ export class PaymentUnconfirmed extends Error {
   }
 }
 
+/** What changes after any payment: the balance, the plans still on offer, top-ups and auto-renew. */
+export function refreshAfterPurchase(qc: QueryClient) {
+  // Without this, PlanPicker keeps showing the pre-purchase plan_tier/balance
+  // until something else happens to trigger a refetch (e.g. a remount).
+  qc.invalidateQueries({ queryKey: ["credit-account"] });
+  qc.invalidateQueries({ queryKey: ["my-credit-transactions"] });
+  // An upgrade changes which plans may still be offered (only higher ones).
+  qc.invalidateQueries({ queryKey: ["credit-packages"] });
+  qc.invalidateQueries({ queryKey: ["topup-packs"] });
+  qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
+  // A new plan stops the auto-renewal of the one it replaces.
+  qc.invalidateQueries({ queryKey: ["subscription"] });
+}
+
+/** Toasts a failed or abandoned payment. */
+export function reportPaymentError(qc: QueryClient, e: Error) {
+  if (e instanceof CheckoutCancelled) {
+    toast.info("Payment cancelled");
+    return;
+  }
+  if (e instanceof PaymentRefunding || e instanceof PaymentUnconfirmed) {
+    // The balance may already have moved (the webhook can win the race).
+    qc.invalidateQueries({ queryKey: ["credit-account"] });
+    toast.error(e.message, { duration: 15000 });
+    return;
+  }
+  toast.error(extractDetail(e) || "Purchase failed — please try again", {
+    duration: 5000,
+  });
+}
+
 export function usePurchasePackage() {
   const qc = useQueryClient();
   return useMutation<PurchaseResponse, Error, PurchasePayload>({
@@ -56,6 +89,7 @@ export function usePurchasePackage() {
           packageId: payload.packageId,
           billingCycle: payload.billingCycle,
           topupPackId: payload.topupPackId,
+          couponCode: payload.couponCode,
           ...owner,
         },
         { headers: { "X-Idempotency-Key": payload.idempotencyKey } }
@@ -95,30 +129,9 @@ export function usePurchasePackage() {
       }
     },
     onSuccess: () => {
-      // Without this, PlanPicker keeps showing the pre-purchase plan_tier/balance
-      // until something else happens to trigger a refetch (e.g. a remount).
-      qc.invalidateQueries({ queryKey: ["credit-account"] });
-      qc.invalidateQueries({ queryKey: ["my-credit-transactions"] });
-      // An upgrade changes which plans may still be offered (only higher ones).
-      qc.invalidateQueries({ queryKey: ["credit-packages"] });
-      qc.invalidateQueries({ queryKey: ["topup-packs"] });
-      qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      refreshAfterPurchase(qc);
       toast.success("Purchase successful");
     },
-    onError: (e) => {
-      if (e instanceof CheckoutCancelled) {
-        toast.info("Payment cancelled");
-        return;
-      }
-      if (e instanceof PaymentRefunding || e instanceof PaymentUnconfirmed) {
-        // The balance may already have moved (the webhook can win the race).
-        qc.invalidateQueries({ queryKey: ["credit-account"] });
-        toast.error(e.message, { duration: 15000 });
-        return;
-      }
-      toast.error(extractDetail(e) || "Purchase failed — please try again", {
-        duration: 5000,
-      });
-    },
+    onError: (e) => reportPaymentError(qc, e),
   });
 }

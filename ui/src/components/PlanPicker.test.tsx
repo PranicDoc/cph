@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const { mockPurchase, mockPackages, mockOnline, mockTopups } = vi.hoisted(() => ({
+const { mockPurchase, mockPackages, mockOnline, mockTopups, mockAutoRenew, mockQuote, mockSubscribe } = vi.hoisted(() => ({
+  mockAutoRenew: vi.fn(() => false),
+  mockQuote: vi.fn(),
+  mockSubscribe: vi.fn(),
   mockTopups: vi.fn(),
   mockOnline: vi.fn(() => true),
   mockPurchase: vi.fn(),
@@ -12,6 +15,16 @@ const { mockPurchase, mockPackages, mockOnline, mockTopups } = vi.hoisted(() => 
 vi.mock("../hooks/useRazorpayCheckoutEnabled", () => ({ useRazorpayCheckoutEnabled: () => mockOnline() }));
 vi.mock("../hooks/useTopupPacks", () => ({ useTopupPacks: () => ({ data: mockTopups() }) }));
 vi.mock("../ui-version", () => ({ useUiVersion: () => ({ isNewView: false }) }));
+vi.mock("../hooks/useAutoRenewEnabled", () => ({ useAutoRenewEnabled: () => mockAutoRenew() }));
+vi.mock("../hooks/useAutoRenewTerms", () => ({
+  useAutoRenewTerms: () => ({ data: { policyVersion: 3, content: "The terms." } }),
+}));
+vi.mock("../hooks/useCouponQuote", () => ({
+  useCouponQuote: () => ({ mutate: mockQuote, isPending: false }),
+}));
+vi.mock("../hooks/useSubscribe", () => ({
+  useSubscribe: () => ({ mutate: mockSubscribe, isPending: false }),
+}));
 vi.mock("../hooks/usePurchasePackage", () => ({
   usePurchasePackage: () => ({ mutate: mockPurchase, isPending: false }),
 }));
@@ -191,5 +204,114 @@ describe("PlanPicker, monthly and yearly", () => {
     render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
 
     expect(screen.getByRole("button", { name: "Top up credits" })).toBeDisabled();
+  });
+});
+
+describe("PlanPicker, coupons and auto-renew", () => {
+  const monthly = cycle("MONTHLY", {
+    list_price_paise: 50000, price_paise: 50000, renewal_price_paise: 50000, offer_tag: null, credits: 2,
+  });
+  const quoteResult = (over: Record<string, unknown>) => (_: unknown, opts: { onSuccess: (r: unknown) => void }) =>
+    opts.onSuccess({
+      valid: true, reason: null, message: null, price_paise: 50000, discount_paise: 10000,
+      final_price_paise: 40000, renewal_price_paise: 50000, duration_months: 0, ...over,
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockOnline.mockReturnValue(true);
+    mockAutoRenew.mockReturnValue(false);
+    mockTopups.mockReturnValue({ eligible: false, packs: [] });
+    mockPackages.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: [pkg({ id: "pro", name: "PRO", price_paise: 50000, prices: [monthly] })],
+    });
+  });
+
+  const openConfirm = async () => {
+    const user = userEvent.setup();
+    render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Monthly" }));
+    await user.click(screen.getByRole("button", { name: "Select Plan" }));
+    return user;
+  };
+
+  it("applies a coupon to the amount and sends the code with the order", async () => {
+    mockQuote.mockImplementation(quoteResult({}));
+    const user = await openConfirm();
+
+    await user.type(screen.getByLabelText("Coupon code"), "save100");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(mockQuote.mock.calls[0][0]).toEqual({ code: "SAVE100", packageId: "pro", billingCycle: "MONTHLY" });
+    await user.click(screen.getByRole("button", { name: "Pay ₹400" }));
+
+    expect(mockPurchase.mock.calls[0][0]).toMatchObject({ packageId: "pro", couponCode: "SAVE100" });
+  });
+
+  it("says why a coupon can't be used and charges the normal price", async () => {
+    mockQuote.mockImplementation(quoteResult({ valid: false, message: "This coupon has expired" }));
+    const user = await openConfirm();
+
+    await user.type(screen.getByLabelText("Coupon code"), "old");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("This coupon has expired");
+    await user.click(screen.getByRole("button", { name: "Pay ₹500" }));
+    expect(mockPurchase.mock.calls[0][0].couponCode).toBeUndefined();
+  });
+
+  it("has no auto-renew choice while the flag is off", async () => {
+    await openConfirm();
+
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("is off until chosen, needs the terms accepted, then subscribes", async () => {
+    mockAutoRenew.mockReturnValue(true);
+    const user = await openConfirm();
+
+    const renew = screen.getByRole("checkbox", { name: /Renew automatically/ });
+    expect(renew).not.toBeChecked();
+    await user.click(renew);
+    const submit = screen.getByRole("button", { name: "Subscribe · ₹500" });
+    expect(submit).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await user.click(submit);
+    await user.click(submit);
+
+    expect(mockPurchase).not.toHaveBeenCalled();
+    const [first, retry] = mockSubscribe.mock.calls.map((c) => c[0]);
+    expect(first).toMatchObject({ packageId: "pro", billingCycle: "MONTHLY", termsVersion: 3 });
+    // The retry is the same attempt, so the server sees the same request.
+    expect(retry.attempt).toBe(first.attempt);
+  });
+
+  it("says when auto-renew will stop because of a coupon", async () => {
+    mockAutoRenew.mockReturnValue(true);
+    mockQuote.mockImplementation(quoteResult({ duration_months: 3 }));
+    const user = await openConfirm();
+
+    await user.type(screen.getByLabelText("Coupon code"), "three");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(screen.getByText(/₹400 per month for 3 payments\. Auto-renew then stops/)).toBeInTheDocument();
+  });
+
+  it("explains why a plan above the automatic payment limit can't renew", async () => {
+    mockAutoRenew.mockReturnValue(true);
+    mockPackages.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: [pkg({ id: "big", name: "BIG", price_paise: 1600000, prices: [cycle("YEARLY", {
+        list_price_paise: 1600000, price_paise: 1600000, renewal_price_paise: 1600000, offer_tag: null,
+      })] })],
+    });
+    const user = userEvent.setup();
+    render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Select Plan" }));
+
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByText(/Auto-renew isn.t available above ₹15,000/)).toBeInTheDocument();
   });
 });

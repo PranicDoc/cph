@@ -32,7 +32,7 @@ class FeatureFlagsTest {
     private FeatureFlags flags(TreatmentSource src, boolean dflt) {
         ObjectProvider<TreatmentSource> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(src);
-        return new FeatureFlags(provider, securityContext, dflt, dflt, dflt, dflt);
+        return new FeatureFlags(provider, securityContext, dflt, dflt, dflt, dflt, dflt);
     }
 
     @Test
@@ -75,6 +75,15 @@ class FeatureFlagsTest {
 
         assertThat(flags(source, false).monthlyOfferRecurring()).isTrue();
         assertThat(flags(source, false).yearlyOfferRecurring()).isFalse();
+    }
+
+    @Test
+    void autoRenewNeedsItsOwnFlagAndOnlinePayment() {
+        when(source.treatment(A.toString(), "subscription_autorenew_enabled")).thenReturn("on");
+        when(source.treatment(A.toString(), "razorpay_checkout_enabled")).thenReturn("off", "on");
+
+        assertThat(flags(source, false).autoRenewEnabled()).isFalse();
+        assertThat(flags(source, false).autoRenewEnabled()).isTrue();
     }
 
     @Test

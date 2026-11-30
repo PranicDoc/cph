@@ -105,6 +105,7 @@ const router = createBrowserRouter(
           />
           <Route path="global-config" lazy={page(() => import("./pages/admin/GlobalConfigPage"))} />
           <Route path="packages" lazy={page(() => import("./pages/admin/PackagesPage"))} />
+          <Route path="coupons" lazy={page(() => import("./pages/admin/CouponsPage"))} />
           <Route path="master-data" lazy={page(() => import("./pages/admin/MasterDataPage"))} />
           <Route path="healer-registration" lazy={page(() => import("./pages/admin/HealerRegistrationPage"))} />
           <Route path="legal-documents" lazy={page(() => import("./pages/admin/LegalDocumentsPage"))} />

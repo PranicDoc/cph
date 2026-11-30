@@ -17,6 +17,7 @@ vi.mock("../components/UpgradePlanDialog", () => ({
 }));
 vi.mock("../components/DeleteMyAccount", () => ({ DeleteMyAccount: () => null }));
 vi.mock("../components/CreditHistory", () => ({ CreditHistory: () => null }));
+vi.mock("../components/AutoRenewCard", () => ({ AutoRenewCard: () => null }));
 vi.mock("../ui-new/components/CreditHistoryCard", () => ({ CreditHistoryCard: () => null }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
