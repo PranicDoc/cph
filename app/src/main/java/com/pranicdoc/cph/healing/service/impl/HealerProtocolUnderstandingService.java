@@ -74,6 +74,7 @@ public class HealerProtocolUnderstandingService {
                         new ResourceNotFoundException("Healing case not found for id %s"
                                 .formatted(healingCaseId)));
         if (healingCase.getStatus() == CaseStatus.LOCKED) throw new CaseLockedException();
+        List<String> priority = priorityOf(request);
 
         // A name can be one color per category, so each selection resolves in its own category
         // first and falls back to the name alone (uncategorised or legacy colors).
@@ -96,10 +97,16 @@ public class HealerProtocolUnderstandingService {
             cleansingColors.put(selection.chakra(), toColorSnapshots(selection.cleansingColors(), cleansingByName));
         }
 
+        // Stored in priority order: the PDF's protocol table lists chakras in the order it first meets
+        // them here. The sort is stable, and readings with no selection stay last, as scanned.
         List<ChakraReadingSummarySnapshot> chakraReadings =
                 healingCase.getSessions()
                         .stream()
                         .flatMap(session -> buildChakraReadings(session).stream())
+                        .sorted(Comparator.comparingInt((ChakraReadingSummarySnapshot reading) -> {
+                            int at = priority.indexOf(reading.chakraName());
+                            return at < 0 ? priority.size() : at;
+                        }))
                         .toList();
 
         HealingDetails details = healingCase.getHealingDetails();
@@ -153,6 +160,15 @@ public class HealerProtocolUnderstandingService {
                 .toList();
 
         return new HealerProtocolUnderstandingRequest(chakraSelections);
+    }
+
+    /** The healer sends the chakras highest priority first, so their order is the priority. */
+    private static List<String> priorityOf(HealerProtocolUnderstandingRequest request) {
+        List<String> chakras = request.chakraSelections().stream().map(ChakraColorSelection::chakra).toList();
+        if (new HashSet<>(chakras).size() != chakras.size()) {
+            throw new IllegalArgumentException("Each chakra can be listed only once");
+        }
+        return chakras;
     }
 
     private static final int USUAL_PICKS_LIMIT = 4;

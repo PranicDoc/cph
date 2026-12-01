@@ -33,7 +33,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -156,6 +159,85 @@ class HealerProtocolUnderstandingSaveTest {
                 org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
 
         assertTrue(service.deserializeReasons(null).isEmpty());
+    }
+
+    @Test
+    void theOrderOfTheSelectionsIsThePriority_andComesBackInThatOrder() {
+        HealingCase healingCase = scannedCase("Crown", "Throat", "Basic");
+        when(hpuRepository.findByHealingCaseId(healingCase.getId())).thenReturn(Optional.empty());
+        HealerProtocolUnderstandingService service = service();
+
+        service.saveFromHealerSelection(healingCase.getId(),
+                new HealerProtocolUnderstandingRequest(selections("Basic", "Crown", "Throat")));
+
+        HealerProtocolUnderstanding saved = savedRow();
+        assertEquals(List.of("Basic", "Crown", "Throat"), readingNames(service, saved));
+        when(hpuRepository.findByHealingCaseId(healingCase.getId())).thenReturn(Optional.of(saved));
+        assertEquals(List.of("Basic", "Crown", "Throat"), service.getExistingSelection(healingCase.getId())
+                .chakraSelections().stream().map(ChakraColorSelection::chakra).toList());
+    }
+
+    @Test
+    void readingsWithoutASelectionGoLastAsScanned_andRepeatedReadingsKeepTheirOrder() {
+        HealingCase healingCase = scannedCase("Crown", "Throat", "Navel", "Basic", "Throat", "Ajna");
+        when(hpuRepository.findByHealingCaseId(healingCase.getId())).thenReturn(Optional.empty());
+        HealerProtocolUnderstandingService service = service();
+
+        service.saveFromHealerSelection(healingCase.getId(),
+                new HealerProtocolUnderstandingRequest(selections("Basic", "Throat")));
+
+        assertEquals(List.of("Basic", "Throat", "Throat", "Crown", "Navel", "Ajna"),
+                readingNames(service, savedRow()));
+    }
+
+    @Test
+    void aChakraSentTwiceIsRejected() {
+        HealingCase healingCase = scannedCase("Crown", "Throat");
+        HealerProtocolUnderstandingService service = service();
+
+        assertThrows(IllegalArgumentException.class, () -> service.saveFromHealerSelection(healingCase.getId(),
+                new HealerProtocolUnderstandingRequest(selections("Crown", "Throat", "Crown"))));
+        verify(hpuRepository, never()).save(any());
+    }
+
+    private HealingCase scannedCase(String... preScanned) {
+        HealingCase healingCase = HealingCase.builder().build();
+        healingCase.setId(UUID.randomUUID());
+        healingCase.setHealerId(UUID.randomUUID());
+        List<ChakraReading> readings = new ArrayList<>();
+        for (String name : preScanned) {
+            readings.add(ChakraReading.builder().chakraId(UUID.randomUUID()).chakraName(name).build());
+        }
+        healingCase.setSessions(new ArrayList<>(List.of(HealingSession.builder()
+                .scans(new ArrayList<>(List.of(ChakraScan.builder().scanType(ScanType.PRE).readings(readings).build())))
+                .build())));
+        when(caseRepository.findById(healingCase.getId())).thenReturn(Optional.of(healingCase));
+        return healingCase;
+    }
+
+    private static List<ChakraColorSelection> selections(String... chakras) {
+        return java.util.Arrays.stream(chakras)
+                .map(chakra -> new ChakraColorSelection(chakra, List.of(), List.of(), "Reason"))
+                .toList();
+    }
+
+    private static List<String> readingNames(HealerProtocolUnderstandingService service, HealerProtocolUnderstanding saved) {
+        return service.deserializeChakraReadings(saved.getChakraReadingsJson()).stream()
+                .map(com.pranicdoc.common.dto.ChakraReadingSummarySnapshot::chakraName)
+                .toList();
+    }
+
+    private HealerProtocolUnderstanding savedRow() {
+        ArgumentCaptor<HealerProtocolUnderstanding> saved = ArgumentCaptor.forClass(HealerProtocolUnderstanding.class);
+        verify(hpuRepository).save(saved.capture());
+        return saved.getValue();
+    }
+
+    private HealerProtocolUnderstandingService service() {
+        return new HealerProtocolUnderstandingService(
+                caseRepository, hpuRepository, pranaColorCatalogRepository, sessionRepository, protocolCatalogRepository,
+                protocolChakraRepository, protocolChakraColorRepository, chakraCatalogRepository, new ObjectMapper(), null,
+                org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
     }
 
     private static PranaColorCatalog color(String code, String name, ColorUsageType category) {

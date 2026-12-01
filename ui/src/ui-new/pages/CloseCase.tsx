@@ -11,6 +11,8 @@ import { useProtocolColors, useProtocolUnderstanding } from "@/hooks/useProtocol
 import { useCaseClosure } from "@/hooks/useCaseClosure";
 import { useUsualPicks } from "@/hooks/useUsualPicks";
 import ChakraDetail from "../closure/ChakraDetail";
+import PriorityOrder from "../closure/PriorityOrder";
+import type { PriorityState } from "@/lib/chakraPriority";
 import WrapUp from "../closure/WrapUp";
 import { PickerHost } from "../closure/pickerHost";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -21,8 +23,8 @@ import { useApprovedEditGuard } from "@/hooks/useApprovedEditGuard";
 const hasReason = (row: HPUTable) => !!row.reason?.trim();
 
 /**
- * New-view close-case page: a list of the scanned chakras (plus a last "Wrap up" step) on the left,
- * the selected one on the right; on a phone the list and the selected item are separate screens.
+ * New-view close-case page: a list of the scanned chakras (then "Priority order" when there is more
+ * than one, and a last "Wrap up" step) on the left, the selected one on the right; on a phone the list and the selected item are separate screens.
  * Edited chakras are collected and sent together: "Save and next" appears once a batch (the healer's
  * setting) is full or on the last chakra, otherwise the button just says "Next". Every save carries all
  * chakras that have a reason (the server refuses one without, and a save replaces the whole set, so it
@@ -34,7 +36,7 @@ export default function CloseCase() {
   const queryClient = useQueryClient();
   const { healingCaseId = "" } = useParams<{ healingCaseId: string }>();
   const patient = (useLocation().state as { patient?: Patient } | null)?.patient;
-  const { rows, ready, loading, savedChakras, updateRow, save } = useProtocolUnderstanding(healingCaseId);
+  const { rows, ready, loading, savedChakras, updateRow, save, priority, setPriority } = useProtocolUnderstanding(healingCaseId);
   const colors = useProtocolColors();
   const picksFor = useUsualPicks(healingCaseId);
   // Saving the chakras or the closure changes the case, so an approved review is dismissed: ask first.
@@ -43,7 +45,7 @@ export default function CloseCase() {
     queryClient.invalidateQueries({ queryKey: ["patients"] });
     navigate(-1);
   });
-  // rows.length is the wrap-up step. On phones the list shows until an item is opened.
+  // After the chakras come the priority step (with more than one chakra) and the wrap-up step. On phones the list shows until an item is opened.
   const [selected, setSelected] = useState(0);
   const [detailOpen, setDetailOpen] = useState(false);
   // The chakra whose missing reason blocked "Save and next"; cleared when the healer types one.
@@ -67,7 +69,13 @@ export default function CloseCase() {
   const editCount = useRef(0);
   const dirtyCount = Object.keys(dirty).length;
   const saveable = rows.filter((r) => dirty[r.chakra] !== undefined && hasReason(r)).length;
-  const leaving = useUnsavedChangesPrompt(dirtyCount > 0);
+  // The number of the latest unsent reorder, or null when the order is as saved.
+  const [orderEdit, setOrderEdit] = useState<number | null>(null);
+  // Typed priority numbers that clash or are out of range. Kept here so they survive changing step.
+  const [overrides, setOverrides] = useState<PriorityState["overrides"]>({});
+  const orderBlocked = Object.keys(overrides).length > 0;
+  const orderDirty = orderEdit !== null;
+  const leaving = useUnsavedChangesPrompt(dirtyCount > 0 || orderDirty || orderBlocked);
 
   const done = rows.filter(hasReason).length;
   const allDone = ready && done === rows.length;
@@ -75,9 +83,18 @@ export default function CloseCase() {
   // saves everything once every chakra has a reason).
   const unsaved = rows.filter((r) => savedChakras.includes(r.chakra) && !hasReason(r));
   const busy = save.isPending || closure.closeMutation.isPending;
-  const isWrapUp = selected >= rows.length;
+  const hasPriority = priority.length > 1;
+  const wrapIndex = rows.length + (hasPriority ? 1 : 0);
+  const isPriority = hasPriority && selected === rows.length;
+  const isWrapUp = selected >= wrapIndex;
   const row = rows[selected];
-  const nameOf = (i: number) => (i >= rows.length ? "Wrap up" : rows[i].chakra);
+  const nameOf = (i: number) => (i >= wrapIndex ? "Wrap up" : i >= rows.length ? "Priority order" : rows[i].chakra);
+  const changeOrder = (next: PriorityState) => {
+    setOverrides(next.overrides);
+    if (next.order.every((chakra, i) => chakra === priority[i])) return;
+    setPriority(next.order);
+    setOrderEdit(++editCount.current);
+  };
 
   const open = (i: number) => {
     focusTo.current = "heading";
@@ -100,26 +117,30 @@ export default function CloseCase() {
    */
   const send = (selections: HPUTable[] | undefined, then: () => void, keepGuard = false) => {
     const sent = (selections ?? rows).map((r) => [r.chakra, dirty[r.chakra]] as const);
+    const sentOrder = orderEdit;
     approvedEdit.guard(() =>
       save.mutate(selections, {
         onSuccess: () => {
           if (keepGuard) then();
-          flushSync(() =>
+          flushSync(() => {
             setDirty((current) => {
               const left = { ...current };
               for (const [chakra, edit] of sent) if (left[chakra] === edit) delete left[chakra];
               return left;
-            })
-          );
+            });
+            setOrderEdit((current) => (current === sentOrder ? null : current));
+          });
           if (!keepGuard) then();
         },
       })
     );
   };
-  const canSave = saveable > 0 && unsaved.length === 0;
-  // A full batch is sent; so is whatever is left on the last chakra.
-  const willSave = canSave && (saveable >= batch.size || selected === rows.length - 1);
+  // A save needs at least one chakra with a reason, even when only the order changed.
+  const canSave = (saveable > 0 || (orderDirty && done > 0)) && unsaved.length === 0 && !orderBlocked;
+  // A full batch is sent; so is whatever is left on the last chakra and the priority step.
+  const willSave = canSave && (saveable >= batch.size || selected >= rows.length - 1);
   const saveAndNext = () => {
+    if (isPriority) return willSave ? send(rows.filter(hasReason), openNext) : openNext();
     if (!hasReason(row)) return setReasonError(row.chakra);
     setReasonError(null);
     if (!willSave) return openNext();
@@ -131,6 +152,10 @@ export default function CloseCase() {
     const missing = rows.find((r) => !hasReason(r));
     if (missing) {
       toast.error(`Add a reason for ${missing.chakra} (and every other chakra) before closing the case`);
+      return;
+    }
+    if (orderBlocked) {
+      toast.error("Fix the priority order numbers before closing the case");
       return;
     }
     if (rows.length === 0) return approvedEdit.guard(() => closure.closeMutation.mutate());
@@ -223,10 +248,37 @@ export default function CloseCase() {
                 ))}
               </select>
             </label>
-            {dirtyCount > 0 && <span className="small muted">{dirtyCount} not saved yet</span>}
+            {dirtyCount > 0 ? (
+              <span className="small muted">{dirtyCount} not saved yet</span>
+            ) : (
+              orderDirty && <span className="small muted">Order not saved yet</span>
+            )}
           </div>
-          <div className="hl-cc-rows">{rows.map((r, i) => listRow(r, i))}</div>
-          {listRow(null, rows.length)}
+          <div className="hl-cc-rows">
+            {rows.map((r, i) => listRow(r, i))}
+            {hasPriority && (
+              <button
+                type="button"
+                className="hl-cc-row hl-cc-last"
+                aria-current={isPriority ? "step" : undefined}
+                disabled={busy}
+                ref={(el) => {
+                  rowRefs.current[rows.length] = el;
+                }}
+                onClick={() => open(rows.length)}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="hl-cc-name">Priority order</span>
+                  <span className="hl-cc-sum">{orderBlocked ? "Numbers need fixing" : "Highest priority first"}</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  {orderBlocked && <span className="hl-badge hl-badge-warn">Fix</span>}
+                  <ChevronRight className="hl-cc-chev md:hidden" aria-hidden="true" />
+                </span>
+              </button>
+            )}
+          </div>
+          {listRow(null, wrapIndex)}
         </nav>
 
         <section ref={setPanel} className="hl-cc-panel">
@@ -245,6 +297,8 @@ export default function CloseCase() {
                     <span className={`small ${allDone ? "hl-ok-text" : "muted"}`}>
                       {done} of {rows.length} chakras done
                     </span>
+                  ) : isPriority ? (
+                    <span className="muted small">{priority.length} chakras</span>
                   ) : (
                     <span className="muted small">
                       <span className="max-md:hidden">chakra </span>
@@ -256,6 +310,8 @@ export default function CloseCase() {
               <div className="hl-cc-panel-b">
                 {isWrapUp ? (
                   <WrapUp closure={closure} />
+                ) : isPriority ? (
+                  <PriorityOrder order={priority} overrides={overrides} onChange={changeOrder} />
                 ) : (
                   <PickerHost.Provider value={panel}>
                     <ChakraDetail
@@ -286,7 +342,7 @@ export default function CloseCase() {
                 {isWrapUp ? (
                   closeButton("hl-cc-next")
                 ) : (
-                  <Button type="button" className="hl-cc-next" onClick={saveAndNext} disabled={busy}>
+                  <Button type="button" className="hl-cc-next" onClick={saveAndNext} disabled={busy || (isPriority && orderBlocked)}>
                     {save.isPending ? (
                       "Saving..."
                     ) : (
@@ -309,7 +365,9 @@ export default function CloseCase() {
         <DialogContent className="sm:max-w-md">
           <DialogTitle>Chakras not saved yet</DialogTitle>
           <DialogDescription>
-            {unsaved.length > 0
+            {orderBlocked
+              ? "Fix the priority order numbers before saving, or leave without saving."
+              : unsaved.length > 0
               ? `Add a reason for ${unsaved[0].chakra} before saving, or leave without saving.`
               : "Chakras without a reason can't be saved. The others can be saved before you leave."}
           </DialogDescription>
