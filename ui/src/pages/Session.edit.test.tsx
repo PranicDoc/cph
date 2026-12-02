@@ -255,3 +255,46 @@ describe("splitClosureComments", () => {
     expect(splitClosureComments("Fully healed")).toEqual({ protocolNames: "", comments: "Fully healed" });
   });
 });
+
+describe("Session: protocol books for the case PDF", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    catalog.protocols = [
+      { id: "basic", name: "Headache", sourceBook: "The Ancient Science and Art of Pranic Healing", pageNumber: 12, protocolType: "PROTOCOL" },
+      { id: "advanced", name: "Headache", sourceBook: "Advanced Pranic Healing", pageNumber: 90, protocolType: "PROTOCOL" },
+    ];
+  });
+
+  const withProtocols = (protocolName: string, bookReference: string) => ({
+    ...caseWithStatus("CLOSED"),
+    healingDetails: { protocolName, bookReference, detailedProtocol: "", treatmentSteps: [] },
+  });
+
+  async function editAndSave(data: unknown) {
+    const user = userEvent.setup();
+    (api.get as Mock).mockResolvedValue({ data });
+    (api.patch as Mock).mockResolvedValue({ data });
+    renderSession();
+    await user.click(await screen.findByRole("button", { name: /edit session/i }));
+    // Read before saving: saving leaves the form, which removes the note with it.
+    const noted = screen.queryByText(/protocols fit the case PDF/i) !== null;
+    await save(user);
+    return { noted, payload: await lastPatchPayload() };
+  }
+
+  it("saves the book of the protocol that was picked, not another of the same name", async () => {
+    const { payload, noted } = await editAndSave(withProtocols("Headache", "Advanced Pranic Healing"));
+
+    expect((payload.healingDetails as { bookReference: string }).bookReference).toBe("Advanced Pranic Healing");
+    expect(payload.advancedBookPg).toBe("90");
+    expect(noted).toBe(false);
+  });
+
+  it("notes that more than five protocols print smaller, and still saves them all", async () => {
+    const names = ["Fever", "Cough", "Cold", "Stress", "Anxiety", "Insomnia"];
+    const { payload, noted } = await editAndSave(withProtocols(names.join(", "), ""));
+
+    expect(noted).toBe(true);
+    expect((payload.healingDetails as { protocolName: string }).protocolName).toBe(names.join(", "));
+  });
+});

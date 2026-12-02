@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { reconstructSelectedProtocols, isLegacyProtocol } from "./protocolSelection";
+import { reconstructSelectedProtocols, isLegacyProtocol, protocolBooks } from "./protocolSelection";
 import type { Protocol } from "../hooks/admin/useMasterData";
 
 const catalog: Protocol[] = [
@@ -54,5 +54,45 @@ describe("reconstructSelectedProtocols", () => {
 
   it("a real catalog protocol is never reported as legacy", () => {
     expect(isLegacyProtocol(catalog[0])).toBe(false);
+  });
+});
+
+describe("books of the selected protocols", () => {
+  const nl = String.fromCharCode(10);
+  const both: Protocol[] = [
+    { id: "b1", name: "Headache", sourceBook: "The Ancient Science and Art of Pranic Healing", pageNumber: 12, protocolType: "PROTOCOL" },
+    { id: "a1", name: "Headache", sourceBook: "Advanced Pranic Healing", pageNumber: 90, protocolType: "PROTOCOL" },
+  ];
+  const old: Protocol = { id: "legacy:fever", name: "Fever", sourceBook: "", pageNumber: 0, protocolType: "PROTOCOL" };
+
+  it("saves one book per protocol, in order, with an empty line for a protocol without one", () => {
+    expect(protocolBooks([both[1], old, both[0]])).toBe(
+      ["Advanced Pranic Healing", "", "The Ancient Science and Art of Pranic Healing"].join(nl),
+    );
+  });
+
+  it("keeps what was saved before when no selected protocol has a book, and clears it with no protocols", () => {
+    expect(protocolBooks([old], "Basic book, p. 12")).toBe("Basic book, p. 12");
+    expect(protocolBooks([], "Basic book, p. 12")).toBe("");
+  });
+
+  it("shortens long names rather than overrun the 255 characters the server accepts", () => {
+    const many = Array.from({ length: 9 }, () => both[0]);
+    const saved = protocolBooks(many);
+    expect(saved.length).toBeLessThanOrEqual(255);
+    expect(saved.split(nl)).toHaveLength(9);
+    expect(saved.split(nl)[8]).toMatch(/^The Ancient.*…$/);
+  });
+
+  it("reopens each protocol in the book it was saved with", () => {
+    const ids = (books?: string) => reconstructSelectedProtocols("Headache", both, books).map((p) => p.id);
+    expect(ids("Advanced Pranic Healing")).toEqual(["a1"]);
+    expect(ids("The Ancient Sci…")).toEqual(["b1"]);
+    expect(ids("some old note")).toEqual(["b1"]);
+    expect(ids(undefined)).toEqual(["b1"]);
+    expect(
+      reconstructSelectedProtocols("Headache, Headache", both,
+        ["Advanced Pranic Healing", "The Ancient Science and Art of Pranic Healing"].join(nl)).map((p) => p.id),
+    ).toEqual(["a1", "b1"]);
   });
 });
