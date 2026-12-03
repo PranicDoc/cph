@@ -37,8 +37,8 @@ class RecordPurgerFullPlanIntegrationTest {
 
     @TestConfiguration
     static class SameThreadExecutor {
-        @Bean(name = "notificationExecutor")
-        Executor notificationExecutor() {
+        @Bean(name = "fileCleanupExecutor")
+        Executor fileCleanupExecutor() {
             return Runnable::run;
         }
     }

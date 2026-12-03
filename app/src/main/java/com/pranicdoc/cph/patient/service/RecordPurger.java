@@ -108,7 +108,7 @@ public class RecordPurger {
                         QualitativeFeedbackRepository qualitativeFeedback, SymptomFeedbackRepository symptomFeedback,
                         PdfJobRepository pdfJobs, ReviewSubmissionRepository submissions,
                         ReviewRevisionRepository revisions, ReviewCommentRepository comments,
-                        StorageService storage, @Qualifier("notificationExecutor") Executor executor,
+                        StorageService storage, @Qualifier("fileCleanupExecutor") Executor executor,
                         TransactionService transactions) {
         this.patients = patients;
         this.medicalHistories = medicalHistories;

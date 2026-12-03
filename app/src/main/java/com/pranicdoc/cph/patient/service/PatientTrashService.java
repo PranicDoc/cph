@@ -8,7 +8,6 @@ import com.pranicdoc.cph.patient.dto.TrashedPatientResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,8 +66,7 @@ public class PatientTrashService {
         cases.restoreByPatientId(patientId);
     }
 
-    /** Nightly: erases every patient whose retention window has passed. */
-    @Scheduled(cron = "${app.patient.purge.cron:0 30 2 * * *}")
+    /** Erases every patient whose retention window has passed; run nightly by {@link PatientPurgeScheduler}. */
     public void purgeExpired() {
         int purged = purgeExpired(Instant.now());
         if (purged > 0) {

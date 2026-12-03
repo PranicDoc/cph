@@ -1,5 +1,6 @@
 package com.pranicdoc.cph.healing.service.impl;
 
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ public class ProtocolSyncSweepScheduler {
         this.sweeper = sweeper;
     }
 
+    @Async("protocolSyncExecutor")
     @Scheduled(cron = "${app.protocol-sync.sweep.cron:0 0 * * * *}")
     public void sweep() {
         sweeper.sweep();
