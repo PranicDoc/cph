@@ -1,0 +1,10 @@
+dependencies {
+	implementation project(':common')
+	implementation project(':domain')
+
+	implementation 'com.fasterxml.jackson.core:jackson-databind'
+	implementation 'io.github.resilience4j:resilience4j-spring-boot3'
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+}
