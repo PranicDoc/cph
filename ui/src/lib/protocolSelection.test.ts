@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { reconstructSelectedProtocols, isLegacyProtocol, toSavedProtocols } from "./protocolSelection";
+import { reconstructSelectedProtocols, isLegacyProtocol, toProtocolPicks } from "./protocolSelection";
 import type { Protocol } from "../hooks/admin/useMasterData";
 
 const catalog: Protocol[] = [
@@ -64,16 +64,18 @@ describe("the saved protocol list", () => {
   ];
   const old: Protocol = { id: "legacy:fever", name: "Fever", sourceBook: "", pageNumber: 0, protocolType: "PROTOCOL" };
 
-  it("saves each protocol with its own book and page, in the order picked", () => {
-    expect(toSavedProtocols([both[1], old])).toEqual([
-      { protocolId: "a1", protocolName: "Headache", bookReference: "Advanced Pranic Healing", pgNo: 90 },
-      { protocolId: null, protocolName: "Fever", bookReference: null, pgNo: null },
+  const saved = (p: Protocol) => ({ protocolId: p.id, protocolName: p.name, bookReference: p.sourceBook, pgNo: p.pageNumber });
+
+  it("sends only the catalog id, and an older unlinked protocol by its name, in the order picked", () => {
+    expect(toProtocolPicks([both[1], old])).toEqual([
+      { protocolId: "a1" },
+      { protocolName: "Fever", bookReference: null, pgNo: null },
     ]);
   });
 
   it("reopens exactly what was picked, even two of one name or a name with a comma", () => {
     const comma = { protocolName: "Pain, lower back", protocolId: null };
-    const result = reconstructSelectedProtocols("ignored", both, [...toSavedProtocols([both[1], both[0]]), comma]);
+    const result = reconstructSelectedProtocols("ignored", both, [saved(both[1]), saved(both[0]), comma]);
 
     expect(result.map((p) => p.id).slice(0, 2)).toEqual(["a1", "b1"]);
     expect(result[2].name).toBe("Pain, lower back");
@@ -81,14 +83,15 @@ describe("the saved protocol list", () => {
   });
 
   it("finds a re-imported entry by name, book and page", () => {
-    const saved = [{ protocolId: "gone", protocolName: "headache", bookReference: "Advanced Pranic Healing", pgNo: 90 }];
+    const list = [{ protocolId: "gone", protocolName: "headache", bookReference: "Advanced Pranic Healing", pgNo: 90 }];
 
-    expect(reconstructSelectedProtocols("", both, saved)[0].id).toBe("a1");
+    expect(reconstructSelectedProtocols("", both, list)[0].id).toBe("a1");
   });
 
   it("keeps the saved book and page while the catalog is still loading", () => {
-    const result = reconstructSelectedProtocols("Headache", [], toSavedProtocols([both[1]]));
+    const result = reconstructSelectedProtocols("Headache", [], [saved(both[1])]);
 
-    expect(toSavedProtocols(result)).toEqual(toSavedProtocols([both[1]]));
+    expect(result[0].sourceBook).toBe("Advanced Pranic Healing");
+    expect(toProtocolPicks(result)).toEqual([{ protocolId: "a1" }]);
   });
 });

@@ -1,5 +1,6 @@
 package com.pranicdoc.cph.masterdata.service;
 
+import com.pranicdoc.cph.healing.service.impl.ProtocolSyncService;
 import com.pranicdoc.cph.common.audit.Auditable;
 import com.pranicdoc.cph.common.dto.PageResponse;
 import com.pranicdoc.cph.common.enums.ColorUsageType;
@@ -55,6 +56,7 @@ public class MasterDataService {
     private final ProtocolChakraRepository protocolChakraRepo;
     private final ProtocolChakraColorRepository protocolChakraColorRepo;
     private final SecurityContextUtil securityContextUtil;
+    private final ProtocolSyncService protocolSync;
 
     // ── Chakras ──────────────────────────────────────────────────────────────
 
@@ -299,7 +301,11 @@ public class MasterDataService {
         protocol.setDescription(req.description());
         protocol.setChapter(req.chapter());
         protocol.setProtocolType(req.protocolType());
-        return protocolRepo.save(protocol);
+        ProtocolCatalog saved = protocolRepo.save(protocol);
+        // Open cases copy the name, book and page: they are brought up to date in the background. Cases that
+        // already match are not written, so saving again is also how a failed update is started afresh.
+        protocolSync.enqueue(id);
+        return saved;
     }
 
     @Auditable(action = "DELETE_PROTOCOL")

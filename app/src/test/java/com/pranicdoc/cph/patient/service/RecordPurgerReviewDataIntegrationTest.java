@@ -37,8 +37,8 @@ class RecordPurgerReviewDataIntegrationTest {
     /** The production purger hands file deletion to the notification executor; run it inline here. */
     @TestConfiguration
     static class SameThreadExecutor {
-        @Bean(name = "notificationExecutor")
-        Executor notificationExecutor() {
+        @Bean(name = "fileCleanupExecutor")
+        Executor fileCleanupExecutor() {
             return Runnable::run;
         }
     }

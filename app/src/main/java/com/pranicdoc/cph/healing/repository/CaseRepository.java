@@ -23,6 +23,34 @@ import java.util.UUID;
 @Repository
 public interface CaseRepository extends JpaRepository<HealingCase, UUID> {
 
+    /**
+     * Row-locks a case until the caller's transaction ends. Every write that changes a case or its healing
+     * details takes this before loading it, so a user and the protocol sync never overwrite each other.
+     */
+    @Query(nativeQuery = true, value = "SELECT CAST(id AS VARCHAR(36)) FROM healing_case WHERE id = :id FOR UPDATE")
+    Optional<String> lockRow(@Param("id") UUID id);
+
+    /** {@link #lockRow} that does not wait: empty when someone else holds the row (or it does not exist). */
+    @Query(nativeQuery = true,
+            value = "SELECT CAST(id AS VARCHAR(36)) FROM healing_case WHERE id = :id FOR UPDATE SKIP LOCKED")
+    Optional<String> lockRowIfFree(@Param("id") UUID id);
+
+    /** The next cases, in id order, that are not closed and whose saved protocols mention the id in {@code pattern}. */
+    @Query(nativeQuery = true, value = """
+        SELECT CAST(hc.id AS VARCHAR(36))
+          FROM healing_case hc
+          JOIN healing_details hd ON hd.healing_case_id = hc.id
+         WHERE hc.is_deleted = FALSE
+           AND hd.is_deleted = FALSE
+           AND hc.status <> 'CLOSED'
+           AND CAST(hd.protocols AS VARCHAR) LIKE :pattern
+           AND hc.id > :after
+         ORDER BY hc.id
+         LIMIT :size
+        """)
+    List<String> findOpenCaseIdsUsingProtocol(@Param("pattern") String pattern, @Param("after") UUID after,
+                                              @Param("size") int size);
+
     Page<HealingCase> findByPatientId(UUID patientId, Pageable pageable);
 
     List<HealingCase> findAllByPatientId(UUID patientId);

@@ -183,8 +183,7 @@ describe("Session: saving case details", () => {
 
     expect(api.patch).toHaveBeenCalled();
     const payload = await lastPatchPayload();
-    expect(payload.advancedBookPg).toBe("77");
-    expect((payload.healingDetails as { protocolName: string }).protocolName).toBe("Headache");
+    expect((payload.healingDetails as { protocols: unknown[] }).protocols).toEqual([{ protocolId: "p-headache" }]);
   });
 
   it("keeps the protocol's book page after editing is cancelled and started again", async () => {
@@ -204,7 +203,8 @@ describe("Session: saving case details", () => {
     await user.click(screen.getByRole("button", { name: /edit session/i }));
     await save(user);
 
-    expect((await lastPatchPayload()).advancedBookPg).toBe("77");
+    const again = await lastPatchPayload();
+    expect((again.healingDetails as { protocols: unknown[] }).protocols).toEqual([{ protocolId: "p-headache" }]);
   });
 
   it("Save stores the details and returns to the view, which offers the next step", async () => {
@@ -282,12 +282,13 @@ describe("Session: protocol books for the case PDF", () => {
     return { noted, payload: await lastPatchPayload() };
   }
 
-  it("saves the picked protocol with its own book and page, not another of the same name", async () => {
+  it("sends the id of the picked protocol and leaves names and page numbers to the server", async () => {
     const picked = { protocolId: "advanced", protocolName: "Headache", bookReference: "Advanced Pranic Healing", pgNo: 90 };
     const { payload, noted } = await editAndSave(withProtocols("Headache", [picked]));
 
-    expect((payload.healingDetails as { protocols: unknown[] }).protocols).toEqual([picked]);
-    expect(payload.advancedBookPg).toBe("90");
+    expect((payload.healingDetails as { protocols: unknown[] }).protocols).toEqual([{ protocolId: "advanced" }]);
+    expect(payload.healingDetails).not.toHaveProperty("protocolName");
+    expect(payload).not.toHaveProperty("advancedBookPg");
     expect(noted).toBe(false);
   });
 
@@ -296,6 +297,7 @@ describe("Session: protocol books for the case PDF", () => {
     const { payload, noted } = await editAndSave(withProtocols(names.join(", ")));
 
     expect(noted).toBe(true);
-    expect((payload.healingDetails as { protocolName: string }).protocolName).toBe(names.join(", "));
+    const sent = (payload.healingDetails as { protocols: { protocolName: string }[] }).protocols;
+    expect(sent.map((p) => p.protocolName)).toEqual(names);
   });
 });

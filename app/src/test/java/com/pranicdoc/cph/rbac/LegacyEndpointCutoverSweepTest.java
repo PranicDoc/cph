@@ -187,6 +187,10 @@ class LegacyEndpointCutoverSweepTest {
                         + "— Meta calls it with no JWT; it runs its own verify-token + HMAC "
                         + "X-Hub-Signature-256 checks, so a capability gate would reject every real "
                         + "delivery");
+        m.put(com.pranicdoc.cph.healing.controller.InternalProtocolSyncController.class.getName(),
+                "machine-to-machine protocol sync sweep trigger, no user in play; served by "
+                        + "InternalApiSecurityConfig's filter chain, where InternalApiKeyFilter checks "
+                        + "X-Internal-Key");
         m.put(InternalNotificationController.class.getName(),
                 "machine-to-machine outbox sweep trigger (Cloud Scheduler) — no user or healerId "
                         + "in play; served by InternalApiSecurityConfig's own filter chain, where "

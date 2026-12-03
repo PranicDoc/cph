@@ -8,7 +8,6 @@ import com.pranicdoc.cph.review.event.ReviewEventType;
 import com.pranicdoc.cph.review.event.UserEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -109,7 +108,6 @@ public class EventStreamRegistry {
     }
 
     /** Keep-alive only: a {@code :hb} comment every 25 s so proxies keep idle streams open. Fetches nothing. */
-    @Scheduled(fixedRate = 25000)
     public void heartbeat() {
         byUser.forEach((userId, streams) -> {
             for (SseEmitter emitter : streams) {

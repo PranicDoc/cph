@@ -60,6 +60,8 @@ public class HealingDetails extends BaseEntity {
             protocolName = protocols.stream()
                     .map(protocol -> protocol.protocolName().strip())
                     .collect(Collectors.joining(", "));
+        } else if (protocolName == null) {
+            protocolName = "";
         }
     }
 }

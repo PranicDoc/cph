@@ -69,6 +69,7 @@ public class HealerProtocolUnderstandingService {
     @Auditable(action = "SAVE_HEALER_PROTOCOL_UNDERSTANDING")
     @Transactional
     public void saveFromHealerSelection(UUID healingCaseId, HealerProtocolUnderstandingRequest request) {
+        caseRepository.lockRow(healingCaseId);
         HealingCase healingCase = caseRepository.findById(healingCaseId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Healing case not found for id %s"

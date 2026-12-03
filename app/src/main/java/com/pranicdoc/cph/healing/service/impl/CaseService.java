@@ -77,6 +77,7 @@ import java.util.function.Predicate;
 public class CaseService {
 
     private final CaseRepository caseRepository;
+    private final ProtocolSelectionResolver protocolResolver;
     private final HealerRepository healerRepository;
     private final PatientRepository patientRepository;
     private final SecurityContextUtil securityContextUtil;
@@ -227,6 +228,7 @@ public class CaseService {
 
     @Auditable(action = "ADD_SYMPTOM")
     public void addSymptom(UUID caseId, SymptomRequest request) {
+        caseRepository.lockRow(caseId);
         HealingCase healingCase = findOrThrow(caseId);
         CaseSymptom symptom = CaseSymptom.builder()
                 .healingCase(healingCase)
@@ -243,6 +245,7 @@ public class CaseService {
 
     @Auditable(action = "RESOLVE_SYMPTOM")
     public void resolveSymptom(UUID caseId, UUID symptomId) {
+        caseRepository.lockRow(caseId);
         HealingCase healingCase = findOrThrow(caseId);
         healingCase.getSymptoms().stream()
                 .filter(s -> s.getId().equals(symptomId))
@@ -290,6 +293,7 @@ public class CaseService {
 
     @Auditable(action = "ADD_MEDICATION")
     public void addMedication(UUID caseId, MedicationRequest request) {
+        caseRepository.lockRow(caseId);
         HealingCase healingCase = findOrThrow(caseId);
         CaseMedication medication = CaseMedication.builder()
                 .healingCase(healingCase)
@@ -309,6 +313,7 @@ public class CaseService {
 
     @Auditable(action = "SIGN_DECLARATION")
     public void signDeclaration(UUID caseId, DeclarationRequest request) {
+        caseRepository.lockRow(caseId);
         HealingCase healingCase = findOrThrow(caseId);
         Declaration declaration = Declaration.builder()
                 .healingCase(healingCase)
@@ -327,6 +332,7 @@ public class CaseService {
 
     @Auditable(action = "CLOSE_CASE")
     public void closeCase(UUID caseId, CaseClosureRequest request) {
+        caseRepository.lockRow(caseId);
         HealingCase healingCase = findOrThrow(caseId);
         List<HealingSession> sessions = healingCase.getSessions();
         if (sessions.isEmpty()) {
@@ -409,6 +415,7 @@ public class CaseService {
 
     @Auditable(action = "DELETE_CASE")
     public void softDelete(UUID id) {
+        caseRepository.lockRow(id);
         HealingCase healingCase = caseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HealingCase", id));
         healingCase.softDelete();
@@ -462,6 +469,7 @@ public class CaseService {
 
     @Transactional
     public CaseResponse markUnlocked(UUID caseId) {
+        caseRepository.lockRow(caseId);
         HealingCase healingCase = caseRepository.findById(caseId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealingCase", caseId));
         if (healingCase.getStatus() == CaseStatus.LOCKED) {
@@ -541,10 +549,10 @@ public class CaseService {
     @Auditable(action = "UPDATE_CASE")
     @Transactional
     public CaseResponse updateCaseDetails(CaseUpdateRequest caseUpdateRequest, List<MultipartFile> labFindings) {
-        if(!securityContextUtil.getCurrentRole().equalsIgnoreCase("Patient")
-                && caseUpdateRequest.healingDetails().detailedProtocol().isBlank() &&
-                caseUpdateRequest.healingDetails().protocolName().isBlank()
-        ) throw new IllegalArgumentException("No valid protocol found");
+        if (!securityContextUtil.getCurrentRole().equalsIgnoreCase("Patient")
+                && !namesAProtocol(caseUpdateRequest.healingDetails())) {
+            throw new IllegalArgumentException("No valid protocol found");
+        }
         // A case saved with no chief complaint renders as a blank View page later — reject
         // it here so an empty session can never be persisted, regardless of client.
         List<ChiefComplaintRequest> complaintRows = ChiefComplaintRules.validRows(caseUpdateRequest.chiefComplaints());
@@ -554,6 +562,7 @@ public class CaseService {
                 && (caseUpdateRequest.symptoms() == null || caseUpdateRequest.symptoms().isEmpty())) {
             throw new IllegalArgumentException("At least one symptom is required");
         }
+        caseRepository.lockRow(caseUpdateRequest.healingCaseId());
         HealingCase entity = requireUnlocked(caseRepository.findById(caseUpdateRequest.healingCaseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Healing Case not found")));
         String role = securityContextUtil.getCurrentRole();
@@ -591,6 +600,7 @@ public class CaseService {
         }
         HealingDetails existingDetails = entity.getHealingDetails();
         String previousProtocolName = existingDetails == null ? null : existingDetails.getProtocolName();
+        List<SelectedProtocol> previousProtocols = existingDetails == null ? null : existingDetails.getProtocols();
         if (existingDetails == null) {
             HealingDetails newDetails = healingCaseMapper.toHealingDetails(caseUpdateRequest.healingDetails());
             newDetails.setHealingCase(entity);
@@ -612,7 +622,13 @@ public class CaseService {
             }
         }
         if (caseUpdateRequest.healingDetails() != null) {
-            entity.getHealingDetails().recordProtocols(caseUpdateRequest.healingDetails().protocols(), previousProtocolName);
+            List<SelectedProtocol> requested = caseUpdateRequest.healingDetails().protocols();
+            List<SelectedProtocol> picked = requested == null
+                    ? null
+                    : protocolResolver.resolve(entity.getHealerId(), requested, previousProtocols);
+            entity.getHealingDetails().recordProtocols(picked, previousProtocolName);
+            // With nothing picked, the page boxes are whatever the request carries.
+            if (picked != null && !picked.isEmpty()) protocolResolver.applyPageBoxes(entity, picked);
         }
         if (caseUpdateRequest.labFindings() != null || (labFindings != null && !labFindings.isEmpty())) {
             List<String> keys = caseUpdateRequest.labFindings() != null
@@ -652,6 +668,12 @@ public class CaseService {
         reviewDismissalService.onCaseModified(entity.getId(),
                 "PATIENT".equalsIgnoreCase(role) ? "Patient updated their health form" : "Case details edited");
         return toResponse(entity);
+    }
+
+    private static boolean namesAProtocol(HealingDetailsRequest details) {
+        return (details.protocols() != null && !details.protocols().isEmpty())
+                || (details.protocolName() != null && !details.protocolName().isBlank())
+                || (details.detailedProtocol() != null && !details.detailedProtocol().isBlank());
     }
 
     @Auditable(action = "GET_ALL_PDF")
@@ -754,11 +776,14 @@ public class CaseService {
      */
     @Transactional
     public JobAckResponse buildAndEnqueuePdfJob(UUID healingCaseId) {
+        caseRepository.lockRow(healingCaseId);
         HealingCase healingCase = caseRepository.findWithSessionsById(healingCaseId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealingCase", healingCaseId));
         Patient patientEntity = patientRepository.findById(healingCase.getPatientId())
                 .orElseThrow(() -> new ResourceNotFoundException("No Patient found"));
 
+        // A PDF the user asks for prints the catalog as it is now, closed cases included.
+        protocolResolver.refreshForPdf(healingCase);
         com.pranicdoc.common.dto.CaseSnapshot caseSnapshot = cphCaseMapper.toCaseSnapshot(healingCase);
         com.pranicdoc.common.dto.Patient patientSnapshot = cphCaseMapper.toPatientSnapshot(patientEntity);
 

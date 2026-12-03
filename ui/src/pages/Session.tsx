@@ -13,7 +13,7 @@ import { sessionStep0Errors } from "./schemas/sessionValidation";
 import { SessionHeader } from "./SessionHeader";
 import { HealingSession, TreatmentStep } from "../interfaces";
 import { useProtocols, type Protocol } from "../hooks/admin/useMasterData";
-import { isLegacyProtocol, toSavedProtocols, reconstructSelectedProtocols as reconstructFromCatalog, type SavedProtocol } from "../lib/protocolSelection";
+import { isLegacyProtocol, toProtocolPicks, reconstructSelectedProtocols as reconstructFromCatalog, type SavedProtocol } from "../lib/protocolSelection";
 import { FieldDisplay } from "../components/FieldDisplay";
 import { HealingSessionWizard } from "../components/HealingSession";
 import {
@@ -53,15 +53,6 @@ const scanReadingColumns: ColumnDef<
   { accessorKey: "energyLevel", header: "Energy" },
   { accessorKey: "activationLevel", header: "Activation" },
 ];
-
-// Which of the 3 legacy page-number fields a protocol's source book buckets into.
-const BOOK_FIELD_MAP: Record<string, "basicBookPg" | "advancedBookPg" | "psychotherapyPg"> = {
-  "Advanced Pranic Healing": "advancedBookPg",
-  "The Ancient Science and Art of Pranic Healing": "basicBookPg",
-  "Pranic Psychotherapy": "psychotherapyPg",
-  "Practical Psychic Self-Defense for Home and Office": "basicBookPg",
-};
-const bookToField = (book: string) => BOOK_FIELD_MAP[book] ?? "basicBookPg";
 
 type SessionFormValues = {
   chiefComplaints: ChiefComplaintRow[];
@@ -152,7 +143,8 @@ export default function Session() {
       setIsSubmitting(true);
       try {
         const { labFindings, healingDetails, medications, chiefComplaints, ...rest } = value;
-        const { selectedProtocols, ...restHealingDetails } = healingDetails;
+        // The server derives the protocol names and book page numbers from the picked ids.
+        const { selectedProtocols, protocolName: _derived, ...restHealingDetails } = healingDetails;
         const files = labFindings.filter((f): f is File => f instanceof File);
         const existingKeys = labFindings.filter(
           (f): f is string => typeof f === "string"
@@ -161,29 +153,14 @@ export default function Session() {
           (m) => typeof m?.medicationName === "string" && m.medicationName.trim() !== ""
         );
 
-        const protocolName = selectedProtocols.map((p) => p.name).join(", ");
-        const buckets: Record<"basicBookPg" | "advancedBookPg" | "psychotherapyPg", string[]> = {
-          basicBookPg: [],
-          advancedBookPg: [],
-          psychotherapyPg: [],
-        };
-        selectedProtocols.forEach((p) => {
-          if (isLegacyProtocol(p)) return; // free-text name: no book/page to record
-          buckets[bookToField(p.sourceBook)].push(String(p.pageNumber));
-        });
-
         const payload = {
           ...rest,
           chiefComplaints: chiefComplaintsPayload(chiefComplaints),
           medications: filteredMedications,
           healingDetails: {
             ...restHealingDetails,
-            protocolName,
-            protocols: toSavedProtocols(selectedProtocols),
+            protocols: toProtocolPicks(selectedProtocols),
           },
-          basicBookPg: buckets.basicBookPg.join(","),
-          advancedBookPg: buckets.advancedBookPg.join(","),
-          psychotherapyPg: buckets.psychotherapyPg.join(","),
           labFindings: existingKeys,
           healingCaseId,
           complementaryTreatments: !!value.complementaryDetails,

@@ -1,5 +1,6 @@
 package com.pranicdoc.cph.notification.service;
 
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ public class OutboxSweepScheduler {
         this.sweeper = sweeper;
     }
 
+    @Async("notificationSweepExecutor")
     @Scheduled(cron = "${app.notifications.sweep.cron:0 */30 * * * *}")
     public void sweep() {
         sweeper.sweep();

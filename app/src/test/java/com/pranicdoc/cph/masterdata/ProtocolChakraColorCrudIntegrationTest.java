@@ -71,7 +71,7 @@ class ProtocolChakraColorCrudIntegrationTest {
     void setUp() {
         service = new MasterDataService(
                 chakraRepo, colorRepo, mappingRepo, protocolRepo, protocolChakraRepo, protocolChakraColorRepo,
-                securityContextUtil);
+                securityContextUtil, org.mockito.Mockito.mock(com.pranicdoc.cph.healing.service.impl.ProtocolSyncService.class));
 
         healerId = UUID.randomUUID();
         when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);

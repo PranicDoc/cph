@@ -27,4 +27,10 @@ public class NotificationInfraConfig {
         executor.initialize();
         return executor;
     }
+
+    /** Retries of unsent notifications. A run that overlaps the previous one is dropped. */
+    @Bean(name = "notificationSweepExecutor")
+    public Executor notificationSweepExecutor() {
+        return com.pranicdoc.cph.common.config.BackgroundExecutors.singleThread("notification-sweep-", 1);
+    }
 }
