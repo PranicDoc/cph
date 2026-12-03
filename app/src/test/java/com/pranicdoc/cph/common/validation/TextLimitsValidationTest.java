@@ -34,8 +34,8 @@ class TextLimitsValidationTest {
     }
 
     @Test
-    void aLongListOfProtocolBooksIsAccepted() {
-        var books = new com.pranicdoc.cph.healing.dto.HealingDetailsRequest("Headache", chars(1200), null, List.of());
+    void theProtocolBooksHaveNoLengthLimit() {
+        var books = new com.pranicdoc.cph.healing.dto.HealingDetailsRequest("Headache", chars(20_000), null, List.of());
 
         assertThat(validator.validate(books)).isEmpty();
     }

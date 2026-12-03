@@ -17,8 +17,6 @@ public final class TextLimits {
     public static final int INTERIM_FEEDBACK = 400;
     /** Medical condition and healing details boxes. */
     public static final int MEDIUM_BOX = 500;
-    /** The books of the selected protocols, one per line: never shortened. */
-    public static final int BOOK_LIST = 4000;
     /** The wide boxes on the medical history page. */
     public static final int HISTORY_BOX = 600;
     /** Past, surgical, family and psychosocial history: a line or two each under "Additional notes" on the PDF. */
