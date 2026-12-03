@@ -73,9 +73,14 @@ public class AdminCreditController {
 
     @PostMapping("/packages")
     @PreAuthorize("@rbacAuthz.hasPermission('PACKAGES','CREATE')")
-    public ResponseEntity<String> createPackage(@RequestBody String body) {
+    public ResponseEntity<String> createPackage(
+            @RequestBody String body,
+            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey) {
         return ResponseEntity.ok(creditServiceRestClient.post()
                 .uri("/credits/admin/packages")
+                .headers(h -> {
+                    if (idempotencyKey != null && !idempotencyKey.isBlank()) h.set("X-Idempotency-Key", idempotencyKey);
+                })
                 .body(body)
                 .retrieve()
                 .onStatus(org.springframework.http.HttpStatusCode::isError, (req, resp) -> {
@@ -109,6 +114,59 @@ public class AdminCreditController {
         return ResponseEntity.ok(creditServiceRestClient.delete()
                 .uri("/credits/admin/packages/{id}", id)
                 .retrieve()
+                .onStatus(org.springframework.http.HttpStatusCode::isError, (req, resp) -> {
+                    throw UpstreamErrors.toException(resp.getStatusCode(),
+                            new String(resp.getBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8),
+                            objectMapper);
+                })
+                .body(String.class));
+    }
+
+    // ─── Top-up packs (SUPADM only) ──────────────────────────────────────────
+
+    @GetMapping("/topup-packs")
+    @PreAuthorize("@rbacAuthz.hasPermission('PACKAGES','READ')")
+    public ResponseEntity<String> listTopupPacks() {
+        return ResponseEntity.ok(creditServiceRestClient.get()
+                .uri("/credits/admin/topup-packs")
+                .retrieve()
+                .body(String.class));
+    }
+
+    @PostMapping("/topup-packs")
+    @PreAuthorize("@rbacAuthz.hasPermission('PACKAGES','CREATE')")
+    public ResponseEntity<String> createTopupPack(
+            @RequestBody String body,
+            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey) {
+        return forwardWrite(creditServiceRestClient.post()
+                .uri("/credits/admin/topup-packs")
+                .headers(h -> {
+                    if (idempotencyKey != null && !idempotencyKey.isBlank()) h.set("X-Idempotency-Key", idempotencyKey);
+                })
+                .body(body)
+                .retrieve());
+    }
+
+    @PutMapping("/topup-packs/{id}")
+    @PreAuthorize("@rbacAuthz.hasPermission('PACKAGES','UPDATE')")
+    public ResponseEntity<String> updateTopupPack(@PathVariable UUID id, @RequestBody String body) {
+        return forwardWrite(creditServiceRestClient.put()
+                .uri("/credits/admin/topup-packs/{id}", id)
+                .body(body)
+                .retrieve());
+    }
+
+    @DeleteMapping("/topup-packs/{id}")
+    @PreAuthorize("@rbacAuthz.hasPermission('PACKAGES','DELETE')")
+    public ResponseEntity<String> deleteTopupPack(@PathVariable UUID id) {
+        return forwardWrite(creditServiceRestClient.delete()
+                .uri("/credits/admin/topup-packs/{id}", id)
+                .retrieve());
+    }
+
+    /** Passes creditService's own error status and message through instead of a 500. */
+    private ResponseEntity<String> forwardWrite(RestClient.ResponseSpec response) {
+        return ResponseEntity.ok(response
                 .onStatus(org.springframework.http.HttpStatusCode::isError, (req, resp) -> {
                     throw UpstreamErrors.toException(resp.getStatusCode(),
                             new String(resp.getBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8),
@@ -239,12 +297,24 @@ public class AdminCreditController {
     public ResponseEntity<String> adjust(
             @PathVariable String ownerType,
             @PathVariable UUID ownerId,
-            @RequestBody String body) {
+            @RequestBody String body,
+            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey) {
         enforceOwnerAccess(ownerType, ownerId);
+        // An adjustment adds or removes credits, so a retry without a key would apply it twice.
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Missing X-Idempotency-Key header");
+        }
         String result = creditServiceRestClient.post()
                 .uri("/credits/adjust")
+                .header("X-Idempotency-Key", idempotencyKey)
                 .body(body)
                 .retrieve()
+                .onStatus(org.springframework.http.HttpStatusCode::isError, (req, resp) -> {
+                    throw UpstreamErrors.toException(resp.getStatusCode(),
+                            new String(resp.getBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8),
+                            objectMapper);
+                })
                 .body(String.class);
         clearExhaustedIfHealer(ownerType, ownerId);
         return ResponseEntity.ok(result);

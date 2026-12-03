@@ -83,12 +83,19 @@ class CreditServiceImplCacheEvictionTest {
             return mock(HealerRepository.class);
         }
 
+        private static com.pranicdoc.cph.common.feature.FeatureFlags razorpayOn() {
+            var flags = org.mockito.Mockito.mock(com.pranicdoc.cph.common.feature.FeatureFlags.class);
+            org.mockito.Mockito.when(flags.razorpayCheckoutEnabled()).thenReturn(true);
+            return flags;
+        }
+
         @Bean
         CreditServiceImpl creditServiceImpl(SecurityContextUtil securityContextUtil,
                                              CreditServiceClient creditServiceClient,
                                              HealerRepository healerRepository) {
             return new CreditServiceImpl(securityContextUtil, creditServiceClient, healerRepository,
-                    org.mockito.Mockito.mock(com.pranicdoc.cph.payments.service.CreditGateService.class));
+                    org.mockito.Mockito.mock(com.pranicdoc.cph.payments.service.CreditGateService.class),
+                    razorpayOn());
         }
     }
 
@@ -120,10 +127,11 @@ class CreditServiceImplCacheEvictionTest {
     void purchase_evictsCurrentHealersDashboardSummaryCacheWithoutThrowing() {
         Cache summaryCache = cacheManager.getCache("dashboard.summary");
         summaryCache.put(healerId, "stale-summary");
-        when(creditServiceClient.purchase("{\"package_id\":\"p1\"}", "idem-1"))
+        String body = "{\"packageId\":\"p1\",\"ownerType\":\"HEALER\",\"ownerId\":\"" + healerId + "\"}";
+        when(creditServiceClient.purchase(body, "idem-1"))
                 .thenReturn("{\"purchase_reference\":\"ref-1\",\"credits_added\":50}");
 
-        assertDoesNotThrow(() -> creditService.purchase("{\"package_id\":\"p1\"}", "idem-1"));
+        assertDoesNotThrow(() -> creditService.purchase(body, "idem-1"));
 
         assertNull(summaryCache.get(healerId),
                 "dashboard.summary entry for the purchasing healer should be evicted, not left stale");

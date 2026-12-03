@@ -2,7 +2,21 @@ import { useQuery } from "@tanstack/react-query";
 import api from "../lib/axios";
 import type { ValidityUnit } from "../lib/validity";
 
+export type BillingCycle = "MONTHLY" | "YEARLY" | "ONE_TIME";
+
+/** One billing period of a package as this buyer would pay it. */
+export interface PlanPrice {
+  billing_cycle: BillingCycle;
+  list_price_paise: number;
+  price_paise: number;
+  renewal_price_paise: number;
+  offer_tag: string | null;
+  credits: number;
+  purchasable: boolean;
+}
+
 export interface PackageResponse {
+  prices?: PlanPrice[];
   id: string;
   name: string;
   credits: number;

@@ -20,7 +20,9 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,6 +32,9 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -57,7 +62,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * authorization itself is covered by {@code CreditProxyControllerAuthorizationTest}.
  */
 @WebMvcTest(CreditProxyController.class)
-@Import({SecurityConfig.class, CreditProxyControllerTest.RestClientTestConfig.class,
+@Import({SecurityConfig.class, com.pranicdoc.cph.common.exception.GlobalExceptionHandler.class,
+        CreditProxyControllerTest.RestClientTestConfig.class,
         CreditProxyControllerTest.RbacAuthzTestConfig.class, CreditServiceImpl.class})
 @ActiveProfiles("test")
 @TestPropertySource(properties = "app.enable.credit-service=true")
@@ -115,6 +121,9 @@ class CreditProxyControllerTest {
     @MockBean
     private HealerRepository healerRepository;
 
+    @MockBean
+    private com.pranicdoc.cph.common.feature.FeatureFlags featureFlags;
+
     private static final UUID HEALER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final String ACCESS_TOKEN = "test-access-token";
 
@@ -123,7 +132,8 @@ class CreditProxyControllerTest {
         // Behavioural tests are about proxy forwarding, not authorization: authenticate as SUPADM
         // so RbacAuthz short-circuits to true and every request reaches the handler.
         lenient().when(securityContextUtil.getCurrentRole()).thenReturn("SUPADM");
-        lenient().when(creditServiceClient.getPackages(any(), any())).thenReturn("[{\"name\":\"FREE\",\"credits\":10}]");
+        lenient().when(featureFlags.razorpayCheckoutEnabled()).thenReturn(true);
+        lenient().when(creditServiceClient.getPackages(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn("[{\"name\":\"FREE\",\"credits\":10}]");
         lenient().when(creditServiceClient.purchase(any(), any()))
                 .thenReturn("{\"purchase_reference\":\"uuid\",\"credits_added\":50}");
     }
@@ -160,13 +170,269 @@ class CreditProxyControllerTest {
     @Test
     void purchase_returns200WithPurchaseResponse() throws Exception {
         authenticateAsSupadm();
-        String requestBody = "{\"package_id\":\"uuid\",\"owner_type\":\"HEALER\",\"owner_id\":\"uuid\",\"idempotency_key\":\"key\"}";
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        String requestBody = ORDER_BODY_HEALER;
 
         mockMvc.perform(post("/api/credits/purchase")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody)
                         .cookie(accessCookie()))
                 .andExpect(status().isOk());
+    }
+
+    // ---- razorpay_checkout_enabled off: only free packages, whatever route is used ----
+
+    private void razorpayOffWithPackages() {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(featureFlags.razorpayCheckoutEnabled()).thenReturn(false);
+        when(creditServiceClient.getPackages(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenReturn("[{\"id\":\"p1\",\"price_paise\":49900},{\"id\":\"trial\",\"price_paise\":0}]");
+    }
+
+    @Test
+    void flagOff_paidOrder_returns403AndNeverCallsUpstream() throws Exception {
+        razorpayOffWithPackages();
+
+        postOrder(ORDER_BODY_HEALER).andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).createOrder(any(), any());
+    }
+
+    @Test
+    void flagOff_freePackageOrder_isAllowed() throws Exception {
+        razorpayOffWithPackages();
+        when(creditServiceClient.createOrder(any(), any())).thenReturn("{\"status\":\"PAID\"}");
+
+        postOrder(ORDER_BODY_HEALER.replace("\"p1\"", "\"trial\"")).andExpect(status().isCreated());
+    }
+
+    @Test
+    void flagOff_unknownPackageOrUnreadableList_failsClosed() throws Exception {
+        razorpayOffWithPackages();
+        postOrder(ORDER_BODY_HEALER.replace("\"p1\"", "\"nope\"")).andExpect(status().isForbidden());
+
+        when(creditServiceClient.getPackages(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn("not json");
+        postOrder(ORDER_BODY_HEALER).andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).createOrder(any(), any());
+    }
+
+    @Test
+    void flagOff_legacyPaidPurchase_returns403() throws Exception {
+        razorpayOffWithPackages();
+
+        mockMvc.perform(post("/api/credits/purchase").contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER_BODY_HEALER).cookie(accessCookie()))
+                .andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).purchase(any(), any());
+    }
+
+    @Test
+    void legacyPurchaseForAnotherHealersAccount_returns403() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+
+        mockMvc.perform(post("/api/credits/purchase").contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER_BODY_OTHER_HEALER).cookie(accessCookie()))
+                .andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).purchase(any(), any());
+    }
+
+    @Test
+    void flagOff_confirmStillWorks_soATakenPaymentIsNeverStranded() throws Exception {
+        razorpayOffWithPackages();
+        when(creditServiceClient.confirmOrder(any(), any())).thenReturn("{}");
+
+        postConfirm(CONFIRM_BODY_HEALER).andExpect(status().isOk());
+    }
+
+    @Test
+    void createOrder_offerFlagsComeFromCph_neverFromTheBrowser() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(featureFlags.monthlyOfferRecurring()).thenReturn(true);
+        when(featureFlags.yearlyOfferRecurring()).thenReturn(false);
+        when(creditServiceClient.createOrder(any(), any())).thenReturn("{\"status\":\"CREATED\"}");
+
+        postOrder(ORDER_BODY_HEALER.replace("}", ",\"monthlyOfferRecurring\":false,\"yearlyOfferRecurring\":true}"))
+                .andExpect(status().isCreated());
+
+        org.mockito.ArgumentCaptor<String> sent = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(creditServiceClient).createOrder(sent.capture(), any());
+        org.assertj.core.api.Assertions.assertThat(sent.getValue())
+                .contains("\"monthlyOfferRecurring\":true")
+                .contains("\"yearlyOfferRecurring\":false");
+    }
+
+    @Test
+    void flagOff_topupIsRefused_andAFreeCycleOfAPaidPackageIsNot() throws Exception {
+        razorpayOffWithPackages();
+        postOrder("{\"topupPackId\":\"t1\",\"ownerType\":\"HEALER\",\"ownerId\":\"" + HEALER_ID + "\"}")
+                .andExpect(status().isForbidden());
+
+        when(creditServiceClient.getPackages(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenReturn("[{\"id\":\"p1\",\"price_paise\":0,\"prices\":["
+                        + "{\"billing_cycle\":\"MONTHLY\",\"price_paise\":0},"
+                        + "{\"billing_cycle\":\"YEARLY\",\"price_paise\":500000}]}]");
+        postOrder(ORDER_BODY_HEALER.replace("}", ",\"billingCycle\":\"YEARLY\"}")).andExpect(status().isForbidden());
+        postOrder(ORDER_BODY_HEALER).andExpect(status().isForbidden());
+        verify(creditServiceClient, never()).createOrder(any(), any());
+
+        when(creditServiceClient.createOrder(any(), any())).thenReturn("{\"status\":\"PAID\"}");
+        postOrder(ORDER_BODY_HEALER.replace("}", ",\"billingCycle\":\"MONTHLY\"}")).andExpect(status().isCreated());
+    }
+
+    private static final String ORDER_BODY_HEALER =
+            "{\"packageId\":\"p1\",\"ownerType\":\"HEALER\",\"ownerId\":\"" + HEALER_ID + "\"}";
+    private static final String ORDER_BODY_OTHER_HEALER =
+            "{\"packageId\":\"p1\",\"ownerType\":\"HEALER\",\"ownerId\":\"" + UUID.randomUUID() + "\"}";
+    private static final String ORDER_BODY_CLINIC =
+            "{\"packageId\":\"p1\",\"ownerType\":\"CLINIC\",\"ownerId\":\"" + UUID.randomUUID() + "\"}";
+    private static final String CONFIRM_BODY_HEALER =
+            "{\"ownerType\":\"HEALER\",\"ownerId\":\"" + HEALER_ID + "\",\"payment_id\":\"pay_1\",\"signature\":\"s\"}";
+    private static final String CONFIRM_BODY_CLINIC =
+            "{\"ownerType\":\"CLINIC\",\"ownerId\":\"" + UUID.randomUUID() + "\",\"payment_id\":\"pay_1\",\"signature\":\"s\"}";
+    private static final String CONFIRM_BODY_OTHER_HEALER =
+            "{\"ownerType\":\"HEALER\",\"ownerId\":\"" + UUID.randomUUID() + "\",\"payment_id\":\"pay_1\",\"signature\":\"s\"}";
+
+    private org.springframework.test.web.servlet.ResultActions postOrder(String body) throws Exception {
+        return mockMvc.perform(post("/api/credits/purchase/orders")
+                .header("X-Idempotency-Key", "idem-9")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .cookie(accessCookie()));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions postConfirm(String body) throws Exception {
+        return mockMvc.perform(post("/api/credits/purchase/orders/order_1/confirm")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .cookie(accessCookie()));
+    }
+
+    @Test
+    void createOrder_forwardsBodyAndIdempotencyKey_returns201WithUpstreamBody() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(creditServiceClient.createOrder(any(), any())).thenReturn("{\"status\":\"CREATED\",\"order_id\":\"order_1\"}");
+
+        postOrder(ORDER_BODY_HEALER)
+                .andExpect(status().isCreated())
+                .andExpect(content().json("{\"status\":\"CREATED\",\"order_id\":\"order_1\"}"));
+
+        verify(creditServiceClient).createOrder(
+                org.mockito.ArgumentMatchers.contains("\"packageId\":\"p1\""), org.mockito.ArgumentMatchers.eq("idem-9"));
+    }
+
+    @Test
+    void createOrder_upstream409_isForwardedWithStatusAndBody() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(creditServiceClient.createOrder(any(), any()))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "Already on the PRO plan"));
+
+        postOrder(ORDER_BODY_HEALER)
+                .andExpect(status().isConflict())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Already on the PRO plan")));
+    }
+
+    @Test
+    void createOrder_forAnotherHealersAccount_returns403AndNeverCallsUpstream() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+
+        postOrder(ORDER_BODY_OTHER_HEALER).andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).createOrder(any(), any());
+    }
+
+    @Test
+    void createOrder_clinicOwner_returns403AndNeverCallsUpstream() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+
+        postOrder(ORDER_BODY_CLINIC).andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).createOrder(any(), any());
+    }
+
+    @Test
+    void confirmOrder_clinicOwner_returns403AndNeverCallsUpstream() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+
+        postConfirm(CONFIRM_BODY_CLINIC).andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).confirmOrder(any(), any());
+    }
+
+    @Test
+    void createOrder_paidFreePackage_clearsExhaustedFlag() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(creditServiceClient.createOrder(any(), any())).thenReturn("{\"status\":\"PAID\"}");
+
+        postOrder(ORDER_BODY_HEALER).andExpect(status().isCreated());
+
+        verify(creditGateService).clearExhausted(HEALER_ID);
+    }
+
+    @Test
+    void createOrder_pendingOrder_doesNotClearExhaustedFlag() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(creditServiceClient.createOrder(any(), any())).thenReturn("{\"status\":\"CREATED\"}");
+
+        postOrder(ORDER_BODY_HEALER).andExpect(status().isCreated());
+
+        verify(creditGateService, never()).clearExhausted(any());
+    }
+
+    @Test
+    void confirmOrder_forwardsBody_returns200_andClearsExhaustedFlag() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(creditServiceClient.confirmOrder(any(), any())).thenReturn("{\"credits_added\":50}");
+
+        postConfirm(CONFIRM_BODY_HEALER)
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"credits_added\":50}"));
+
+        verify(creditServiceClient).confirmOrder("order_1", CONFIRM_BODY_HEALER);
+        verify(creditGateService).clearExhausted(HEALER_ID);
+    }
+
+    @Test
+    void confirmOrder_upstream409_isForwardedWithStatusAndBody() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(creditServiceClient.confirmOrder(any(), any()))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "Order already confirmed"));
+
+        postConfirm(CONFIRM_BODY_HEALER)
+                .andExpect(status().isConflict())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Order already confirmed")));
+    }
+
+    @Test
+    void confirmOrder_forAnotherHealersAccount_returns403AndNeverCallsUpstream() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+
+        postConfirm(CONFIRM_BODY_OTHER_HEALER).andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).confirmOrder(any(), any());
+    }
+
+    @Test
+    void orderRequestWithoutOwner_returns400() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+
+        postOrder("{\"packageId\":\"p1\"}").andExpect(status().isBadRequest());
     }
 
     @Test

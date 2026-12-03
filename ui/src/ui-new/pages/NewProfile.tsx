@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCreditAccount } from "../../hooks/useCreditAccount";
 import { planEndLine } from "../lib/planEnd";
 import { CreditHistoryCard } from "../components/CreditHistoryCard";
+import { AutoRenewCard } from "../../components/AutoRenewCard";
 import { HlSwitch } from "../components/Controls";
 import { useCaseReviewEnabled } from "../../hooks/useCaseReviewEnabled";
 import { AUTO_SUBMIT_LABEL, AUTO_SUBMIT_NOTE, NO_INSTRUCTOR_LINE } from "../../hooks/useHealerProfile";
@@ -190,6 +191,8 @@ export default function NewProfile({ page }: { page: ProfilePageState }) {
             )}
             <button type="button" className="btn btn-primary" onClick={page.openUpgrade}>Upgrade plan</button>
           </section>
+
+          <AutoRenewCard className="surface card" />
 
           <CreditHistoryCard />
 

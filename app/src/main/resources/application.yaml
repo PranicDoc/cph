@@ -187,6 +187,20 @@ features:
     ready-timeout-ms: ${HARNESS_FME_READY_TIMEOUT_MS:3000}
   case-review:
     default: false
+  # razorpay_checkout_enabled: without an FME key this default applies to everyone.
+  razorpay-checkout:
+    default: false
+  # On: the offer price is charged every period of that cycle. Off: the first period only.
+  monthly-offer-recurring:
+    default: false
+  yearly-offer-recurring:
+    default: false
+  subscription-autorenew:
+    default: false
+
+razorpay:
+  # Same value as in creditService and the Razorpay dashboard. Unset: the webhook refuses everything.
+  webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
 
 resilience4j:
   circuitbreaker:

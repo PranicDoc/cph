@@ -21,4 +21,8 @@ public interface ConsentRepository extends JpaRepository<Consent, UUID> {
      */
     Optional<Consent> findTopBySubjectIdAndConsentTypeAndWithdrawnAtIsNullOrderByPolicyVersionDesc(
             UUID subjectId, String consentType);
+
+    /** The same, but always the same row when a version was accepted more than once: the latest. */
+    Optional<Consent> findTopBySubjectIdAndConsentTypeAndWithdrawnAtIsNullOrderByPolicyVersionDescAcceptedAtDesc(
+            UUID subjectId, String consentType);
 }

@@ -1,10 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { toast } from "sonner";
 import api from "../../lib/axios";
 import { extractDetail } from "../../lib/utils";
 import type { ValidityUnit } from "../../lib/validity";
 
+export interface AdminPrice {
+  billing_cycle: "MONTHLY" | "YEARLY" | "ONE_TIME";
+  list_price_paise: number;
+  offer_price_paise: number | null;
+  credits: number;
+  offer_tag: string | null;
+  active: boolean;
+}
+
 export interface AdminPackage {
+  prices?: AdminPrice[];
   id: string;
   name: string;
   credits: number;
@@ -19,6 +30,7 @@ export interface AdminPackage {
 }
 
 export interface CreatePackagePayload {
+  prices?: AdminPrice[];
   name: string;
   credits: number;
   price_paise: number;
@@ -30,6 +42,7 @@ export interface CreatePackagePayload {
 }
 
 export interface UpdatePackagePayload {
+  prices?: AdminPrice[];
   name?: string;
   credits?: number;
   price_paise?: number;
@@ -51,10 +64,18 @@ export function useAdminPackages() {
 
 export function useCreatePackage() {
   const qc = useQueryClient();
+  // Retrying the same package reuses its key, so a lost response can't create it twice.
+  const attempt = useRef<{ body: string; key: string } | null>(null);
   return useMutation({
-    mutationFn: (payload: CreatePackagePayload) =>
-      api.post("/api/admin/credit/packages", payload).then((r) => r.data),
+    mutationFn: (payload: CreatePackagePayload) => {
+      const body = JSON.stringify(payload);
+      if (attempt.current?.body !== body) attempt.current = { body, key: crypto.randomUUID() };
+      return api
+        .post("/api/admin/credit/packages", payload, { headers: { "X-Idempotency-Key": attempt.current.key } })
+        .then((r) => r.data);
+    },
     onSuccess: () => {
+      attempt.current = null;
       qc.invalidateQueries({ queryKey: QK });
       toast.success("Saved");
     },
