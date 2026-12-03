@@ -1,0 +1,11 @@
+dependencies {
+	api project(':common')
+
+	api 'com.fasterxml.jackson.core:jackson-databind'
+	api 'com.pranicdoc:common-dtos'
+	api 'org.hibernate.orm:hibernate-envers'
+	api 'org.springframework.boot:spring-boot-starter-data-jpa'
+	api 'org.springframework.boot:spring-boot-starter-validation'
+
+	testImplementation 'org.springframework.boot:spring-boot-starter-web'
+}

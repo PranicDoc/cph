@@ -1,164 +1,116 @@
+// Shared build settings for every module. Versions are declared only here; modules list what they use.
 plugins {
-	id 'java'
-	id 'org.springframework.boot' version '3.3.5'
-	id 'io.spring.dependency-management' version '1.1.7'
+	id 'org.springframework.boot' version '3.3.5' apply false
+	id 'io.spring.dependency-management' version '1.1.7' apply false
 }
 
-group = 'com.pranicdoc'
-version = '0.0.1-SNAPSHOT'
+subprojects {
+	apply plugin: 'java-library'
+	apply plugin: 'io.spring.dependency-management'
 
-java {
-	toolchain {
-		languageVersion = JavaLanguageVersion.of(17)
-	}
-}
+	group = 'com.pranicdoc'
+	version = '0.0.1-SNAPSHOT'
 
-repositories {
-	mavenCentral()
-
-	maven {
-		url = uri("https://maven.pkg.github.com/PranicDoc/storage-sdk")
-
-		credentials {
-			username = project.findProperty("gpr.user")
-			password = project.findProperty("gpr.key")
+	java {
+		toolchain {
+			languageVersion = JavaLanguageVersion.of(17)
 		}
 	}
 
-	maven {
-		url = uri("https://maven.pkg.github.com/PranicDoc/common-dtos")
+	repositories {
+		mavenCentral()
 
-		credentials {
-			username = project.findProperty("gpr.user")
-			password = project.findProperty("gpr.key")
+		['storage-sdk', 'common-dtos'].each { repo ->
+			maven {
+				url = uri("https://maven.pkg.github.com/PranicDoc/${repo}")
+
+				credentials {
+					username = project.findProperty("gpr.user")
+					password = project.findProperty("gpr.key")
+				}
+			}
 		}
 	}
-}
 
-dependencies {
-	// --- Spring Boot starters ---
-	implementation 'org.springframework.boot:spring-boot-starter-actuator'
-	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-	implementation 'org.springframework.boot:spring-boot-starter-mail'
-	// HTML email templates. Core engine only (no thymeleaf-spring6): no MVC view resolver is wired.
-	implementation 'org.thymeleaf:thymeleaf'
-	implementation 'org.springframework.boot:spring-boot-starter-security'
-	implementation 'org.springframework.boot:spring-boot-starter-validation'
-	implementation 'org.springframework.boot:spring-boot-starter-web'
+	dependencyManagement {
+		imports {
+			mavenBom org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
+		}
+		// Only what the Spring Boot BOM does not manage.
+		dependencies {
+			dependency 'com.pranicdoc:common-dtos:0.1.11'
+			dependency 'com.pranicdoc:storage-sdk:1.0.1'
 
-	// --- Hibernate Envers (audit history) ---
-	implementation 'org.hibernate.orm:hibernate-envers'
+			dependencySet(group: 'io.jsonwebtoken', version: '0.12.6') {
+				entry 'jjwt-api'
+				entry 'jjwt-impl'
+				entry 'jjwt-jackson'
+			}
+			dependencySet(group: 'org.mapstruct', version: '1.6.3') {
+				entry 'mapstruct'
+				entry 'mapstruct-processor'
+			}
+			dependency 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
+			dependency 'com.github.f4b6a3:uuid-creator:6.0.0'
+			dependency 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.5.0'
+			// [ASSUMED — legitimacy checkpoint approved 2026-07-20; JDK17-split coordinates
+			// confirmed on Maven Central, traced to github.com/bucket4j/bucket4j via POM SCM]
+			dependencySet(group: 'com.bucket4j', version: '8.14.0') {
+				entry 'bucket4j_jdk17-core'
+				entry 'bucket4j_jdk17-lettuce'
+			}
+			// [ASSUMED — legitimacy checkpoint: current stable releases confirmed on Maven
+			// Central, traced to github.com/apache/poi and github.com/apache/commons-csv]
+			dependency 'org.apache.poi:poi-ooxml:5.5.1'
+			dependency 'org.apache.commons:commons-csv:1.14.1'
+			dependency 'io.github.resilience4j:resilience4j-spring-boot3:2.4.0'
+			// Coordinate verified on Harness FME Java SDK docs and Maven Central; 4.19.1 published 2026-10-29.
+			dependency 'io.split.client:java-client:4.19.1'
+			dependency 'com.googlecode.libphonenumber:libphonenumber:8.13.31'
+			dependency 'org.wiremock:wiremock-standalone:3.9.1'
+		}
+	}
 
-	// --- JWT ---
-	implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
-	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
-	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
+	dependencies {
+		compileOnly 'org.projectlombok:lombok'
+		annotationProcessor 'org.projectlombok:lombok'
 
-	// --- MapStruct (compile-time DTO mapping) ---
-	implementation 'org.mapstruct:mapstruct:1.6.3'
-	annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
+		testImplementation 'org.springframework.boot:spring-boot-starter-test'
+		testCompileOnly 'org.projectlombok:lombok'
+		testAnnotationProcessor 'org.projectlombok:lombok'
+		testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	}
 
-	// --- UUIDv7 ---
-	implementation 'com.github.f4b6a3:uuid-creator:6.0.0'
+	tasks.withType(JavaCompile).configureEach {
+		// -parameters: Spring reads unnamed @PathVariable/@RequestParam names from the class files. The Boot
+		// plugin adds it only to the module that applies it.
+		// Deprecated or unchecked use fails the build, so warnings can't pile up unnoticed.
+		// A deliberate use carries @SuppressWarnings with the reason next to it.
+		options.compilerArgs += ['-parameters', '-Xlint:deprecation,unchecked', '-Werror']
+	}
 
-	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+	tasks.withType(Test).configureEach {
+		useJUnitPlatform()
+		maxHeapSize = "512m"
+		maxParallelForks = 1
+	}
 
-	// --- OpenAPI / Swagger ---
-	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.5.0'
+	afterEvaluate {
+		if (configurations.annotationProcessor.dependencies.any { it.name == 'mapstruct-processor' }) {
+			tasks.named('compileJava') {
+				// MapStruct: a null source collection/map maps to an empty one, never null. Entities are built
+				// via Lombok builders, and passing null into a builder skips @Builder.Default, so without this a
+				// request that omits a list yields an entity whose list is null (NPE on a later add —
+				// new-session crash, 2026-11-11). Guarded by MapperNullCollectionsTest.
+				options.compilerArgs += [
+					'-Amapstruct.nullValueIterableMappingStrategy=RETURN_DEFAULT',
+					'-Amapstruct.nullValueMapMappingStrategy=RETURN_DEFAULT'
+				]
+			}
+		}
+	}
 
-	// --- Database ---
-	runtimeOnly 'org.postgresql:postgresql'
-	runtimeOnly 'com.mysql:mysql-connector-j'
-
-	// --- Flyway ---
-	implementation 'org.flywaydb:flyway-core'
-	runtimeOnly 'org.flywaydb:flyway-database-postgresql'
-
-	// --- Observability ---
-	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
-
-	// --- Lombok ---
-	compileOnly 'org.projectlombok:lombok'
-	annotationProcessor 'org.projectlombok:lombok'
-	// Lombok + MapStruct binding (ensures Lombok runs before MapStruct)
-	annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
-
-	// --- Kafka ---
-	implementation 'org.springframework.kafka:spring-kafka'
-
-	// --- Redis ---
-	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
-
-	// --- Bucket4j (Redis-backed rate limiting, INFRA-02/D-12) ---
-	// [ASSUMED — legitimacy checkpoint approved 2026-07-20; JDK17-split coordinates
-	// confirmed on Maven Central, traced to github.com/bucket4j/bucket4j via POM SCM]
-	implementation 'com.bucket4j:bucket4j_jdk17-core:8.14.0'
-	implementation 'com.bucket4j:bucket4j_jdk17-lettuce:8.14.0'
-
-	// --- Apache POI + Commons CSV (protocol catalog bulk import: xlsx/csv parsing) ---
-	// [ASSUMED — legitimacy checkpoint: current stable releases confirmed on Maven
-	// Central, traced to github.com/apache/poi and github.com/apache/commons-csv]
-	implementation 'org.apache.poi:poi-ooxml:5.5.1'
-	implementation 'org.apache.commons:commons-csv:1.14.1'
-
-	// --- Dev tools ---
-	developmentOnly 'org.springframework.boot:spring-boot-devtools'
-
-	// --- Test ---
-	testImplementation 'org.springframework.boot:spring-boot-starter-test'
-	testImplementation 'org.springframework.security:spring-security-test'
-	testCompileOnly 'org.projectlombok:lombok'
-	testAnnotationProcessor 'org.projectlombok:lombok'
-	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-	testRuntimeOnly 'com.h2database:h2'
-	testImplementation 'org.wiremock:wiremock-standalone:3.9.1'
-
-	// --- Resilience4j ---
-	implementation 'io.github.resilience4j:resilience4j-spring-boot3:2.4.0'
-
-	// --- Caffeine ---
-	implementation 'com.github.ben-manes.caffeine:caffeine'
-
-	// --- Storage Service ---
-	implementation 'com.pranicdoc:storage-sdk:1.0.1'
-
-	// --- Common DTOs ---
-	implementation 'com.pranicdoc:common-dtos:0.1.11'
-
-	// --- Harness Feature Management & Experimentation (Split-derived server-side SDK) ---
-	// Coordinate verified on Harness FME Java SDK docs and Maven Central; 4.19.1 published 2026-10-29.
-	implementation 'io.split.client:java-client:4.19.1'
-
-	// --- Lib Phone Number ---
-	implementation 'com.googlecode.libphonenumber:libphonenumber:8.13.31'
-
-	// --- Oauth2 ---
-	implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
-}
-
-// Deprecated or unchecked use fails the build, so warnings can't pile up unnoticed.
-// A deliberate use carries @SuppressWarnings with the reason next to it.
-tasks.withType(JavaCompile).configureEach {
-	options.compilerArgs += ['-Xlint:deprecation,unchecked', '-Werror']
-}
-
-tasks.named('compileJava') {
-	// MapStruct: a null source collection/map maps to an empty one, never null. Entities are built via
-	// Lombok builders, and passing null into a builder skips @Builder.Default, so without this a request
-	// that omits a list yields an entity whose list is null (NPE on a later add — new-session crash,
-	// 2026-11-11). Guarded by MapperNullCollectionsTest.
-	options.compilerArgs += [
-		'-Amapstruct.nullValueIterableMappingStrategy=RETURN_DEFAULT',
-		'-Amapstruct.nullValueMapMappingStrategy=RETURN_DEFAULT'
-	]
-}
-
-tasks.named('test') {
-	useJUnitPlatform()
-	maxHeapSize = "512m"
-	maxParallelForks = 1
-}
-
-configurations.all {
-	resolutionStrategy.cacheChangingModulesFor 0, 'seconds'
+	configurations.configureEach {
+		resolutionStrategy.cacheChangingModulesFor 0, 'seconds'
+	}
 }

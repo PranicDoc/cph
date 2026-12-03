@@ -1,0 +1,10 @@
+dependencies {
+	implementation project(':common')
+	implementation project(':domain')
+	implementation project(':payments')
+	implementation project(':patient')
+	implementation project(':healing')
+
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+}

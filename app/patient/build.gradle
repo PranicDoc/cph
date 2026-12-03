@@ -1,0 +1,15 @@
+dependencies {
+	implementation project(':common')
+	implementation project(':domain')
+	implementation project(':review')
+
+	implementation 'com.pranicdoc:storage-sdk'
+	implementation 'org.mapstruct:mapstruct'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+	annotationProcessor 'org.mapstruct:mapstruct-processor'
+	// Lombok + MapStruct binding (ensures Lombok runs before MapStruct)
+	annotationProcessor 'org.projectlombok:lombok-mapstruct-binding'
+}
