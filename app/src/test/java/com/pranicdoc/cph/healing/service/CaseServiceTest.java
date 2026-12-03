@@ -60,6 +60,7 @@ import static org.mockito.Mockito.*;
 class CaseServiceTest {
 
     @Mock private CaseRepository caseRepository;
+    @Mock private com.pranicdoc.cph.healing.service.impl.ProtocolSelectionResolver protocolResolver;
     @Mock private PatientRepository patientRepository;
     @Mock private SecurityContextUtil securityContextUtil;
     @Mock private DeclarationMapper declarationMapper;

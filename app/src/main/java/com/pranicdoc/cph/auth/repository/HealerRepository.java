@@ -47,6 +47,8 @@ public interface HealerRepository extends JpaRepository<Healer, UUID> {
     /** Active (non-deleted) healer accounts. */
     List<Healer> findByActiveTrue();
 
+    List<Healer> findByRoleAndActiveTrue(Role role);
+
     /**
      * Active, non-deleted HEALER accounts that currently hold no live role
      * assignment at all — the target set for the baseline "Practitioner"

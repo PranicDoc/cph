@@ -16,14 +16,18 @@ export interface SavedProtocol {
   pgNo?: number | null;
 }
 
-/** The selection as it is saved: each protocol with its own book and page. */
-export const toSavedProtocols = (selected: Protocol[]): SavedProtocol[] =>
-  selected.map((p) => ({
-    protocolId: isLegacyProtocol(p) ? null : p.id,
-    protocolName: p.name,
-    bookReference: p.sourceBook || null,
-    pgNo: p.pageNumber || null,
-  }));
+/** One picked protocol as sent in a save: the server fills in the name, book and page from the id. */
+export type ProtocolPick =
+  | { protocolId: string }
+  | { protocolName: string; bookReference: string | null; pgNo: number | null };
+
+/** The selection as it is sent: catalog ids, and an older protocol that has none by what is saved of it. */
+export const toProtocolPicks = (selected: Protocol[]): ProtocolPick[] =>
+  selected.map((p) =>
+    isLegacyProtocol(p)
+      ? { protocolName: p.name, bookReference: p.sourceBook || null, pgNo: p.pageNumber || null }
+      : { protocolId: p.id },
+  );
 
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
