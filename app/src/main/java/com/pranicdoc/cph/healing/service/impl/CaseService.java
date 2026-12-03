@@ -590,6 +590,7 @@ public class CaseService {
             }
         }
         HealingDetails existingDetails = entity.getHealingDetails();
+        String previousProtocolName = existingDetails == null ? null : existingDetails.getProtocolName();
         if (existingDetails == null) {
             HealingDetails newDetails = healingCaseMapper.toHealingDetails(caseUpdateRequest.healingDetails());
             newDetails.setHealingCase(entity);
@@ -609,6 +610,9 @@ public class CaseService {
                     existingDetails.getTreatmentSteps().add(step);
                 }
             }
+        }
+        if (caseUpdateRequest.healingDetails() != null) {
+            entity.getHealingDetails().recordProtocols(caseUpdateRequest.healingDetails().protocols(), previousProtocolName);
         }
         if (caseUpdateRequest.labFindings() != null || (labFindings != null && !labFindings.isEmpty())) {
             List<String> keys = caseUpdateRequest.labFindings() != null

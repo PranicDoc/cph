@@ -84,6 +84,8 @@ export type FieldConfig = {
   renderBadge?: (option: any) => React.ReactNode;
   renderOption?: (option: any, selected: boolean) => React.ReactNode;
   multiSelectPlaceholder?: string;
+  /** multiselect fields: a note shown once more than `max` are picked. Advice only; nothing is blocked. */
+  softLimit?: { max: number; message: string };
   validate?: (
     value: any,
     formValues: any,
@@ -290,6 +292,9 @@ export function DynamicField({
                 placeholder={fieldConfig.multiSelectPlaceholder ?? placeholder}
                 disabled={fieldConfig.readOnly}
               />
+              {fieldConfig.softLimit && (field.state.value?.length ?? 0) > fieldConfig.softLimit.max && (
+                <p role="status" className="mt-1.5 text-xs text-text-light">{fieldConfig.softLimit.message}</p>
+              )}
               <FieldError errors={field.state.meta.errors} />
             </div>
           );

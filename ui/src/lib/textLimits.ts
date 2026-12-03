@@ -16,6 +16,11 @@ export const TEXT_LIMITS = {
   interimFeedback: 400,
   /** Medical condition and healing details boxes. */
   mediumBox: 500,
+  /**
+   * The Marilltte protocol: about four lines, below the numbered protocol list in the healing details
+   * box. A typing limit only: the server keeps accepting mediumBox, so older, longer text still saves.
+   */
+  detailedProtocol: 260,
   /** The wide boxes on the medical history page. */
   historyBox: 600,
   finalFeedback: 1500,

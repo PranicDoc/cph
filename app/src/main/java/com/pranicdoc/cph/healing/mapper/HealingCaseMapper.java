@@ -44,6 +44,7 @@ public interface HealingCaseMapper {
 
     @Mapping(target = "healingCase", ignore = true)
     @Mapping(target = "treatmentSteps", source = "treatmentSteps")
+    @Mapping(target = "protocols", ignore = true) // HealingDetails.recordProtocols
     HealingDetails toHealingDetails(HealingDetailsRequest request);
 
     @AfterMapping
@@ -60,6 +61,7 @@ public interface HealingCaseMapper {
     }
 
     @Mapping(target = "treatmentSteps", ignore = true)
+    @Mapping(target = "protocols", ignore = true) // HealingDetails.recordProtocols
     void updateHealingDetails(HealingDetailsRequest healingDetailsRequest, @MappingTarget HealingDetails existingDetails);
     // A plain list copy, so the build's iterable RETURN_DEFAULT doesn't apply: default it explicitly.
     @Mapping(target = "targets", defaultExpression = "java(new java.util.ArrayList<>())")

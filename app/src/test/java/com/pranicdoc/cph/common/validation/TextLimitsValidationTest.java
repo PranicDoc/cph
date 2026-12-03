@@ -34,6 +34,15 @@ class TextLimitsValidationTest {
     }
 
     @Test
+    void theSelectedProtocolsHaveNoLengthLimit() {
+        var picked = new com.pranicdoc.cph.healing.model.SelectedProtocol(null, chars(2_000), chars(2_000), 1);
+        var details = new com.pranicdoc.cph.healing.dto.HealingDetailsRequest(
+                chars(20_000), null, null, List.of(), java.util.Collections.nCopies(40, picked));
+
+        assertThat(validator.validate(details)).isEmpty();
+    }
+
+    @Test
     void textAtTheLimitIsAccepted() {
         assertThat(validator.validate(caseUpdate(chars(TextLimits.SHORT_TEXT), List.of(), List.of()))).isEmpty();
         assertThat(validator.validate(new CaseClosureRequest(chars(TextLimits.CLOSURE_COMMENTS), false))).isEmpty();

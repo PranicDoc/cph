@@ -56,6 +56,7 @@ export interface MedicalSnapshot {
 }
 
 interface HealingDetails {
+  protocols?: import("./lib/protocolSelection").SavedProtocol[];
   protocolName: string;
   detailedProtocol?: string;
   bookReference: string;

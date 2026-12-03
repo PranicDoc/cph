@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { reconstructSelectedProtocols, isLegacyProtocol } from "./protocolSelection";
+import { reconstructSelectedProtocols, isLegacyProtocol, toSavedProtocols } from "./protocolSelection";
 import type { Protocol } from "../hooks/admin/useMasterData";
 
 const catalog: Protocol[] = [
@@ -54,5 +54,41 @@ describe("reconstructSelectedProtocols", () => {
 
   it("a real catalog protocol is never reported as legacy", () => {
     expect(isLegacyProtocol(catalog[0])).toBe(false);
+  });
+});
+
+describe("the saved protocol list", () => {
+  const both: Protocol[] = [
+    { id: "b1", name: "Headache", sourceBook: "The Ancient Science and Art of Pranic Healing", pageNumber: 12, protocolType: "PROTOCOL" },
+    { id: "a1", name: "Headache", sourceBook: "Advanced Pranic Healing", pageNumber: 90, protocolType: "PROTOCOL" },
+  ];
+  const old: Protocol = { id: "legacy:fever", name: "Fever", sourceBook: "", pageNumber: 0, protocolType: "PROTOCOL" };
+
+  it("saves each protocol with its own book and page, in the order picked", () => {
+    expect(toSavedProtocols([both[1], old])).toEqual([
+      { protocolId: "a1", protocolName: "Headache", bookReference: "Advanced Pranic Healing", pgNo: 90 },
+      { protocolId: null, protocolName: "Fever", bookReference: null, pgNo: null },
+    ]);
+  });
+
+  it("reopens exactly what was picked, even two of one name or a name with a comma", () => {
+    const comma = { protocolName: "Pain, lower back", protocolId: null };
+    const result = reconstructSelectedProtocols("ignored", both, [...toSavedProtocols([both[1], both[0]]), comma]);
+
+    expect(result.map((p) => p.id).slice(0, 2)).toEqual(["a1", "b1"]);
+    expect(result[2].name).toBe("Pain, lower back");
+    expect(isLegacyProtocol(result[2])).toBe(true);
+  });
+
+  it("finds a re-imported entry by name, book and page", () => {
+    const saved = [{ protocolId: "gone", protocolName: "headache", bookReference: "Advanced Pranic Healing", pgNo: 90 }];
+
+    expect(reconstructSelectedProtocols("", both, saved)[0].id).toBe("a1");
+  });
+
+  it("keeps the saved book and page while the catalog is still loading", () => {
+    const result = reconstructSelectedProtocols("Headache", [], toSavedProtocols([both[1]]));
+
+    expect(toSavedProtocols(result)).toEqual(toSavedProtocols([both[1]]));
   });
 });

@@ -28,7 +28,7 @@ public class HealerProtocolUnderstanding extends TenantEntity {
     @Column(name = "completion_date")
     private LocalDate completionDate;
 
-    @Column(name = "protocol_name")
+    @Column(name = "protocol_name", columnDefinition = "TEXT")
     private String protocolName;
 
     @Column(name = "cleansing_colors_json", columnDefinition = "TEXT")

@@ -5,13 +5,65 @@ const LEGACY_PREFIX = "legacy:";
 /** A stored protocol name that is not (or not yet) in the catalog, kept so it is not lost on edit. */
 export const isLegacyProtocol = (p: Pick<Protocol, "id">): boolean => p.id.startsWith(LEGACY_PREFIX);
 
+/** About how many protocols fit the healing details box on the case PDF. Advice only, never enforced. */
+export const PROTOCOLS_ON_PDF = 5;
+
+/** One picked protocol as saved on a case (`healingDetails.protocols`). */
+export interface SavedProtocol {
+  protocolId?: string | null;
+  protocolName: string;
+  bookReference?: string | null;
+  pgNo?: number | null;
+}
+
+/** The selection as it is saved: each protocol with its own book and page. */
+export const toSavedProtocols = (selected: Protocol[]): SavedProtocol[] =>
+  selected.map((p) => ({
+    protocolId: isLegacyProtocol(p) ? null : p.id,
+    protocolName: p.name,
+    bookReference: p.sourceBook || null,
+    pgNo: p.pageNumber || null,
+  }));
+
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /**
- * Rebuilds the protocol selection from the comma-joined `protocolName` stored on the case.
- * Names are matched to the catalog ignoring case and spacing. A name with no catalog entry
- * (older free-text protocols, or the catalog still loading) is kept as a "legacy" entry rather
- * than dropped: dropping it made the protocol look empty on edit and, on save, erased it.
+ * A saved protocol as a dropdown entry: the catalog entry it was picked from, else one with the same
+ * name, book and page, else the saved values themselves (catalog still loading, or entry removed).
  */
-export function reconstructSelectedProtocols(protocolNameCsv: string, catalog: Protocol[]): Protocol[] {
+function restore(saved: SavedProtocol, catalog: Protocol[], position: number): Protocol {
+  const found =
+    catalog.find((p) => p.id === saved.protocolId) ??
+    catalog.find(
+      (p) =>
+        sameText(p.name, saved.protocolName) &&
+        sameText(p.sourceBook, saved.bookReference ?? "") &&
+        p.pageNumber === saved.pgNo,
+    );
+  return (
+    found ?? {
+      id: saved.protocolId ?? `${LEGACY_PREFIX}${position}:${saved.protocolName.toLowerCase()}`,
+      name: saved.protocolName,
+      sourceBook: saved.bookReference ?? "",
+      pageNumber: saved.pgNo ?? 0,
+      protocolType: "PROTOCOL",
+    }
+  );
+}
+
+/**
+ * Rebuilds the protocol selection of a case. A case saved with a protocol list is read from it. Older
+ * cases only have the comma-joined `protocolName`: names are matched to the catalog ignoring case and
+ * spacing, and a name with no catalog entry (older free-text protocols, or the catalog still loading)
+ * is kept as a "legacy" entry rather than dropped: dropping it made the protocol look empty on edit
+ * and, on save, erased it.
+ */
+export function reconstructSelectedProtocols(
+  protocolNameCsv: string,
+  catalog: Protocol[],
+  saved?: SavedProtocol[] | null,
+): Protocol[] {
+  if (saved?.length) return saved.map((entry, position) => restore(entry, catalog, position));
   const usedIds = new Set<string>();
   const result: Protocol[] = [];
   // Several catalog protocols can share a name (same protocol in different books). The stored CSV

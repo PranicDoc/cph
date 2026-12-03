@@ -1,6 +1,7 @@
 // src/schemas/sessionSchema.ts
 import { createElement } from "react";
 import { TEXT_LIMITS } from "../../lib/textLimits";
+import { PROTOCOLS_ON_PDF } from "../../lib/protocolSelection";
 import { ProtocolOption } from "../../components/ProtocolOption";
 import { FormSchema } from "../../components/DynamicFormEngine";
 import type { Protocol } from "../../hooks/admin/useMasterData";
@@ -94,6 +95,10 @@ export function buildSessionSchema(protocols: Protocol[]): FormSchema {
           hasProtocol(formValues) ? undefined : PROTOCOL_REQUIRED,
         wrapperClassName: "col-span-1",
         multiSelectPlaceholder: "Select protocols...",
+        softLimit: {
+          max: PROTOCOLS_ON_PDF,
+          message: `About ${PROTOCOLS_ON_PDF} protocols fit the case PDF comfortably. More will print in smaller text.`,
+        },
         multiSelectOptions: protocols,
         getOptionKey: (p: Protocol) => p.id,
         getOptionLabel: (p: Protocol) => p.name,
@@ -102,7 +107,7 @@ export function buildSessionSchema(protocols: Protocol[]): FormSchema {
       },
       {
         name: "healingDetails.detailedProtocol",
-        maxLength: TEXT_LIMITS.mediumBox,
+        maxLength: TEXT_LIMITS.detailedProtocol,
         label: "Marilltte Protocol",
         type: "textarea",
         wrapperClassName: "row-span-2",
