@@ -45,11 +45,7 @@ public class ProtocolSelectionResolver {
                 continue;
             }
             ProtocolCatalog row = rows.get(pick.protocolId());
-            resolved.add(row != null ? of(row) : previous.stream()
-                    .filter(entry -> pick.protocolId().equals(entry.protocolId()))
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "A selected protocol is no longer available. Reload the page and pick it again.")));
+            resolved.add(row != null ? of(row) : unavailable(pick, previous));
         }
         return resolved;
     }
@@ -139,6 +135,23 @@ public class ProtocolSelectionResolver {
             if (row.getHealerId() == null || row.getHealerId().equals(healerId)) rows.put(row.getId(), row);
         }
         return rows;
+    }
+
+    /**
+     * A picked id the catalog does not offer this case. The values saved on the case stay; failing that, a
+     * client that also sent the name (an older screen) is saved as it sent it, without the link.
+     */
+    private static SelectedProtocol unavailable(SelectedProtocol pick, List<SelectedProtocol> previous) {
+        return previous.stream()
+                .filter(entry -> pick.protocolId().equals(entry.protocolId()))
+                .findFirst()
+                .orElseGet(() -> {
+                    if (pick.protocolName() == null || pick.protocolName().isBlank()) {
+                        throw new IllegalArgumentException(
+                                "A selected protocol is no longer available. Reload the page and pick it again.");
+                    }
+                    return new SelectedProtocol(null, pick.protocolName(), pick.bookReference(), pick.pgNo());
+                });
     }
 
     private static SelectedProtocol unlinked(SelectedProtocol pick, List<SelectedProtocol> previous) {

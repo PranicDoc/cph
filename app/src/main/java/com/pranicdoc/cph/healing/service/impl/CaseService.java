@@ -627,7 +627,8 @@ public class CaseService {
                     ? null
                     : protocolResolver.resolve(entity.getHealerId(), requested, previousProtocols);
             entity.getHealingDetails().recordProtocols(picked, previousProtocolName);
-            if (picked != null) protocolResolver.applyPageBoxes(entity, picked);
+            // With nothing picked, the page boxes are whatever the request carries.
+            if (picked != null && !picked.isEmpty()) protocolResolver.applyPageBoxes(entity, picked);
         }
         if (caseUpdateRequest.labFindings() != null || (labFindings != null && !labFindings.isEmpty())) {
             List<String> keys = caseUpdateRequest.labFindings() != null
