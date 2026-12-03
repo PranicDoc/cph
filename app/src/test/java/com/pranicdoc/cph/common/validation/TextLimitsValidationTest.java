@@ -34,6 +34,13 @@ class TextLimitsValidationTest {
     }
 
     @Test
+    void aLongListOfProtocolBooksIsAccepted() {
+        var books = new com.pranicdoc.cph.healing.dto.HealingDetailsRequest("Headache", chars(1200), null, List.of());
+
+        assertThat(validator.validate(books)).isEmpty();
+    }
+
+    @Test
     void textAtTheLimitIsAccepted() {
         assertThat(validator.validate(caseUpdate(chars(TextLimits.SHORT_TEXT), List.of(), List.of()))).isEmpty();
         assertThat(validator.validate(new CaseClosureRequest(chars(TextLimits.CLOSURE_COMMENTS), false))).isEmpty();

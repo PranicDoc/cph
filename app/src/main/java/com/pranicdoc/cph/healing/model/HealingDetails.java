@@ -27,7 +27,7 @@ public class HealingDetails extends BaseEntity {
     @Column(name = "protocol_name")
     private String protocolName;
 
-    @Column(name = "book_reference")
+    @Column(name = "book_reference", columnDefinition = "TEXT")
     private String bookReference;
 
     @Column(name = "detailed_protocol", columnDefinition = "TEXT")

@@ -76,18 +76,16 @@ describe("books of the selected protocols", () => {
     expect(protocolBooks([], "Basic book, p. 12")).toBe("");
   });
 
-  it("shortens long names rather than overrun the 255 characters the server accepts", () => {
-    const many = Array.from({ length: 9 }, () => both[0]);
-    const saved = protocolBooks(many);
-    expect(saved.length).toBeLessThanOrEqual(255);
-    expect(saved.split(nl)).toHaveLength(9);
-    expect(saved.split(nl)[8]).toMatch(/^The Ancient.*…$/);
+  it("saves every book name in full, however long the list", () => {
+    const saved = protocolBooks(Array.from({ length: 9 }, () => both[0]));
+    expect(saved.length).toBeGreaterThan(255);
+    expect(saved.split(nl)).toEqual(Array.from({ length: 9 }, () => both[0].sourceBook));
   });
 
   it("reopens each protocol in the book it was saved with", () => {
     const ids = (books?: string) => reconstructSelectedProtocols("Headache", both, books).map((p) => p.id);
     expect(ids("Advanced Pranic Healing")).toEqual(["a1"]);
-    expect(ids("The Ancient Sci…")).toEqual(["b1"]);
+    expect(ids("The Ancient Science and Art of Pranic Healing")).toEqual(["b1"]);
     expect(ids("some old note")).toEqual(["b1"]);
     expect(ids(undefined)).toEqual(["b1"]);
     expect(
