@@ -8,43 +8,73 @@ export const isLegacyProtocol = (p: Pick<Protocol, "id">): boolean => p.id.start
 /** About how many protocols fit the healing details box on the case PDF. Advice only, never enforced. */
 export const PROTOCOLS_ON_PDF = 5;
 
-const isSavedBook = (book: string, saved: string | undefined): boolean =>
-  !!saved && book.trim().toLowerCase() === saved.toLowerCase();
+/** One picked protocol as saved on a case (`healingDetails.protocols`). */
+export interface SavedProtocol {
+  protocolId?: string | null;
+  protocolName: string;
+  bookReference?: string | null;
+  pgNo?: number | null;
+}
+
+/** The selection as it is saved: each protocol with its own book and page. */
+export const toSavedProtocols = (selected: Protocol[]): SavedProtocol[] =>
+  selected.map((p) => ({
+    protocolId: isLegacyProtocol(p) ? null : p.id,
+    protocolName: p.name,
+    bookReference: p.sourceBook || null,
+    pgNo: p.pageNumber || null,
+  }));
+
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
- * What is stored as the case's `bookReference`: each selected protocol's book on its own line, in the
- * order of the names, for the case PDF. Names are stored in full. With only older free-text protocols
- * there is no book to record, so `previous` is kept.
+ * A saved protocol as a dropdown entry: the catalog entry it was picked from, else one with the same
+ * name, book and page, else the saved values themselves (catalog still loading, or entry removed).
  */
-export function protocolBooks(selected: Protocol[], previous = ""): string {
-  const books = selected.map((p) => (p.sourceBook ?? "").trim());
-  if (books.length === 0) return "";
-  return books.every((book) => !book) ? previous : books.join("\n");
+function restore(saved: SavedProtocol, catalog: Protocol[], position: number): Protocol {
+  const found =
+    catalog.find((p) => p.id === saved.protocolId) ??
+    catalog.find(
+      (p) =>
+        sameText(p.name, saved.protocolName) &&
+        sameText(p.sourceBook, saved.bookReference ?? "") &&
+        p.pageNumber === saved.pgNo,
+    );
+  return (
+    found ?? {
+      id: saved.protocolId ?? `${LEGACY_PREFIX}${position}:${saved.protocolName.toLowerCase()}`,
+      name: saved.protocolName,
+      sourceBook: saved.bookReference ?? "",
+      pageNumber: saved.pgNo ?? 0,
+      protocolType: "PROTOCOL",
+    }
+  );
 }
 
 /**
- * Rebuilds the protocol selection from the comma-joined `protocolName` stored on the case.
- * Names are matched to the catalog ignoring case and spacing. A name with no catalog entry
- * (older free-text protocols, or the catalog still loading) is kept as a "legacy" entry rather
- * than dropped: dropping it made the protocol look empty on edit and, on save, erased it.
+ * Rebuilds the protocol selection of a case. A case saved with a protocol list is read from it. Older
+ * cases only have the comma-joined `protocolName`: names are matched to the catalog ignoring case and
+ * spacing, and a name with no catalog entry (older free-text protocols, or the catalog still loading)
+ * is kept as a "legacy" entry rather than dropped: dropping it made the protocol look empty on edit
+ * and, on save, erased it.
  */
 export function reconstructSelectedProtocols(
   protocolNameCsv: string,
   catalog: Protocol[],
-  savedBooks?: string,
+  saved?: SavedProtocol[] | null,
 ): Protocol[] {
+  if (saved?.length) return saved.map((entry, position) => restore(entry, catalog, position));
   const usedIds = new Set<string>();
   const result: Protocol[] = [];
-  const books = (savedBooks ?? "").split("\n").map((book) => book.trim());
-  const names = (protocolNameCsv ?? "").split(",").map((raw) => raw.trim()).filter(Boolean);
-  // Several catalog protocols can share a name (same protocol in different books). Each takes the
-  // entry in the book saved for it, else (older cases) the next unused entry of that name.
+  // Several catalog protocols can share a name (same protocol in different books). The stored CSV
+  // only has names, so each repeat of a name takes the next unused catalog entry of that name.
   // A repeat with no catalog entry left (or a repeated legacy name) is a true duplicate and dropped.
-  for (const [index, name] of names.entries()) {
+  for (const raw of (protocolNameCsv ?? "").split(",")) {
+    const name = raw.trim();
+    if (!name) continue;
     const key = name.toLowerCase();
     const sameName = catalog.filter((p) => p.name.trim().toLowerCase() === key);
-    const unused = sameName.filter((p) => !usedIds.has(p.id));
-    const match = unused.find((p) => isSavedBook(p.sourceBook, books[index])) ?? unused[0];
+    const match = sameName.find((p) => !usedIds.has(p.id));
     if (!match && sameName.length > 0) continue; // every catalog entry of this name is already selected
     const entry: Protocol = match ?? {
       id: LEGACY_PREFIX + key,

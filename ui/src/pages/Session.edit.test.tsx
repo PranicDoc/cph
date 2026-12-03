@@ -265,9 +265,9 @@ describe("Session: protocol books for the case PDF", () => {
     ];
   });
 
-  const withProtocols = (protocolName: string, bookReference: string) => ({
+  const withProtocols = (protocolName: string, protocols?: unknown[]) => ({
     ...caseWithStatus("CLOSED"),
-    healingDetails: { protocolName, bookReference, detailedProtocol: "", treatmentSteps: [] },
+    healingDetails: { protocolName, bookReference: "", detailedProtocol: "", treatmentSteps: [], protocols },
   });
 
   async function editAndSave(data: unknown) {
@@ -282,17 +282,18 @@ describe("Session: protocol books for the case PDF", () => {
     return { noted, payload: await lastPatchPayload() };
   }
 
-  it("saves the book of the protocol that was picked, not another of the same name", async () => {
-    const { payload, noted } = await editAndSave(withProtocols("Headache", "Advanced Pranic Healing"));
+  it("saves the picked protocol with its own book and page, not another of the same name", async () => {
+    const picked = { protocolId: "advanced", protocolName: "Headache", bookReference: "Advanced Pranic Healing", pgNo: 90 };
+    const { payload, noted } = await editAndSave(withProtocols("Headache", [picked]));
 
-    expect((payload.healingDetails as { bookReference: string }).bookReference).toBe("Advanced Pranic Healing");
+    expect((payload.healingDetails as { protocols: unknown[] }).protocols).toEqual([picked]);
     expect(payload.advancedBookPg).toBe("90");
     expect(noted).toBe(false);
   });
 
   it("notes that more than five protocols print smaller, and still saves them all", async () => {
     const names = ["Fever", "Cough", "Cold", "Stress", "Anxiety", "Insomnia"];
-    const { payload, noted } = await editAndSave(withProtocols(names.join(", "), ""));
+    const { payload, noted } = await editAndSave(withProtocols(names.join(", ")));
 
     expect(noted).toBe(true);
     expect((payload.healingDetails as { protocolName: string }).protocolName).toBe(names.join(", "));

@@ -34,10 +34,12 @@ class TextLimitsValidationTest {
     }
 
     @Test
-    void theProtocolBooksHaveNoLengthLimit() {
-        var books = new com.pranicdoc.cph.healing.dto.HealingDetailsRequest("Headache", chars(20_000), null, List.of());
+    void theSelectedProtocolsHaveNoLengthLimit() {
+        var picked = new com.pranicdoc.cph.healing.model.SelectedProtocol(null, chars(2_000), chars(2_000), 1);
+        var details = new com.pranicdoc.cph.healing.dto.HealingDetailsRequest(
+                chars(20_000), null, null, List.of(), java.util.Collections.nCopies(40, picked));
 
-        assertThat(validator.validate(books)).isEmpty();
+        assertThat(validator.validate(details)).isEmpty();
     }
 
     @Test
