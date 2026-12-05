@@ -40,6 +40,9 @@ class CaseServiceOwnershipTest {
     @Mock private SecurityContextUtil securityContextUtil;
     @Mock private ObjectMapper objectMapper;
 
+    @Mock
+    private com.pranicdoc.cph.common.security.RecordAccess recordAccess;
+
     @InjectMocks
     private CaseService caseService;
 

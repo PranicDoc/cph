@@ -94,6 +94,9 @@ class CaseServiceTest {
     @Mock
     private com.pranicdoc.cph.review.service.ReviewDismissalService reviewDismissalService;
 
+    @Mock
+    private com.pranicdoc.cph.common.security.RecordAccess recordAccess;
+
     @InjectMocks
     private CaseService caseService;
 
@@ -929,8 +932,18 @@ class CaseServiceTest {
         org.junit.jupiter.api.Assertions.assertEquals(java.time.LocalDate.of(2026, 5, 4), closure.getClosureDate());
     }
 
+    /** A download is reached through the case the file belongs to. */
+    private void aPdfOfSomeCase(String fileUrl) {
+        UUID caseId = UUID.randomUUID();
+        when(pdfJobRepository.findFirstByFileUrl(fileUrl)).thenReturn(java.util.Optional.of(
+                com.pranicdoc.cph.healing.model.PdfJobEntity.builder().healingCaseId(caseId).fileUrl(fileUrl).build()));
+        when(caseRepository.findById(caseId))
+                .thenReturn(java.util.Optional.of(com.pranicdoc.cph.healing.model.HealingCase.builder().build()));
+    }
+
     @Test
     void downloadFile_returnsTheBytesFromTheStorageReader() {
+        aPdfOfSomeCase("pdf/a.pdf");
         when(storageObjectReader.read("pdf/a.pdf")).thenReturn(new byte[]{7});
 
         assertArrayEquals(new byte[]{7}, caseService.downloadFile("pdf/a.pdf"));
@@ -938,6 +951,7 @@ class CaseServiceTest {
 
     @Test
     void downloadFile_aNon200FromStorage_isNotFound() {
+        aPdfOfSomeCase("pdf/a.pdf");
         when(storageObjectReader.read("pdf/a.pdf"))
                 .thenThrow(com.pranicdoc.cph.common.http.StorageReadException.notOk(404));
 
@@ -947,6 +961,8 @@ class CaseServiceTest {
 
     @Test
     void downloadFile_anIoErrorOrInterrupt_isAnIllegalStateWithTheOldMessages() {
+        aPdfOfSomeCase("pdf/io.pdf");
+        aPdfOfSomeCase("pdf/int.pdf");
         when(storageObjectReader.read("pdf/io.pdf"))
                 .thenThrow(com.pranicdoc.cph.common.http.StorageReadException.io(new java.io.IOException("x")));
         when(storageObjectReader.read("pdf/int.pdf"))

@@ -80,6 +80,9 @@ class SessionServiceTest {
     @Mock
     private com.pranicdoc.cph.review.service.ReviewDismissalService reviewDismissalService;
 
+    @Mock
+    private com.pranicdoc.cph.common.security.RecordAccess recordAccess;
+
     @InjectMocks
     private SessionService sessionService;
 

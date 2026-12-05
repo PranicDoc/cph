@@ -1,5 +1,6 @@
 package com.pranicdoc.cph.healing.service.impl;
 
+import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import com.pranicdoc.cph.common.audit.Auditable;
 import com.pranicdoc.cph.common.enums.CaseStatus;
 import com.pranicdoc.cph.common.enums.FeedbackSource;
@@ -58,6 +59,7 @@ public class FeedbackService {
      */
     @Auditable(action = "SAVE_SYMPTOM_FEEDBACK")
     public void saveSymptomFeedback(UUID caseId, List<SymptomFeedbackRequest> requests) {
+        requireFeedbackAccess(caseId);
         HealingSession session = sessionService.findLatestByCaseIdOrThrow(caseId);
         saveSymptoms(session, requests, session.getSessionDate(), FeedbackSource.WHATSAPP);
         feedbackLinkRepository.markUsedBySessionId(caseId, LinkStatus.USED, LinkStatus.ACTIVE);
@@ -67,6 +69,7 @@ public class FeedbackService {
     /** WhatsApp path: the patient's interim or final comment on the case's latest session. */
     @Auditable(action = "SAVE_QUALITATIVE_FEEDBACK")
     public void saveQualitativeFeedback(UUID caseId, QualitativeFeedbackRequest request) {
+        requireFeedbackAccess(caseId);
         HealingSession session = sessionService.findLatestByCaseIdOrThrow(caseId);
         rejectSecond(caseId, session, request.feedbackType());
         rejectOverLimit(request.feedbackType(), request.feedbackText());
@@ -125,6 +128,15 @@ public class FeedbackService {
         return new CaseFeedbackResponse(interims,
                 finalFeedback.map(QualitativeFeedback::getFeedbackText).orElse(null),
                 finalFeedback.map(QualitativeFeedback::getHealingDate).orElse(null));
+    }
+
+    /** A feedback link reaches only the case it was sent for; a healer only their own case. */
+    private void requireFeedbackAccess(UUID caseId) {
+        if (!"PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
+            caseService.loadOwned(caseId);
+        } else if (!caseId.equals(securityContextUtil.getCurrentCaseId())) {
+            throw new ResourceNotFoundException("HealingCase", caseId);
+        }
     }
 
     private HealingCase ownedCase(UUID caseId) {

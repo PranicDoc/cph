@@ -26,6 +26,7 @@ import com.pranicdoc.cph.common.http.StorageReadException;
 import com.pranicdoc.cph.common.security.CookieUtil;
 import com.pranicdoc.cph.common.security.JwtAuthFilter;
 import com.pranicdoc.cph.common.security.JwtService;
+import com.pranicdoc.cph.common.security.RecordAccess;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.common.util.TransactionService;
 import com.pranicdoc.cph.payments.service.CreditGateService;
@@ -69,6 +70,8 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 @Slf4j
@@ -81,6 +84,7 @@ public class CaseService {
     private final HealerRepository healerRepository;
     private final PatientRepository patientRepository;
     private final SecurityContextUtil securityContextUtil;
+    private final RecordAccess recordAccess;
     private final DeclarationMapper declarationMapper;
     private final HealingCaseMapper healingCaseMapper;
     private final CphCaseMapper cphCaseMapper;
@@ -119,6 +123,7 @@ public class CaseService {
     public CaseResponse create(CaseCreateRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         Patient patient = patientRepository.findById(request.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", request.patientId()));
+        requireMayOpenCaseFor(patient);
         try {
             return createCase(patient, request, httpRequest, httpResponse);
         } catch (RuntimeException e) {
@@ -133,6 +138,19 @@ public class CaseService {
                 }
             }
             throw e;
+        }
+    }
+
+    /** A healer opens cases for their own patients; a registration link only the first case of its healer's patient. */
+    private void requireMayOpenCaseFor(Patient patient) {
+        if (!"PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
+            recordAccess.requireOwner(patient.getHealerId(), "Patient", patient.getId());
+            return;
+        }
+        boolean anotherHealers = patient.getHealerId() != null
+                && !patient.getHealerId().equals(securityContextUtil.getCurrentHealerIdOrNull());
+        if (anotherHealers || caseRepository.existsByPatientId(patient.getId())) {
+            throw new ResourceNotFoundException("Patient", patient.getId());
         }
     }
 
@@ -203,7 +221,7 @@ public class CaseService {
      */
     @Transactional(readOnly = true)
     public CaseResponse getByIdForSelfService(UUID id) {
-        HealingCase entity = findOrThrow(id);
+        HealingCase entity = loadUnlocked(id);
         String role = securityContextUtil.getCurrentRole();
         if (!"PATIENT".equalsIgnoreCase(role)) {
             throw new AccessDeniedException("Not authorized to view this case");
@@ -220,6 +238,8 @@ public class CaseService {
 
     @Transactional(readOnly = true)
     public PageResponse<CaseResponse> getByPatientId(UUID patientId, Pageable pageable) {
+        patientRepository.findById(patientId).ifPresent(patient ->
+                recordAccess.requireOwner(patient.getHealerId(), "Patient", patientId));
         return PageResponse.from(
                 caseRepository.findByPatientId(patientId, pageable).map(this::toResponse));
     }
@@ -270,7 +290,7 @@ public class CaseService {
     @Auditable(action = "GET_SYMPTOMS_FOR_FEEDBACK")
     @Transactional(readOnly = true)
     public PageResponse<SymptomFeedbackDTO> getSymptomsForFeedback(UUID caseId, Pageable pageable) {
-        HealingCase healingCase = findOrThrow(caseId);
+        HealingCase healingCase = loadUnlocked(caseId);
         String role = securityContextUtil.getCurrentRole();
         if ("PATIENT".equalsIgnoreCase(role)) {
             UUID tokenCaseId = securityContextUtil.getCurrentCaseId();
@@ -418,6 +438,7 @@ public class CaseService {
         caseRepository.lockRow(id);
         HealingCase healingCase = caseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HealingCase", id));
+        recordAccess.requireOwner(healingCase.getHealerId(), "HealingCase", id);
         healingCase.softDelete();
         caseRepository.save(healingCase);
     }
@@ -433,6 +454,19 @@ public class CaseService {
 
     /** Loads a case for use; a healer cannot use a case until it is unlocked (see {@link #unlock}). */
     public HealingCase findOrThrow(UUID id) {
+        return requireUnlocked(loadOwned(id));
+    }
+
+    /** The caller's case, locked or not: for reads that do not use it. */
+    public HealingCase loadOwned(UUID id) {
+        HealingCase healingCase = caseRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("HealingCase", id));
+        recordAccess.requireOwner(healingCase.getHealerId(), "HealingCase", id);
+        return healingCase;
+    }
+
+    /** For the patient routes, which compare the link's claims with the case themselves. */
+    private HealingCase loadUnlocked(UUID id) {
         return requireUnlocked(caseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HealingCase", id)));
     }
@@ -455,8 +489,7 @@ public class CaseService {
     @Auditable(action = "UNLOCK_CASE")
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public CaseResponse unlock(UUID caseId) {
-        HealingCase healingCase = caseRepository.findById(caseId)
-                .orElseThrow(() -> new ResourceNotFoundException("HealingCase", caseId));
+        HealingCase healingCase = loadOwned(caseId);
         if (healingCase.getStatus() == CaseStatus.LOCKED) {
             UUID healerId = securityContextUtil.getCurrentHealerId();
             if (creditGateService.isExhausted(healerId)) {
@@ -489,6 +522,7 @@ public class CaseService {
         if (healingCase == null) {
             throw new ResourceNotFoundException("HealingCase", id);
         }
+        recordAccess.requireOwner(healingCase.getHealerId(), "HealingCase", id);
         return requireUnlocked(healingCase);
     }
 
@@ -518,6 +552,36 @@ public class CaseService {
                         .toList(),
                 healingCase.getClosure()
         );
+    }
+
+    private static final Pattern LAB_FINDING_KEY = Pattern.compile("lab-findings/([0-9a-fA-F-]{36})/[^/]+");
+
+    /** The case whose folder a lab finding key sits in, or null for any other key. */
+    private static UUID labFindingCaseId(String key) {
+        Matcher matcher = LAB_FINDING_KEY.matcher(key);
+        return matcher.matches() ? UUID.fromString(matcher.group(1)) : null;
+    }
+
+    /** The files a save keeps must already be on the case or in its folder: a key is how a file is read. */
+    private void requireOwnLabFindings(HealingCase healingCase, List<String> keys) {
+        if (keys == null) return;
+        List<String> present = parseLabFindingKeys(healingCase.getLabFindings());
+        if (!keys.stream().allMatch(key -> present.contains(key)
+                || healingCase.getId().equals(labFindingCaseId(key)))) {
+            throw new IllegalArgumentException("A lab finding does not belong to this case");
+        }
+    }
+
+    /** A stored file is reached through its case: one of its lab findings, or its generated PDF. */
+    private void requireFileAccess(String fileUrl) {
+        UUID caseId = labFindingCaseId(fileUrl);
+        if (caseId == null) {
+            caseId = pdfJobRepository.findFirstByFileUrl(fileUrl).map(PdfJobEntity::getHealingCaseId)
+                    .orElseThrow(() -> new ResourceNotFoundException("File", fileUrl));
+        }
+        HealingCase healingCase = caseRepository.findById(caseId)
+                .orElseThrow(() -> new ResourceNotFoundException("File", fileUrl));
+        recordAccess.requireOwner(healingCase.getHealerId(), "File", fileUrl);
     }
 
     private List<String> parseLabFindingKeys(String labFindings) {
@@ -577,6 +641,7 @@ public class CaseService {
                 throw new AccessDeniedException("Case does not belong to you");
             }
         }
+        requireOwnLabFindings(entity, caseUpdateRequest.labFindings());
         healingCaseMapper.toEntity(caseUpdateRequest, entity);
         ChiefComplaintRules.apply(entity, complaintRows);
         // The complaint as one block of text ("problem since 3 months" per line) for readers of the old field.
@@ -704,6 +769,7 @@ public class CaseService {
     @Auditable(action = "DOWNLOAD_PDF_FILE")
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public byte[] downloadFile(String fileUrl) {
+        requireFileAccess(fileUrl);
         try {
             return storageObjectReader.read(fileUrl);
         } catch (StorageReadException e) {
@@ -721,6 +787,7 @@ public class CaseService {
     @Auditable(action = "DOWNLOAD_PDF")
     @Transactional
     public PreSignedUrlResponse getPreSignedDownloadUrl(String fileUrl) {
+        requireFileAccess(fileUrl);
         return new PreSignedUrlResponse(
                 storageService.generatePresignedDownloadUrl(fileUrl).toString(),
                 Instant.now().plus(Duration.ofMinutes(10))
@@ -741,9 +808,7 @@ public class CaseService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public JobAckResponse postMessageToGeneratePdf(UUID healingCaseId) {
         self.getObject().validateCaseExists(healingCaseId);
-        HealingCase healingCase = caseRepository.findById(healingCaseId)
-                .map(this::requireUnlocked)
-                .orElseThrow(() -> new ResourceNotFoundException("HealingCase", healingCaseId));
+        HealingCase healingCase = findOrThrow(healingCaseId);
         // A case paid for when it was unlocked gets its PDFs free. Cases from before unlocking
         // existed still pay once, on their first PDF.
         if (healingCase.getCreditChargedAt() == null) {

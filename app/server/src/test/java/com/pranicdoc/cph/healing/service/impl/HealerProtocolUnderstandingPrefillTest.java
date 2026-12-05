@@ -76,7 +76,7 @@ class HealerProtocolUnderstandingPrefillTest {
         service = new HealerProtocolUnderstandingService(caseRepository, hpuRepository, pranaColorCatalogRepository,
                 sessionRepository, protocolCatalogRepository, protocolChakraRepository, protocolChakraColorRepository,
                 chakraCatalogRepository, new ObjectMapper(), null,
-                org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
+                org.mockito.Mockito.mock(com.pranicdoc.cph.common.security.RecordAccess.class), org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
         healingCase.setId(caseId);
         healingCase.setHealerId(healerId);
         lenient().when(caseRepository.findById(caseId)).thenReturn(Optional.of(healingCase));
