@@ -31,6 +31,13 @@ public interface PatientRepository extends JpaRepository<Patient, UUID> {
            "LOWER(p.lastName) LIKE LOWER(CONCAT('%', :query, '%'))")
     Page<Patient> searchByName(@Param("query") String query, Pageable pageable);
 
+    /** {@link #searchByName} among one healer's patients. */
+    @Query("SELECT p FROM Patient p WHERE p.healerId = :healerId AND (" +
+           "LOWER(p.firstName) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
+           "LOWER(p.lastName) LIKE LOWER(CONCAT('%', :query, '%')))")
+    Page<Patient> searchByNameForHealer(@Param("healerId") UUID healerId, @Param("query") String query,
+                                        Pageable pageable);
+
     @Query("""
         SELECT new com.pranicdoc.cph.patient.dto.PatientCaseResponse(
             p.id,

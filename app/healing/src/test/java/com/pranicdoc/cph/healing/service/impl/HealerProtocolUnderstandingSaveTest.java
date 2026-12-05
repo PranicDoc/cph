@@ -71,7 +71,7 @@ class HealerProtocolUnderstandingSaveTest {
         HealerProtocolUnderstandingService service = new HealerProtocolUnderstandingService(
                 caseRepository, hpuRepository, pranaColorCatalogRepository, sessionRepository, protocolCatalogRepository,
                 protocolChakraRepository, protocolChakraColorRepository, chakraCatalogRepository, new ObjectMapper(), null,
-                org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
+                org.mockito.Mockito.mock(com.pranicdoc.cph.common.security.RecordAccess.class), org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
 
         service.saveFromHealerSelection(caseId, new HealerProtocolUnderstandingRequest(List.of(
                 new ChakraColorSelection("Solar Plexus",
@@ -106,7 +106,7 @@ class HealerProtocolUnderstandingSaveTest {
         HealerProtocolUnderstandingService service = new HealerProtocolUnderstandingService(
                 caseRepository, hpuRepository, pranaColorCatalogRepository, sessionRepository, protocolCatalogRepository,
                 protocolChakraRepository, protocolChakraColorRepository, chakraCatalogRepository, new ObjectMapper(), null,
-                org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
+                org.mockito.Mockito.mock(com.pranicdoc.cph.common.security.RecordAccess.class), org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
 
         service.saveFromHealerSelection(caseId, new HealerProtocolUnderstandingRequest(List.of()));
 
@@ -134,7 +134,7 @@ class HealerProtocolUnderstandingSaveTest {
         HealerProtocolUnderstandingService service = new HealerProtocolUnderstandingService(
                 caseRepository, hpuRepository, pranaColorCatalogRepository, sessionRepository, protocolCatalogRepository,
                 protocolChakraRepository, protocolChakraColorRepository, chakraCatalogRepository, new ObjectMapper(), null,
-                org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
+                org.mockito.Mockito.mock(com.pranicdoc.cph.common.security.RecordAccess.class), org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
 
         service.saveFromHealerSelection(caseId, new HealerProtocolUnderstandingRequest(List.of(
                 new ChakraColorSelection("Crown", List.of(), List.of(), "  Headache  "),
@@ -156,7 +156,7 @@ class HealerProtocolUnderstandingSaveTest {
         HealerProtocolUnderstandingService service = new HealerProtocolUnderstandingService(
                 caseRepository, hpuRepository, pranaColorCatalogRepository, sessionRepository, protocolCatalogRepository,
                 protocolChakraRepository, protocolChakraColorRepository, chakraCatalogRepository, new ObjectMapper(), null,
-                org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
+                org.mockito.Mockito.mock(com.pranicdoc.cph.common.security.RecordAccess.class), org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
 
         assertTrue(service.deserializeReasons(null).isEmpty());
     }
@@ -237,7 +237,7 @@ class HealerProtocolUnderstandingSaveTest {
         return new HealerProtocolUnderstandingService(
                 caseRepository, hpuRepository, pranaColorCatalogRepository, sessionRepository, protocolCatalogRepository,
                 protocolChakraRepository, protocolChakraColorRepository, chakraCatalogRepository, new ObjectMapper(), null,
-                org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
+                org.mockito.Mockito.mock(com.pranicdoc.cph.common.security.RecordAccess.class), org.mockito.Mockito.mock(com.pranicdoc.cph.review.service.ReviewDismissalService.class));
     }
 
     private static PranaColorCatalog color(String code, String name, ColorUsageType category) {

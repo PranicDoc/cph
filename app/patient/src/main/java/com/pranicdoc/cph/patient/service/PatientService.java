@@ -135,9 +135,10 @@ public class PatientService {
 
     @Transactional(readOnly = true)
     public PageResponse<PatientResponse> search(String query, Pageable pageable) {
-        Page<PatientResponse> page = patientRepository.searchByName(query, pageable)
-                .map(this::toResponse);
-        return PageResponse.from(page);
+        Page<Patient> found = "SUPADM".equals(securityContextUtil.getCurrentRole())
+                ? patientRepository.searchByName(query, pageable)
+                : patientRepository.searchByNameForHealer(securityContextUtil.getCurrentHealerId(), query, pageable);
+        return PageResponse.from(found.map(this::toResponse));
     }
 
     @Auditable(action = "DELETE_PATIENT")
