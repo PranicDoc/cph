@@ -28,6 +28,7 @@ import com.pranicdoc.cph.healing.repository.SessionRepository;
 import com.pranicdoc.cph.notification.entity.FeedbackLink;
 import com.pranicdoc.cph.notification.repository.FeedbackLinkRepository;
 import com.pranicdoc.cph.payments.CreditServiceClient;
+import com.pranicdoc.cph.patient.model.RegistrationLink;
 import com.pranicdoc.cph.patient.repository.RegistrationLinkRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -114,6 +115,10 @@ public class AuthService {
         if (uuid == null || uuid.isBlank()) {
             throw new IllegalArgumentException("Invalid UUID");
         }
+        // The healer is the one who made the link, never the one the caller names.
+        RegistrationLink link = registrationLinkRepository.findById(uuid)
+                .orElseThrow(() -> new TokenExpiredException("Invalid or expired link"));
+        UUID owner = linkOwner(link, healerId);
         Instant now = Instant.now();
         int activated = registrationLinkRepository.consume(uuid, now);
         if (activated == 0) {
@@ -122,9 +127,30 @@ public class AuthService {
                     .orElseThrow(() -> new TokenExpiredException("Invalid or expired link"));
         }
         // Embed reg UUID in token so CaseService can identify and consume the link on case creation
-        String selfRegToken = jwtService.generateSelfRegToken(healerId, uuid);
+        String selfRegToken = jwtService.generateSelfRegToken(owner.toString(), uuid);
         cookieUtil.setSelfRegSessionCookie(response, selfRegToken);
         return ApiResponse.of(PATIENT);
+    }
+
+    /**
+     * The healer a registration link belongs to. A link made before the healer was recorded has none and falls
+     * back to the id in its URL; those links expire within 48 hours of this release, after which the fallback
+     * can go.
+     */
+    private UUID linkOwner(RegistrationLink link, String requested) {
+        UUID asked = null;
+        if (requested != null && !requested.isBlank()) {
+            try {
+                asked = UUID.fromString(requested);
+            } catch (IllegalArgumentException e) {
+                throw new TokenExpiredException("Invalid or expired link");
+            }
+        }
+        UUID owner = link.getHealerId() != null ? link.getHealerId() : asked;
+        if (owner == null || (asked != null && !asked.equals(owner))) {
+            throw new TokenExpiredException("Invalid or expired link");
+        }
+        return owner;
     }
 
     public void clearPatientSession(HttpServletResponse response) {

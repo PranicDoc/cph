@@ -15,7 +15,9 @@ import com.pranicdoc.cph.healing.repository.PdfJobRepository;
 import com.pranicdoc.cph.healing.repository.SessionRepository;
 import com.pranicdoc.cph.patient.dto.PatientCreateRequest;
 import com.pranicdoc.cph.patient.model.Patient;
+import com.pranicdoc.cph.patient.model.RegistrationLink;
 import com.pranicdoc.cph.patient.repository.PatientRepository;
+import com.pranicdoc.cph.patient.repository.RegistrationLinkRepository;
 import com.pranicdoc.cph.rbac.service.RolePermissionLookupService;
 import com.pranicdoc.cph.support.TestRedisConfig;
 import com.pranicdoc.storage.service.StorageService;
@@ -66,6 +68,7 @@ class TenantIsolationHttpTest {
     @Autowired private CaseRepository cases;
     @Autowired private SessionRepository sessions;
     @Autowired private PdfJobRepository pdfJobs;
+    @Autowired private RegistrationLinkRepository registrationLinks;
 
     private UUID owner;
     private UUID stranger;
@@ -310,5 +313,56 @@ class TenantIsolationHttpTest {
 
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(400);
         assertThat(cases.findById(theirs).orElseThrow().getLabFindings()).isNull();
+    }
+
+    private String newLink(UUID healerId) {
+        RegistrationLink link = new RegistrationLink();
+        link.setUuid(UUID.randomUUID().toString());
+        link.setStatus(RegistrationLink.Status.ACTIVE);
+        link.setExpiresAt(Instant.now().plusSeconds(3600));
+        link.setHealerId(healerId);
+        return registrationLinks.saveAndFlush(link).getUuid();
+    }
+
+    /** Opens the link as a patient would and returns the healer the session was given, or null when refused. */
+    private UUID openLink(String uuid, UUID named) throws Exception {
+        String body = "{\"uuid\":\"" + uuid + "\"" + (named == null ? "" : ",\"healerId\":\"" + named + "\"") + "}";
+        var response = mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/init-session")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse();
+        Cookie session = response.getCookie("accessToken");
+        if (response.getStatus() != 200) {
+            assertThat(session).as("a refused link gets no session").isNull();
+            return null;
+        }
+        return jwtService.extractHealerId(session.getValue());
+    }
+
+    @Test
+    void aLinkGivesTheSessionToTheHealerWhoMadeIt() throws Exception {
+        assertThat(openLink(newLink(owner), owner)).isEqualTo(owner);
+        assertThat(openLink(newLink(owner), null)).isEqualTo(owner);
+    }
+
+    @Test
+    void aLinkCannotBeUsedToReachAnotherHealer() throws Exception {
+        String uuid = newLink(owner);
+
+        assertThat(openLink(uuid, stranger)).isNull();
+        assertThat(openLink(uuid, owner)).as("the refusal does not spend the link").isEqualTo(owner);
+    }
+
+    @Test
+    void aLinkMadeBeforeTheHealerWasRecordedStillWorksFromItsAddress() throws Exception {
+        assertThat(openLink(newLink(null), owner)).isEqualTo(owner);
+        assertThat(openLink(newLink(null), null)).isNull();
+    }
+
+    @Test
+    void aHealerGeneratesALinkThatRemembersThem() throws Exception {
+        Answer made = send(healerLogin(owner), HttpMethod.GET, "/api/v1/patients/generate-link", null);
+        assertThat(made.status()).as(made.body()).isEqualTo(200);
+        String uuid = made.body().replaceFirst(".*/self-register/[^/]+/([^\"]+)\".*", "$1");
+
+        assertThat(registrationLinks.findById(uuid).orElseThrow().getHealerId()).isEqualTo(owner);
     }
 }
