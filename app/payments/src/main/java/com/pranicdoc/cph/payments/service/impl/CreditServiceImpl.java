@@ -75,7 +75,7 @@ public class CreditServiceImpl implements CreditService {
         }
     )
     public String purchase(String requestBody, @Nullable String idempotencyKey) {
-        assertPurchaseAllowed(assertCallerOwnsAccount(requestBody));
+        assertLegacyPurchaseAllowed(assertCallerOwnsAccount(requestBody));
         String result = creditServiceRestClient.purchase(requestBody, idempotencyKey);
         creditGateService.clearExhausted(securityContextUtil.getCurrentHealerId());
         return result;
@@ -168,6 +168,21 @@ public class CreditServiceImpl implements CreditService {
                 || !isFree(body.path("packageId").asText(""), body.path("billingCycle").asText(""))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Online payment is not available for your account yet");
+        }
+    }
+
+    /**
+     * The legacy direct purchase charges nothing. With razorpay_checkout_enabled off it is today's
+     * plan purchase and takes any package; with the flag on, paying goes through checkout, so only
+     * free packages may be taken here.
+     */
+    private void assertLegacyPurchaseAllowed(JsonNode body) {
+        if (!featureFlags.razorpayCheckoutEnabled()) {
+            return;
+        }
+        if (body.hasNonNull("topupPackId")
+                || !isFree(body.path("packageId").asText(""), body.path("billingCycle").asText(""))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Paid plans are bought through checkout");
         }
     }
 

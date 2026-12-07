@@ -10,6 +10,7 @@ import com.pranicdoc.cph.notification.service.NotificationSender;
 import com.pranicdoc.cph.payments.CreditServiceClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpMethod;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -24,10 +25,11 @@ import java.util.Map;
 /**
  * Emails subscribers about stopped or failed auto-renewals. A notice is acknowledged only after its
  * email went out, so a failure is retried on the next run (an email can repeat if the acknowledgement
- * itself is lost).
+ * itself is lost). Runs only with subscription.notices.enabled=true (off by default).
  */
 @Slf4j
 @Component
+@ConditionalOnProperty(name = "subscription.notices.enabled", havingValue = "true")
 public class SubscriptionNoticeJob {
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)

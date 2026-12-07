@@ -239,6 +239,19 @@ class TenantIsolationHttpTest {
         urls.add("/api/v1/patients?status=ACTIVE");
         urls.add("/api/v1/cases/pdfs");
         urls.add("/api/v1/dashboard/summary");
+        // Payment routes added with auto-renew and coupons.
+        urls.add("/api/credits/subscriptions/current");
+        urls.add("/api/admin/credit/coupons");
+        List<Write> writes = new ArrayList<>(recordWrites());
+        String buyer = "{\"packageId\":\"" + UUID.randomUUID() + "\",\"ownerType\":\"HEALER\",\"ownerId\":\""
+                + owner + "\"}";
+        writes.add(new Write(HttpMethod.POST, "/api/credits/purchase", buyer));
+        writes.add(new Write(HttpMethod.POST, "/api/credits/purchase/orders", buyer));
+        writes.add(new Write(HttpMethod.POST, "/api/credits/coupons/quote",
+                "{\"code\":\"X\",\"packageId\":\"" + UUID.randomUUID() + "\"}"));
+        writes.add(new Write(HttpMethod.POST, "/api/credits/subscriptions",
+                "{\"packageId\":\"" + UUID.randomUUID() + "\",\"billingCycle\":\"YEARLY\"}"));
+        writes.add(new Write(HttpMethod.POST, "/api/credits/subscriptions/cancel", "{}"));
         List<String> open = new ArrayList<>();
         // Even a link of the healer who owns the records.
         for (String url : urls) {
@@ -247,7 +260,7 @@ class TenantIsolationHttpTest {
                 open.add(url + " -> " + answer.status());
             }
         }
-        for (Write write : recordWrites()) {
+        for (Write write : writes) {
             Answer answer = send(registrationLink(owner), write.method(), write.url(), write.json());
             if (answer.status() != 403 && answer.status() != 404) {
                 open.add(write.method() + " " + write.url() + " -> " + answer.status());

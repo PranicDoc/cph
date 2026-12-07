@@ -83,9 +83,9 @@ class CreditServiceImplCacheEvictionTest {
             return mock(HealerRepository.class);
         }
 
-        private static com.pranicdoc.cph.common.feature.FeatureFlags razorpayOn() {
+        private static com.pranicdoc.cph.common.feature.FeatureFlags checkoutOff() {
             var flags = org.mockito.Mockito.mock(com.pranicdoc.cph.common.feature.FeatureFlags.class);
-            org.mockito.Mockito.when(flags.razorpayCheckoutEnabled()).thenReturn(true);
+            org.mockito.Mockito.when(flags.razorpayCheckoutEnabled()).thenReturn(false); // today: legacy purchase takes any plan
             return flags;
         }
 
@@ -95,7 +95,7 @@ class CreditServiceImplCacheEvictionTest {
                                              HealerRepository healerRepository) {
             return new CreditServiceImpl(securityContextUtil, creditServiceClient, healerRepository,
                     org.mockito.Mockito.mock(com.pranicdoc.cph.payments.service.CreditGateService.class),
-                    razorpayOn());
+                    checkoutOff());
         }
     }
 

@@ -47,6 +47,7 @@ class SubscriptionProxyServiceTest {
     void signedInWithAutoRenew() {
         when(security.getCurrentHealerId()).thenReturn(healerId);
         when(flags.autoRenewEnabled()).thenReturn(true);
+        when(flags.razorpayCheckoutEnabled()).thenReturn(true);
         when(flags.monthlyOfferRecurring()).thenReturn(true);
     }
 
@@ -60,6 +61,15 @@ class SubscriptionProxyServiceTest {
         Consent consent = Consent.builder().policyVersion(version).acceptedAt(Instant.parse("2026-11-30T10:00:00Z")).build();
         when(consents.findTopBySubjectIdAndConsentTypeAndWithdrawnAtIsNullOrderByPolicyVersionDescAcceptedAtDesc(
                 healerId, "AUTO_RENEWAL_TERMS")).thenReturn(Optional.of(consent));
+    }
+
+    @Test
+    void couponQuoteIsRefusedWhileCheckoutIsOff() {
+        when(flags.razorpayCheckoutEnabled()).thenReturn(false);
+
+        assertThatThrownBy(() -> service.quoteCoupon(new CouponQuoteCommand("SAVE10", UUID.randomUUID(), "YEARLY")))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("403");
+        verify(client, never()).exchange(any(), anyString(), any(), any());
     }
 
     @Test

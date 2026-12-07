@@ -300,14 +300,13 @@ public class AdminCreditController {
             @RequestBody String body,
             @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey) {
         enforceOwnerAccess(ownerType, ownerId);
-        // An adjustment adds or removes credits, so a retry without a key would apply it twice.
-        if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST, "Missing X-Idempotency-Key header");
-        }
+        // A key, when sent, lets creditService drop a retried adjustment. It is not required, so
+        // today's admin screen (which sends none) keeps working.
         String result = creditServiceRestClient.post()
                 .uri("/credits/adjust")
-                .header("X-Idempotency-Key", idempotencyKey)
+                .headers(h -> {
+                    if (idempotencyKey != null && !idempotencyKey.isBlank()) h.set("X-Idempotency-Key", idempotencyKey);
+                })
                 .body(body)
                 .retrieve()
                 .onStatus(org.springframework.http.HttpStatusCode::isError, (req, resp) -> {

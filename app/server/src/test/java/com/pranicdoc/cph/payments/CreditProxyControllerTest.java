@@ -171,6 +171,7 @@ class CreditProxyControllerTest {
     void purchase_returns200WithPurchaseResponse() throws Exception {
         authenticateAsSupadm();
         when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(featureFlags.razorpayCheckoutEnabled()).thenReturn(false);
         String requestBody = ORDER_BODY_HEALER;
 
         mockMvc.perform(post("/api/credits/purchase")
@@ -218,12 +219,62 @@ class CreditProxyControllerTest {
         verify(creditServiceClient, never()).createOrder(any(), any());
     }
 
+    // Flag off is today's production: the legacy direct purchase takes paid plans too (no payment is
+    // collected anywhere yet). This deliberately replaces the PR's flagOff_legacyPaidPurchase_returns403.
     @Test
-    void flagOff_legacyPaidPurchase_returns403() throws Exception {
+    void flagOff_legacyPaidPurchase_isForwardedAsToday() throws Exception {
         razorpayOffWithPackages();
 
         mockMvc.perform(post("/api/credits/purchase").contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER_BODY_HEALER).header("X-Idempotency-Key", "k1").cookie(accessCookie()))
+                .andExpect(status().isOk());
+
+        verify(creditServiceClient).purchase(any(), org.mockito.ArgumentMatchers.eq("k1"));
+        verify(creditServiceClient, never()).getPackages(any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    private void razorpayOnWithPackages() {
+        razorpayOffWithPackages();
+        when(featureFlags.razorpayCheckoutEnabled()).thenReturn(true);
+    }
+
+    // Flag on: paying goes through checkout, so the legacy route must not hand out a paid plan for free.
+    @Test
+    void flagOn_legacyPaidPurchase_returns403() throws Exception {
+        razorpayOnWithPackages();
+
+        mockMvc.perform(post("/api/credits/purchase").contentType(MediaType.APPLICATION_JSON)
                         .content(ORDER_BODY_HEALER).cookie(accessCookie()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/credits/purchase").contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER_BODY_HEALER.replace("\"p1\"", "\"nope\"")).cookie(accessCookie()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/credits/purchase").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"topupPackId\":\"t1\",\"ownerType\":\"HEALER\",\"ownerId\":\"" + HEALER_ID + "\"}")
+                        .cookie(accessCookie()))
+                .andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).purchase(any(), any());
+    }
+
+    @Test
+    void flagOn_legacyFreePurchase_isAllowed() throws Exception {
+        razorpayOnWithPackages();
+
+        mockMvc.perform(post("/api/credits/purchase").contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER_BODY_HEALER.replace("\"p1\"", "\"trial\"")).cookie(accessCookie()))
+                .andExpect(status().isOk());
+
+        verify(creditServiceClient).purchase(any(), any());
+    }
+
+    @Test
+    void flagOff_legacyPurchaseForAnotherHealersAccount_returns403() throws Exception {
+        razorpayOffWithPackages();
+
+        mockMvc.perform(post("/api/credits/purchase").contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER_BODY_OTHER_HEALER).cookie(accessCookie()))
                 .andExpect(status().isForbidden());
 
         verify(creditServiceClient, never()).purchase(any(), any());

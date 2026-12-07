@@ -42,6 +42,9 @@ public class SubscriptionProxyService {
     private final Map<UUID, long[]> quoteWindows = new ConcurrentHashMap<>();
 
     public String quoteCoupon(CouponQuoteCommand command) {
+        if (!featureFlags.razorpayCheckoutEnabled()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Coupons are not available for your account yet");
+        }
         UUID healerId = securityContext.getCurrentHealerId();
         limitQuotes(healerId);
         Map<String, Object> body = forHealer(healerId);
