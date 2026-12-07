@@ -183,8 +183,7 @@ describe("Session: saving case details", () => {
 
     expect(api.patch).toHaveBeenCalled();
     const payload = await lastPatchPayload();
-    expect(payload.advancedBookPg).toBe("77");
-    expect((payload.healingDetails as { protocolName: string }).protocolName).toBe("Headache");
+    expect((payload.healingDetails as { protocols: unknown[] }).protocols).toEqual([{ protocolId: "p-headache" }]);
   });
 
   it("keeps the protocol's book page after editing is cancelled and started again", async () => {
@@ -204,7 +203,8 @@ describe("Session: saving case details", () => {
     await user.click(screen.getByRole("button", { name: /edit session/i }));
     await save(user);
 
-    expect((await lastPatchPayload()).advancedBookPg).toBe("77");
+    const again = await lastPatchPayload();
+    expect((again.healingDetails as { protocols: unknown[] }).protocols).toEqual([{ protocolId: "p-headache" }]);
   });
 
   it("Save stores the details and returns to the view, which offers the next step", async () => {
@@ -253,5 +253,51 @@ describe("splitClosureComments", () => {
 
   it("leaves comments without a protocol line untouched", () => {
     expect(splitClosureComments("Fully healed")).toEqual({ protocolNames: "", comments: "Fully healed" });
+  });
+});
+
+describe("Session: protocol books for the case PDF", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    catalog.protocols = [
+      { id: "basic", name: "Headache", sourceBook: "The Ancient Science and Art of Pranic Healing", pageNumber: 12, protocolType: "PROTOCOL" },
+      { id: "advanced", name: "Headache", sourceBook: "Advanced Pranic Healing", pageNumber: 90, protocolType: "PROTOCOL" },
+    ];
+  });
+
+  const withProtocols = (protocolName: string, protocols?: unknown[]) => ({
+    ...caseWithStatus("CLOSED"),
+    healingDetails: { protocolName, bookReference: "", detailedProtocol: "", treatmentSteps: [], protocols },
+  });
+
+  async function editAndSave(data: unknown) {
+    const user = userEvent.setup();
+    (api.get as Mock).mockResolvedValue({ data });
+    (api.patch as Mock).mockResolvedValue({ data });
+    renderSession();
+    await user.click(await screen.findByRole("button", { name: /edit session/i }));
+    // Read before saving: saving leaves the form, which removes the note with it.
+    const noted = screen.queryByText(/protocols fit the case PDF/i) !== null;
+    await save(user);
+    return { noted, payload: await lastPatchPayload() };
+  }
+
+  it("sends the id of the picked protocol and leaves names and page numbers to the server", async () => {
+    const picked = { protocolId: "advanced", protocolName: "Headache", bookReference: "Advanced Pranic Healing", pgNo: 90 };
+    const { payload, noted } = await editAndSave(withProtocols("Headache", [picked]));
+
+    expect((payload.healingDetails as { protocols: unknown[] }).protocols).toEqual([{ protocolId: "advanced" }]);
+    expect(payload.healingDetails).not.toHaveProperty("protocolName");
+    expect(payload).not.toHaveProperty("advancedBookPg");
+    expect(noted).toBe(false);
+  });
+
+  it("notes that more than five protocols print smaller, and still saves them all", async () => {
+    const names = ["Fever", "Cough", "Cold", "Stress", "Anxiety", "Insomnia"];
+    const { payload, noted } = await editAndSave(withProtocols(names.join(", ")));
+
+    expect(noted).toBe(true);
+    const sent = (payload.healingDetails as { protocols: { protocolName: string }[] }).protocols;
+    expect(sent.map((p) => p.protocolName)).toEqual(names);
   });
 });

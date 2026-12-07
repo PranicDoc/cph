@@ -13,6 +13,9 @@ import { findColorInCategory, hasColorCategory, type ColorCategory } from "@/lib
  */
 export function useProtocolUnderstanding(healingCaseId: string) {
   const [rows, setRows] = useState<HPUTable[]>([]);
+  // The scanned chakras, highest priority first. There is no field for it: it is the order the
+  // selections are saved and returned in.
+  const [priority, setPriority] = useState<string[]>([]);
   // Saving must not run before the saved selections (and scanned chakras) have loaded: saving the
   // still-empty table would overwrite what the healer filled in earlier.
   const [loading, setLoading] = useState(true);
@@ -66,6 +69,11 @@ export function useProtocolUnderstanding(healingCaseId: string) {
           };
         });
         setRows(tableData);
+        const saved = existingSelections.map((selection) => selection.chakra);
+        setPriority([
+          ...saved.filter((chakra) => data.includes(chakra)),
+          ...data.filter((chakra: string) => !saved.includes(chakra)),
+        ]);
         setSavedChakras(data.filter((chakraName: string) => existingByChakra.has(chakraName)));
         setReady(true);
       } catch (err) {
@@ -88,7 +96,10 @@ export function useProtocolUnderstanding(healingCaseId: string) {
   const save = useMutation({
     mutationFn: (selections?: HPUTable[]) =>
       api.post(`/api/v1/cases/${healingCaseId}/protocol-understanding`, {
-        chakraSelections: selections ?? rows,
+        // Highest priority first: the server takes this order as the priority.
+        chakraSelections: [...(selections ?? rows)].sort(
+          (a, b) => priority.indexOf(a.chakra) - priority.indexOf(b.chakra)
+        ),
       }),
     onSuccess: (_res, selections) => {
       const sent = (selections ?? rows).map((row) => row.chakra);
@@ -113,7 +124,7 @@ export function useProtocolUnderstanding(healingCaseId: string) {
     []
   );
 
-  return { rows, ready, loading, savedChakras, updateRow, save };
+  return { rows, ready, loading, savedChakras, updateRow, save, priority, setPriority };
 }
 
 /** The prana colors each protocol-understanding column offers, with their properties and swatches. */

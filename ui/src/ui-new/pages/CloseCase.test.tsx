@@ -163,13 +163,15 @@ describe("CloseCase page", () => {
     expect(screen.getByRole("button", { name: "Solar Plexus" })).toBeInTheDocument(); // the "back" button
   });
 
-  it("after the last chakra goes to Wrap up", async () => {
+  it("after the last chakra goes to Priority order, then Wrap up", async () => {
     const user = userEvent.setup();
     renderPage();
 
     await user.click(await within(await screen.findByRole("navigation", { name: "Close case steps" })).findByRole("button", { name: /Spleen/ }));
     await user.type(screen.getByLabelText(/Why did you work on this chakra/), "Sluggish");
-    await user.click(screen.getByRole("button", { name: "Save and next: Wrap up" }));
+    await user.click(screen.getByRole("button", { name: "Save and next: Priority order" }));
+    await waitFor(() => expect(panelTitle()).toHaveTextContent("Priority order"));
+    await user.click(screen.getByRole("button", { name: "Next: Wrap up" }));
 
     expect(mPost).toHaveBeenCalledWith("/api/v1/cases/c1/protocol-understanding", {
       chakraSelections: [solarPlexus, { chakra: "Spleen", energisingColors: [], cleansingColors: [], reason: "Sluggish" }],
@@ -179,7 +181,7 @@ describe("CloseCase page", () => {
     expect(screen.getByLabelText("Comments")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Healing will continue" })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByText("2 of 2 chakras done")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Spleen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Priority order" })).toBeInTheDocument(); // the "back" button
   });
 
   it("selecting an item in the list opens it without saving", async () => {
@@ -494,6 +496,107 @@ describe("CloseCase page", () => {
     renderPage();
     await user.click(await screen.findByRole("button", { name: "Add or change cleansing colours" }));
     expect(document.querySelector(".hl-cc-panel")?.contains(screen.getByRole("dialog", { name: "Cleansing colours" }))).toBe(false);
+  });
+
+  describe("priority order", () => {
+    const spleen = { chakra: "Spleen", energisingColors: [], cleansingColors: [], reason: "Sluggish" };
+    const both = [solarPlexus, spleen];
+    /** Both chakras filled in, saved with Spleen first. */
+    const ordered = () => renderPage({ selections: [spleen, solarPlexus] });
+    const openPriority = async (user: ReturnType<typeof userEvent.setup>) => {
+      await screen.findByText("2 of 2 done");
+      await user.click(within(list()).getByRole("button", { name: /Priority order/ }));
+    };
+    const box = (name: string) => screen.getByRole("textbox", { name: `Priority number for ${name}` });
+    const makeFirst = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.clear(box("Solar Plexus"));
+      await user.type(box("Solar Plexus"), "1{Enter}");
+      await user.click(screen.getByRole("button", { name: "Swap with Spleen" }));
+    };
+
+    it("sits between the last chakra and Wrap up, showing the saved order", async () => {
+      const user = userEvent.setup();
+      ordered();
+      await screen.findByText("2 of 2 done");
+      expect(within(list()).getAllByRole("button").map((b) => b.querySelector(".hl-cc-name")?.textContent))
+        .toEqual(["Solar Plexus", "Spleen", "Priority order", "Wrap up"]);
+
+      await user.click(within(list()).getByRole("button", { name: /Spleen/ }));
+      await user.click(screen.getByRole("button", { name: "Next: Priority order" }));
+
+      expect(panelTitle()).toHaveTextContent("Priority order");
+      expect(box("Spleen")).toHaveValue("1");
+      expect(screen.getByRole("button", { name: "Next: Wrap up" })).toBeInTheDocument();
+      expect(mPost).not.toHaveBeenCalled();
+    });
+
+    it("is left out for a single chakra", async () => {
+      renderPage({ chakras: ["Solar Plexus"] });
+      await screen.findByText("1 of 1 done");
+      expect(within(list()).queryByRole("button", { name: /Priority order/ })).not.toBeInTheDocument();
+    });
+
+    it("saves a reorder on its own, in the new order, and goes to Wrap up", async () => {
+      const user = userEvent.setup();
+      ordered();
+      await openPriority(user);
+      await makeFirst(user);
+      expect(screen.getByText("Order not saved yet")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Save and next: Wrap up" }));
+
+      expect(mPost).toHaveBeenCalledWith("/api/v1/cases/c1/protocol-understanding", { chakraSelections: both });
+      await waitFor(() => expect(panelTitle()).toHaveTextContent("Wrap up"));
+      expect(screen.queryByText("Order not saved yet")).not.toBeInTheDocument();
+    });
+
+    it("asks before leaving with only the order changed", async () => {
+      const user = userEvent.setup();
+      const { router } = ordered();
+      await openPriority(user);
+      await makeFirst(user);
+
+      await user.click(screen.getByRole("button", { name: "Back to session" }));
+
+      const dialog = await screen.findByRole("dialog", { name: "Chakras not saved yet" });
+      await user.click(within(dialog).getByRole("button", { name: "Save and leave" }));
+      await waitFor(() => expect(router.state.location.pathname).toBe("/session/c1"));
+      expect(mPost.mock.calls[0][1]).toEqual({ chakraSelections: both });
+    });
+
+    it("blocks Next, saving and Close case while numbers clash, even from another step", async () => {
+      const user = userEvent.setup();
+      ordered();
+      await openPriority(user);
+      await user.clear(box("Solar Plexus"));
+      await user.type(box("Solar Plexus"), "1{Enter}");
+
+      expect(screen.getByRole("button", { name: "Next: Wrap up" })).toBeDisabled();
+      await waitFor(() => expect(closeButtons()[0]).toBeEnabled());
+      await user.click(closeButtons()[0]);
+      expect(toast.error).toHaveBeenCalledWith("Fix the priority order numbers before closing the case");
+
+      await user.click(within(list()).getByRole("button", { name: /Spleen/ }));
+      await user.type(screen.getByLabelText(/Why did you work on this chakra/), "!");
+      await user.click(screen.getByRole("button", { name: "Next: Priority order" }));
+      expect(mPost).not.toHaveBeenCalled();
+      // The clash is still there to fix.
+      expect(screen.getByRole("button", { name: "Swap with Spleen" })).toBeInTheDocument();
+    });
+
+    it("Close case sends the chakras in priority order", async () => {
+      const user = userEvent.setup();
+      const { router } = ordered();
+      await screen.findByText("2 of 2 done");
+      await waitFor(() => expect(closeButtons()[0]).toBeEnabled());
+
+      await user.click(closeButtons()[0]);
+
+      await waitFor(() => expect(router.state.location.pathname).toBe("/session/c1"));
+      expect(mPost).toHaveBeenNthCalledWith(1, "/api/v1/cases/c1/protocol-understanding", {
+        chakraSelections: [spleen, solarPlexus],
+      });
+    });
   });
 
   describe("saving in batches", () => {

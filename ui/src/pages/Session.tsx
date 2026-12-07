@@ -13,7 +13,7 @@ import { sessionStep0Errors } from "./schemas/sessionValidation";
 import { SessionHeader } from "./SessionHeader";
 import { HealingSession, TreatmentStep } from "../interfaces";
 import { useProtocols, type Protocol } from "../hooks/admin/useMasterData";
-import { isLegacyProtocol, reconstructSelectedProtocols as reconstructFromCatalog } from "../lib/protocolSelection";
+import { isLegacyProtocol, toProtocolPicks, reconstructSelectedProtocols as reconstructFromCatalog, type SavedProtocol } from "../lib/protocolSelection";
 import { FieldDisplay } from "../components/FieldDisplay";
 import { HealingSessionWizard } from "../components/HealingSession";
 import {
@@ -54,15 +54,6 @@ const scanReadingColumns: ColumnDef<
   { accessorKey: "activationLevel", header: "Activation" },
 ];
 
-// Which of the 3 legacy page-number fields a protocol's source book buckets into.
-const BOOK_FIELD_MAP: Record<string, "basicBookPg" | "advancedBookPg" | "psychotherapyPg"> = {
-  "Advanced Pranic Healing": "advancedBookPg",
-  "The Ancient Science and Art of Pranic Healing": "basicBookPg",
-  "Pranic Psychotherapy": "psychotherapyPg",
-  "Practical Psychic Self-Defense for Home and Office": "basicBookPg",
-};
-const bookToField = (book: string) => BOOK_FIELD_MAP[book] ?? "basicBookPg";
-
 type SessionFormValues = {
   chiefComplaints: ChiefComplaintRow[];
   symptoms: string[];
@@ -75,6 +66,7 @@ type SessionFormValues = {
     bookReference: string;
     detailedProtocol: string;
     treatmentSteps: TreatmentStep[];
+    protocols: SavedProtocol[];
     selectedProtocols: Protocol[];
   };
 };
@@ -106,8 +98,8 @@ export default function Session() {
   // Rebuild the multi-select from the stored comma-joined protocolName. A name that is not in the
   // catalog is kept as a "legacy" chip (never dropped), so an already-filled protocol shows up
   // when the case is edited and is not erased when it is saved again.
-  const reconstructSelectedProtocols = (protocolNameCsv: string): Protocol[] =>
-    reconstructFromCatalog(protocolNameCsv, protocols);
+  const reconstructSelectedProtocols = (protocolNameCsv: string, saved?: SavedProtocol[]): Protocol[] =>
+    reconstructFromCatalog(protocolNameCsv, protocols, saved);
 
   // Persist edit mode per step (only step 0 for now)
   const stepEditModeRef = useRef<Record<number, boolean>>({ 0: false });
@@ -125,6 +117,7 @@ export default function Session() {
       bookReference: "",
       detailedProtocol: "",
       treatmentSteps: [],
+      protocols: [],
       selectedProtocols: [],
     },
   });
@@ -142,6 +135,7 @@ export default function Session() {
         bookReference: "",
         detailedProtocol: "",
         treatmentSteps: [] as TreatmentStep[],
+        protocols: [] as SavedProtocol[],
         selectedProtocols: [] as Protocol[],
       },
     },
@@ -149,7 +143,8 @@ export default function Session() {
       setIsSubmitting(true);
       try {
         const { labFindings, healingDetails, medications, chiefComplaints, ...rest } = value;
-        const { selectedProtocols, ...restHealingDetails } = healingDetails;
+        // The server derives the protocol names and book page numbers from the picked ids.
+        const { selectedProtocols, protocolName: _derived, ...restHealingDetails } = healingDetails;
         const files = labFindings.filter((f): f is File => f instanceof File);
         const existingKeys = labFindings.filter(
           (f): f is string => typeof f === "string"
@@ -158,25 +153,14 @@ export default function Session() {
           (m) => typeof m?.medicationName === "string" && m.medicationName.trim() !== ""
         );
 
-        const protocolName = selectedProtocols.map((p) => p.name).join(", ");
-        const buckets: Record<"basicBookPg" | "advancedBookPg" | "psychotherapyPg", string[]> = {
-          basicBookPg: [],
-          advancedBookPg: [],
-          psychotherapyPg: [],
-        };
-        selectedProtocols.forEach((p) => {
-          if (isLegacyProtocol(p)) return; // free-text name: no book/page to record
-          buckets[bookToField(p.sourceBook)].push(String(p.pageNumber));
-        });
-
         const payload = {
           ...rest,
           chiefComplaints: chiefComplaintsPayload(chiefComplaints),
           medications: filteredMedications,
-          healingDetails: { ...restHealingDetails, protocolName },
-          basicBookPg: buckets.basicBookPg.join(","),
-          advancedBookPg: buckets.advancedBookPg.join(","),
-          psychotherapyPg: buckets.psychotherapyPg.join(","),
+          healingDetails: {
+            ...restHealingDetails,
+            protocols: toProtocolPicks(selectedProtocols),
+          },
           labFindings: existingKeys,
           healingCaseId,
           complementaryTreatments: !!value.complementaryDetails,
@@ -219,7 +203,8 @@ export default function Session() {
       bookReference: data.healingDetails?.bookReference || "",
       detailedProtocol: data.healingDetails?.detailedProtocol || "",
       treatmentSteps: data.healingDetails?.treatmentSteps || [],
-      selectedProtocols: reconstructSelectedProtocols(data.healingDetails?.protocolName || ""),
+      protocols: data.healingDetails?.protocols || [],
+      selectedProtocols: reconstructSelectedProtocols(data.healingDetails?.protocolName || "", data.healingDetails?.protocols),
     },
   });
 
@@ -251,7 +236,8 @@ export default function Session() {
             detailedProtocol: data.healingDetails?.detailedProtocol || "",
             bookReference: data.healingDetails?.bookReference || "",
             treatmentSteps: data.healingDetails?.treatmentSteps || [],
-            selectedProtocols: reconstructSelectedProtocols(data.healingDetails?.protocolName || ""),
+            protocols: data.healingDetails?.protocols || [],
+            selectedProtocols: reconstructSelectedProtocols(data.healingDetails?.protocolName || "", data.healingDetails?.protocols),
           },
         };
 
@@ -277,7 +263,7 @@ export default function Session() {
   // would blank the case's book pages.
   useEffect(() => {
     if (!sessionData?.healingDetails?.protocolName) return;
-    const reconstructed = reconstructSelectedProtocols(sessionData.healingDetails.protocolName);
+    const reconstructed = reconstructSelectedProtocols(sessionData.healingDetails.protocolName, sessionData.healingDetails.protocols);
     if (reconstructed.length > 0) {
       sessionForm.setFieldValue("healingDetails.selectedProtocols", reconstructed);
       initialFormValuesRef.current = withCurrentCatalog(initialFormValuesRef.current);
@@ -290,7 +276,7 @@ export default function Session() {
     ...values,
     healingDetails: {
       ...values.healingDetails,
-      selectedProtocols: reconstructSelectedProtocols(values.healingDetails.protocolName),
+      selectedProtocols: reconstructSelectedProtocols(values.healingDetails.protocolName, values.healingDetails.protocols),
     },
   });
 
@@ -445,7 +431,7 @@ export default function Session() {
   // ---------- STEP 1 (placeholder for future step) ----------
   if (currentStep === 1) {
     const step1Protocols = reconstructSelectedProtocols(
-      sessionData?.healingDetails?.protocolName || ""
+      sessionData?.healingDetails?.protocolName || "", sessionData?.healingDetails?.protocols
     );
     return (
       <div className={frame}>
@@ -480,7 +466,7 @@ export default function Session() {
         <Suspense fallback={null}>
           <NewSessionView
             sessionData={sessionData}
-            protocols={reconstructSelectedProtocols(sessionData.healingDetails?.protocolName || "")}
+            protocols={reconstructSelectedProtocols(sessionData.healingDetails?.protocolName || "", sessionData.healingDetails?.protocols)}
             onEdit={editCase}
             onEditSession={editSession}
             onDeleteSession={sessionData?.status === "CLOSED" ? undefined : removeSession}
@@ -564,7 +550,7 @@ export default function Session() {
                   <div>
                     <ProtocolsView
                       detailed={sessionData.healingDetails.detailedProtocol}
-                      protocols={reconstructSelectedProtocols(sessionData.healingDetails.protocolName || "")}
+                      protocols={reconstructSelectedProtocols(sessionData.healingDetails.protocolName || "", sessionData.healingDetails.protocols)}
                     />
                     {sessionData?.basicBookPg && (
                       <p>Basic book pg: {sessionData?.basicBookPg}</p>

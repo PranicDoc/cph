@@ -1,1 +1,19 @@
 rootProject.name = 'cph'
+
+// One module per feature; see README.md for what may depend on what.
+include(
+	'common',
+	'domain',
+	'notification',
+	'payments',
+	'rbac',
+	'admin',
+	'consent',
+	'masterdata',
+	'review',
+	'patient',
+	'auth',
+	'healing',
+	'analytics',
+	'server'
+)

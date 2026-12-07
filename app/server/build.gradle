@@ -1,0 +1,55 @@
+plugins {
+	id 'org.springframework.boot'
+}
+
+dependencies {
+	implementation project(':common')
+	implementation project(':domain')
+	implementation project(':notification')
+	implementation project(':payments')
+	implementation project(':rbac')
+	implementation project(':admin')
+	implementation project(':consent')
+	implementation project(':masterdata')
+	implementation project(':review')
+	implementation project(':patient')
+	implementation project(':auth')
+	implementation project(':healing')
+	implementation project(':analytics')
+
+	implementation 'org.flywaydb:flyway-core'
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+
+	runtimeOnly 'io.jsonwebtoken:jjwt-impl'
+	runtimeOnly 'io.jsonwebtoken:jjwt-jackson'
+	runtimeOnly 'org.postgresql:postgresql'
+	runtimeOnly 'com.mysql:mysql-connector-j'
+	runtimeOnly 'org.flywaydb:flyway-database-postgresql'
+	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
+
+	developmentOnly 'org.springframework.boot:spring-boot-devtools'
+
+	testImplementation 'com.fasterxml.jackson.core:jackson-databind'
+	testImplementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+	testImplementation 'com.pranicdoc:storage-sdk'
+	testImplementation 'io.github.resilience4j:resilience4j-spring-boot3'
+	testImplementation 'io.jsonwebtoken:jjwt-api'
+	testImplementation 'org.hibernate.orm:hibernate-envers'
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-redis'
+	testImplementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security'
+	testImplementation 'org.springframework.boot:spring-boot-starter-validation'
+	testImplementation 'org.springframework.security:spring-security-test'
+	testImplementation 'org.wiremock:wiremock-standalone'
+	testRuntimeOnly 'com.h2database:h2'
+}
+
+// The runnable jar keeps its name whatever the module is called.
+tasks.named('bootJar') {
+	archiveBaseName = 'cph'
+	manifest {
+		attributes('Implementation-Title': 'cph')
+	}
+}
