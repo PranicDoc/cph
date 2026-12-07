@@ -30,7 +30,9 @@ export default function PdfDocumentView({ fileUrl, onPagesReady }: Props) {
     (async () => {
       const pdfjs = await import("pdfjs-dist");
       const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+      // The query skips copies of this hashed file that browsers cached as immutable while it was
+      // served with the wrong content type.
+      pdfjs.GlobalWorkerOptions.workerSrc = `${workerUrl}?type=js`;
 
       if (cancelled) return;
       const task = pdfjs.getDocument({ url: fileUrl });
@@ -64,8 +66,9 @@ export default function PdfDocumentView({ fileUrl, onPagesReady }: Props) {
         if (cancelled) return;
       }
       if (!cancelled) setLoading(false);
-    })().catch(() => {
+    })().catch((err: unknown) => {
       if (!cancelled) {
+        console.error("Could not display PDF", err);
         setError("Could not display this PDF. Use Download to open it instead.");
         setLoading(false);
       }
