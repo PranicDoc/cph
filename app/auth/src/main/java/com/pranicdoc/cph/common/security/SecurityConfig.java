@@ -1,6 +1,7 @@
 package com.pranicdoc.cph.common.security;
 
 import jakarta.servlet.DispatcherType;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
 import org.springframework.security.authorization.AuthorizationManagers;
@@ -55,7 +56,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // The async dispatch that ends a long-lived response (the events SSE stream)
                         // runs without the JWT filter; its original request was already authorized.
-                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         // Public endpoints
                         .requestMatchers(
                                 "/api/v1/auth/login",
@@ -105,7 +106,17 @@ public class SecurityConfig {
                                 AuthenticatedAuthorizationManager.authenticated(),
                                 AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole("PATIENT"))))
                         // All other requests require authentication
-                        .anyRequest().authenticated()
+                        // A patient link carries the owning healer's id, so it must never reach a healer route: these are
+                        // the only others it needs besides /cases/self-service above.
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/patients/self-register",
+                                "/api/v1/cases",
+                                "/api/v1/sessions/*/feedback/symptoms",
+                                "/api/v1/sessions/*/feedback/qualitative",
+                                "/api/v1/auth/clear-patient-session").authenticated()
+                        .anyRequest().access(AuthorizationManagers.allOf(
+                                AuthenticatedAuthorizationManager.authenticated(),
+                                AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole("PATIENT"))))
                 )
                 .oauth2Login(oauth -> oauth.successHandler(authenticationSuccessHandler))
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorizedEntryPoint()))

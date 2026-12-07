@@ -30,6 +30,7 @@ import com.pranicdoc.cph.masterdata.repository.PranaColorCatalogRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolCatalogRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolChakraColorRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolChakraRepository;
+import com.pranicdoc.cph.common.security.RecordAccess;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.review.service.ReviewDismissalService;
 import lombok.RequiredArgsConstructor;
@@ -59,6 +60,7 @@ public class HealerProtocolUnderstandingService {
     private final ChakraCatalogRepository chakraCatalogRepository;
     private final ObjectMapper objectMapper;
     private final SecurityContextUtil securityContextUtil;
+    private final RecordAccess recordAccess;
     private final ReviewDismissalService reviewDismissalService;
 
     /**
@@ -74,6 +76,7 @@ public class HealerProtocolUnderstandingService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Healing case not found for id %s"
                                 .formatted(healingCaseId)));
+        recordAccess.requireOwner(healingCase.getHealerId(), "HealingCase", healingCaseId);
         if (healingCase.getStatus() == CaseStatus.LOCKED) throw new CaseLockedException();
         List<String> priority = priorityOf(request);
 
@@ -137,6 +140,8 @@ public class HealerProtocolUnderstandingService {
      */
     @Transactional(readOnly = true)
     public HealerProtocolUnderstandingRequest getExistingSelection(UUID healingCaseId) {
+        caseRepository.findById(healingCaseId).ifPresent(healingCase ->
+                recordAccess.requireOwner(healingCase.getHealerId(), "HealingCase", healingCaseId));
         Optional<HealerProtocolUnderstanding> existing = hpuRepository.findByHealingCaseId(healingCaseId);
         if (existing.isEmpty()) {
             return new HealerProtocolUnderstandingRequest(List.of());
@@ -244,6 +249,7 @@ public class HealerProtocolUnderstandingService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Healing case not found for id %s"
                                 .formatted(healingCaseId)));
+        recordAccess.requireOwner(healingCase.getHealerId(), "HealingCase", healingCaseId);
         Map<String, Map<ColorUsageType, Set<String>>> colorsByChakra =
                 protocolColorsByChakra(healingCase, healingCase.getHealerId());
 

@@ -1,5 +1,6 @@
 package com.pranicdoc.cph.healing.service.impl;
 
+import com.pranicdoc.cph.common.security.RecordAccess;
 import com.pranicdoc.cph.analytics.dto.DashboardSessionTrend;
 import com.pranicdoc.cph.analytics.dto.DashboardUpcomingSession;
 import com.pranicdoc.cph.common.audit.Auditable;
@@ -55,6 +56,7 @@ public class SessionService {
     private final PranaColorCatalogRepository pranaColorCatalogRepository;
     private final NotificationService notificationService;
     private final SecurityContextUtil securityContextUtil;
+    private final RecordAccess recordAccess;
     private final ApplicationEventPublisher eventPublisher;
     // Every session write changes the case's data, so it dismisses the case's approved review.
     private final ReviewDismissalService reviewDismissalService;
@@ -324,6 +326,7 @@ public class SessionService {
 
     @Transactional(readOnly = true)
     public List<SessionResponse> getByCaseId(UUID caseId) {
+        caseService.loadOwned(caseId);
         return sessionRepository.findByHealingCaseIdOrderBySessionNumberAsc(caseId)
                 .stream().map(this::toResponse).toList();
     }
@@ -343,9 +346,12 @@ public class SessionService {
         return toResponse(saved);
     }
 
+    /** The caller's session: one on a case they own. */
     public HealingSession findOrThrow(UUID id) {
-        return sessionRepository.findById(id)
+        HealingSession session = sessionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HealingSession", id));
+        recordAccess.requireOwner(session.getHealingCase().getHealerId(), "HealingSession", id);
+        return session;
     }
 
     @Transactional(readOnly = true)
@@ -413,6 +419,7 @@ public class SessionService {
     @Auditable(action = "GET_ALL_SCANNED_CHAKRA")
     @Transactional(readOnly = true)
     public Set<String> getAllScannedChakra(UUID caseId) {
+        caseService.loadOwned(caseId);
         return sessionRepository.findAllScannedChakras(caseId);
     }
 }

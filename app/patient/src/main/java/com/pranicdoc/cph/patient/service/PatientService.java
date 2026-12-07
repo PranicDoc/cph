@@ -135,9 +135,10 @@ public class PatientService {
 
     @Transactional(readOnly = true)
     public PageResponse<PatientResponse> search(String query, Pageable pageable) {
-        Page<PatientResponse> page = patientRepository.searchByName(query, pageable)
-                .map(this::toResponse);
-        return PageResponse.from(page);
+        Page<Patient> found = "SUPADM".equals(securityContextUtil.getCurrentRole())
+                ? patientRepository.searchByName(query, pageable)
+                : patientRepository.searchByNameForHealer(securityContextUtil.getCurrentHealerId(), query, pageable);
+        return PageResponse.from(found.map(this::toResponse));
     }
 
     @Auditable(action = "DELETE_PATIENT")
@@ -278,16 +279,14 @@ public class PatientService {
 
     @Auditable(action = "GENERATE_LINK")
     public Map<String, String> generateLink() {
-        // Value is already the healerId post-26-03 (TenantContext now holds the real
-        // healerId) — this rename just makes the healerId URL segment name honest. The
-        // consuming frontend route param is renamed in 26-10; the SELF_REG token identity
-        // itself is hardened in 26-11.
+        // The link remembers who made it (RegistrationLink.healerId); the URL segment is only a convenience.
         String healerId = TenantContext.get().toString();
         String randomUuid = UUID.randomUUID().toString();
         RegistrationLink link = new RegistrationLink();
         link.setUuid(randomUuid);
         link.setStatus(RegistrationLink.Status.ACTIVE);
         link.setExpiresAt(Instant.now().plusSeconds(172800)); // 48 hours
+        link.setHealerId(TenantContext.get());
         registrationLinkRepository.save(link);
         return Map.of(
                 "link", baseUrl + "/self-register/" + healerId + "/" + randomUuid

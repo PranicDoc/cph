@@ -20,6 +20,7 @@ import java.util.UUID;
 public interface PdfJobRepository extends JpaRepository<PdfJobEntity, UUID> {
     Optional<PdfJobEntity> findTopByHealingCaseIdOrderByCreatedAtDesc(UUID healingCaseId);
     Optional<PdfJobEntity> findFirstByJobIdOrderByCreatedAtDesc(String jobId);
+    Optional<PdfJobEntity> findFirstByFileUrl(String fileUrl);
     List<PdfJobEntity> findByHealingCaseIdIn(java.util.Collection<UUID> healingCaseIds);
 
     Window<PdfJobEntity> findByStatusAndHealingCaseIdIn(
