@@ -117,29 +117,7 @@ describe("PlanPicker, idempotency keys", () => {
   });
 });
 
-describe("PlanPicker, online payment switched off", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockOnline.mockReturnValue(false);
-    mockPackages.mockReturnValue({
-      isLoading: false,
-      error: null,
-      data: [
-        pkg({ id: "trial", name: "BETA TRIAL", display_order: 1 }),
-        pkg({ id: "gold", name: "GOLD", price_paise: 49900, display_order: 2 }),
-      ],
-    });
-  });
-
-  it("disables paid plans, says why, and keeps the free trial", async () => {
-    render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
-
-    expect(screen.getByRole("button", { name: "Not available yet" })).toBeDisabled();
-    expect(screen.getByText(/Online payment isn.t available yet/)).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Start Free Trial" }));
-    expect(mockPurchase).toHaveBeenCalledTimes(1);
-  });
-});
+// With online payment off, PlanPicker is the picker from before checkout: see LegacyPlanPicker.test.tsx.
 
 const cycle = (billing_cycle: string, over: Record<string, unknown> = {}) => ({
   billing_cycle, list_price_paise: 600000, price_paise: 500000, renewal_price_paise: 600000,

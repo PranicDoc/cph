@@ -3,6 +3,7 @@ import { CheckCircle2, CreditCard, X } from "lucide-react";
 import { useCreditPackages, isBuiltInFreePlan } from "../hooks/useCreditPackages";
 import { usePurchasePackage, PaymentRefunding, type PurchasePayload } from "../hooks/usePurchasePackage";
 import { useRazorpayCheckoutEnabled } from "../hooks/useRazorpayCheckoutEnabled";
+import { LegacyPlanPicker } from "./LegacyPlanPicker";
 import { useCreditAccount } from "../hooks/useCreditAccount";
 import { useTopupPacks } from "../hooks/useTopupPacks";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ type Step = { name: "plans" } | { name: "confirm"; card: PlanCard } | { name: "t
 
 const offerBadge = "self-start rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-bold text-warning";
 
-export function PlanPicker({
+function CheckoutPlanPicker({
   ownerId,
   ownerType,
   onComplete,
@@ -309,4 +310,17 @@ export function PlanPicker({
       </div>
     </>
   );
+}
+
+/**
+ * razorpay_checkout_enabled off (today's production): the plan picker as it was before checkout,
+ * buying through the direct purchase route. On: plans by period, coupons, top-ups and checkout.
+ */
+export function PlanPicker(props: PlanPickerProps) {
+  const checkout = useRazorpayCheckoutEnabled();
+  if (!checkout) {
+    const { ownerId, ownerType, onComplete, onSkip, onClose } = props;
+    return <LegacyPlanPicker ownerId={ownerId} ownerType={ownerType} onComplete={onComplete} onSkip={onSkip} onClose={onClose} />;
+  }
+  return <CheckoutPlanPicker {...props} />;
 }

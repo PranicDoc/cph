@@ -28,6 +28,7 @@ export function hasPermission(perms: MyPermissions | undefined, resource: string
  */
 export function canSeeNavItem(perms: MyPermissions | undefined, item: SidebarNavItem): boolean {
   if (item.requiresFeature === "caseReview" && perms?.caseReviewEnabled !== true) return false;
+  if (item.requiresFeature === "razorpayCheckout" && perms?.razorpayCheckoutEnabled !== true) return false;
   if (item.superAdminOnly && perms?.superAdmin !== true) return false;
   if (item.requires) {
     return hasPermission(perms, item.requires.resource, item.requires.operation);

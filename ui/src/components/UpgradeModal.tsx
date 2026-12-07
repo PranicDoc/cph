@@ -1,5 +1,7 @@
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { PlanPicker } from "./PlanPicker";
+import { LegacyUpgradeModal } from "./LegacyUpgradeModal";
+import { useRazorpayCheckoutEnabled } from "../hooks/useRazorpayCheckoutEnabled";
 
 interface UpgradeModalProps {
   isOpen: boolean;
@@ -10,7 +12,7 @@ interface UpgradeModalProps {
   onRetry: () => void;
 }
 
-export function UpgradeModal({ isOpen, ownerId, ownerType, onClose, onRetry }: UpgradeModalProps) {
+function CheckoutUpgradeModal({ isOpen, ownerId, ownerType, onClose, onRetry }: UpgradeModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -32,4 +34,10 @@ export function UpgradeModal({ isOpen, ownerId, ownerType, onClose, onRetry }: U
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Flag off: today's upgrade modal. Flag on: the checkout plan picker in a dialog. */
+export function UpgradeModal(props: UpgradeModalProps) {
+  const checkout = useRazorpayCheckoutEnabled();
+  return checkout ? <CheckoutUpgradeModal {...props} /> : <LegacyUpgradeModal {...props} />;
 }

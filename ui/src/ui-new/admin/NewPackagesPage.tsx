@@ -17,6 +17,8 @@ import { extractDetail } from "../../lib/utils";
 import { PriceBlock } from "./PackagePrices";
 import { CYCLES, draftsFrom, pricesToSave } from "./priceDrafts";
 import { TopupPacksPanel } from "./TopupPacksPanel";
+import { LegacyPackagesPage } from "./LegacyPackagesPage";
+import { useRazorpayCheckoutEnabled } from "../../hooks/useRazorpayCheckoutEnabled";
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 
@@ -194,7 +196,7 @@ function priceSummary(p: AdminPackage) {
 }
 
 /** New-view Packages: same data and actions as the classic page, laid out as in the approved mockup. */
-export default function NewPackagesPage() {
+function CheckoutPackagesPage() {
   const { data, isLoading, isError } = useAdminPackages();
   const remove = useDeletePackage();
   const update = useUpdatePackage();
@@ -310,4 +312,9 @@ export default function NewPackagesPage() {
       />
     </div>
   );
+}
+
+/** razorpay_checkout_enabled off: today's package screen (no per-period prices, no top-up packs). */
+export default function NewPackagesPage() {
+  return useRazorpayCheckoutEnabled() ? <CheckoutPackagesPage /> : <LegacyPackagesPage />;
 }

@@ -123,7 +123,12 @@ describe("Coupons nav item", () => {
   const packages: MyPermissions = { grants: { PACKAGES: ["READ", "CREATE", "UPDATE", "DELETE"] } };
 
   it("is for the super admin only, whatever another role is granted", () => {
-    expect(labels({ ...packages, superAdmin: true })).toContain("Coupons");
-    expect(labels(packages)).not.toContain("Coupons");
+    expect(labels({ ...packages, superAdmin: true, razorpayCheckoutEnabled: true })).toContain("Coupons");
+    expect(labels({ ...packages, razorpayCheckoutEnabled: true })).not.toContain("Coupons");
+  });
+
+  it("is hidden while razorpay_checkout_enabled is off or absent, even for the super admin", () => {
+    expect(labels({ ...packages, superAdmin: true })).not.toContain("Coupons");
+    expect(labels({ ...packages, superAdmin: true, razorpayCheckoutEnabled: false })).not.toContain("Coupons");
   });
 });
