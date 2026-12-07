@@ -112,6 +112,10 @@ class AdminCreditControllerAuthorizationTest {
             new String[]{"updatePackage", UPDATE_PACKAGE},
             new String[]{"deletePackage", DEACTIVATE_PACKAGE},
             new String[]{"listConfig", LIST_CONFIG},
+            new String[]{"listTopupPacks", LIST_ALL_PACKAGES},
+            new String[]{"createTopupPack", CREATE_PACKAGE},
+            new String[]{"updateTopupPack", UPDATE_PACKAGE},
+            new String[]{"deleteTopupPack", DEACTIVATE_PACKAGE},
             new String[]{"updateConfig", UPDATE_CONFIG},
             new String[]{"listAccounts", LIST_ACCOUNTS},
             new String[]{"getTransactions", GET_TRANSACTIONS},
@@ -258,8 +262,8 @@ class AdminCreditControllerAuthorizationTest {
         }
 
         assertThat(inspected)
-                .as("the sweep must inspect exactly the 11 declared AdminCreditController endpoints")
-                .isEqualTo(11);
+                .as("the sweep must inspect exactly the 15 declared AdminCreditController endpoints")
+                .isEqualTo(15);
     }
 
     // ─── Section C — allow-list validity of every named (resource, verb) pair ──

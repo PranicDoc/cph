@@ -81,3 +81,8 @@ body {
   color: var(--color-text);
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
+
+/* Razorpay opens over our modal dialogs, which switch off clicks on everything outside them. */
+.razorpay-container {
+  pointer-events: auto;
+}

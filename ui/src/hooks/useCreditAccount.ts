@@ -9,6 +9,7 @@ export interface CreditAccount {
   paid_balance: number;
   plan_tier: string;
   plan_expires_at?: string | null;
+  plan_cycle?: "MONTHLY" | "YEARLY" | null;
 }
 
 // POST /api/credits/account is an idempotent find-or-create scoped to the

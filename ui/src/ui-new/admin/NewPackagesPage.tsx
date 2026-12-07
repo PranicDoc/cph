@@ -13,19 +13,24 @@ import { useCan } from "../../hooks/useMyPermissions";
 import type { AdminPackage, CreatePackagePayload } from "../../hooks/admin/useAdminPackages";
 import { VALIDITY_UNITS, formatValidity, type ValidityUnit } from "../../lib/validity";
 import { HlField, HlSelect, HlSwitch } from "../components/Controls";
+import { extractDetail } from "../../lib/utils";
+import { PriceBlock } from "./PackagePrices";
+import { CYCLES, draftsFrom, pricesToSave } from "./priceDrafts";
+import { TopupPacksPanel } from "./TopupPacksPanel";
+import { LegacyPackagesPage } from "./LegacyPackagesPage";
+import { useRazorpayCheckoutEnabled } from "../../hooks/useRazorpayCheckoutEnabled";
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 
 function PackageSheet({ initial, onClose, onDelete }: { initial?: AdminPackage; onClose: () => void; onDelete?: () => void }) {
   const [error, setError] = useState("");
+  const [drafts, setDrafts] = useState(() => draftsFrom(initial));
   const create = useCreatePackage();
   const update = useUpdatePackage();
   const isPending = create.isPending || update.isPending;
   const form = useForm({
     defaultValues: {
       name: initial?.name ?? "",
-      credits: String(initial?.credits ?? 0),
-      price_paise: String(initial?.price_paise ?? 0),
       currency: initial?.currency ?? "INR",
       display_order: String(initial?.display_order ?? 0),
       validity_value: String(initial?.validity_value ?? 0),
@@ -34,10 +39,18 @@ function PackageSheet({ initial, onClose, onDelete }: { initial?: AdminPackage; 
     },
     onSubmit: async ({ value }) => {
       setError("");
+      const checked = pricesToSave(drafts);
+      if ("error" in checked) {
+        setError(checked.error);
+        return;
+      }
+      // The server takes the package's own price and credits from its main period.
+      const main = checked.prices[0];
       const payload: CreatePackagePayload = {
         name: value.name,
-        credits: parseInt(value.credits, 10) || 0,
-        price_paise: parseInt(value.price_paise, 10) || 0,
+        credits: main.credits,
+        price_paise: main.list_price_paise,
+        prices: checked.prices,
         currency: value.currency,
         display_order: parseInt(value.display_order, 10) || 0,
         validity_value: parseInt(value.validity_value, 10) || 0,
@@ -50,8 +63,8 @@ function PackageSheet({ initial, onClose, onDelete }: { initial?: AdminPackage; 
           await create.mutateAsync(payload);
         }
         onClose();
-      } catch {
-        setError("Failed to save package.");
+      } catch (e) {
+        setError(extractDetail(e) || "Failed to save package.");
       }
     },
   });
@@ -92,25 +105,19 @@ function PackageSheet({ initial, onClose, onDelete }: { initial?: AdminPackage; 
                 )}
               </form.Field>
 
-              <div className="row2">
-                <form.Field name="credits">
-                  {(f) => (
-                    <HlField label="Credits" htmlFor="pf-credits">
-                      <input id="pf-credits" className="input num" type="number" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} onBlur={f.handleBlur} />
-                    </HlField>
-                  )}
-                </form.Field>
-                <form.Field name="price_paise">
-                  {(f) => (
-                    <HlField label="Price (paise)" htmlFor="pf-price" help={<span className="num">= ₹{((parseInt(f.state.value, 10) || 0) / 100).toFixed(2)}</span>}>
-                      <input id="pf-price" className="input num" type="number" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} onBlur={f.handleBlur} />
-                    </HlField>
-                  )}
-                </form.Field>
-              </div>
+              {CYCLES.map((c) => (
+                <PriceBlock key={c.cycle} {...c} draft={drafts[c.cycle]} onChange={(next) => setDrafts((d) => ({ ...d, [c.cycle]: next }))} />
+              ))}
+
+              {initial && (
+                <div className="help">
+                  If a change alters what auto-renewing subscribers pay, or stops selling their billing period, auto-renew is
+                  stopped for them. They keep access until their period ends, are told by email and can subscribe again.
+                </div>
+              )}
 
               <div>
-                <label className="lbl" htmlFor="pf-valid">Plan validity</label>
+                <label className="lbl" htmlFor="pf-valid">One-time plan validity</label>
                 <div className="row2">
                   <form.Field name="validity_value">
                     {(f) => <input id="pf-valid" className="input num" type="number" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} onBlur={f.handleBlur} />}
@@ -121,7 +128,7 @@ function PackageSheet({ initial, onClose, onDelete }: { initial?: AdminPackage; 
                     )}
                   </form.Field>
                 </div>
-                <div className="help">Hours, days, months or years. Enter 0 for a plan that never expires. Unused paid credits are forfeited when it ends.</div>
+                <div className="help">Used by the one-time price only; monthly and yearly last a month and a year. Enter 0 for no end date. Unused paid credits are forfeited when a plan ends.</div>
               </div>
 
               <div className="row2">
@@ -180,8 +187,16 @@ function PackageSheet({ initial, onClose, onDelete }: { initial?: AdminPackage; 
   );
 }
 
+/** "₹6,000 / yr · ₹500 / mo" from the periods on sale. */
+function priceSummary(p: AdminPackage) {
+  const on = (p.prices ?? []).filter((x) => x.active);
+  if (on.length === 0) return rupees(p.price_paise);
+  const suffix = { YEARLY: " / yr", MONTHLY: " / mo", ONE_TIME: "" } as const;
+  return on.map((x) => `${rupees(x.offer_price_paise ?? x.list_price_paise)}${suffix[x.billing_cycle]}`).join(" · ");
+}
+
 /** New-view Packages: same data and actions as the classic page, laid out as in the approved mockup. */
-export default function NewPackagesPage() {
+function CheckoutPackagesPage() {
   const { data, isLoading, isError } = useAdminPackages();
   const remove = useDeletePackage();
   const update = useUpdatePackage();
@@ -232,7 +247,7 @@ export default function NewPackagesPage() {
                   <tr key={p.id}>
                     <td data-label="Package"><span className="name">{p.name}</span></td>
                     <td className="r" data-label="Credits"><span className="num">{p.credits.toLocaleString("en-IN")}</span></td>
-                    <td className="r" data-label="Price"><span className="num">{rupees(p.price_paise)}</span></td>
+                    <td className="r" data-label="Price"><span className="num">{priceSummary(p)}</span></td>
                     <td data-label="Validity"><span className="muted">{formatValidity(p.validity_value, p.validity_unit)}</span></td>
                     <td className="r" data-label="Order"><span className="num muted">{p.display_order}</span></td>
                     <td data-label="Status">
@@ -273,6 +288,8 @@ export default function NewPackagesPage() {
         </>
       )}
 
+      <TopupPacksPanel />
+
       {sheet !== null && (
         <PackageSheet
           initial={sheet === "new" ? undefined : sheet}
@@ -295,4 +312,9 @@ export default function NewPackagesPage() {
       />
     </div>
   );
+}
+
+/** razorpay_checkout_enabled off: today's package screen (no per-period prices, no top-up packs). */
+export default function NewPackagesPage() {
+  return useRazorpayCheckoutEnabled() ? <CheckoutPackagesPage /> : <LegacyPackagesPage />;
 }

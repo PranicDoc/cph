@@ -129,7 +129,9 @@ class LegacyEndpointCutoverSweepTest {
      * never drift apart.
      */
     private static final List<CutoverController> CONTROLLERS = List.of(
-            new CutoverController(AdminCreditController.class, 11, 11),
+            new CutoverController(AdminCreditController.class, 15, 15),
+            new CutoverController(com.pranicdoc.cph.admin.AdminCouponController.class, 4, 4),
+            new CutoverController(com.pranicdoc.cph.payments.SubscriptionProxyController.class, 5, 5),
             new CutoverController(AdminInviteController.class, 4, 4),
             new CutoverController(HealerController.class, 4, 4),
             new CutoverController(ConsentController.class, 6, 1),
@@ -144,8 +146,8 @@ class LegacyEndpointCutoverSweepTest {
             new CutoverController(RbacCatalogController.class, 1, 1),
             new CutoverController(RoleUserAssignmentController.class, 3, 3));
 
-    private static final int EXPECTED_TOTAL_MAPPED = 73;
-    private static final int EXPECTED_TOTAL_GATED = 68;
+    private static final int EXPECTED_TOTAL_MAPPED = 86;
+    private static final int EXPECTED_TOTAL_GATED = 81;
 
     /**
      * The seven Phase-42 healer controllers. Their per-controller mapped/gated
@@ -187,6 +189,11 @@ class LegacyEndpointCutoverSweepTest {
                         + "— Meta calls it with no JWT; it runs its own verify-token + HMAC "
                         + "X-Hub-Signature-256 checks, so a capability gate would reject every real "
                         + "delivery");
+        m.put(com.pranicdoc.cph.payments.RazorpayWebhookProxyController.class.getName(),
+                "public Razorpay webhook passthrough (permitAll in SecurityConfig, no JWT) — it forwards "
+                        + "the raw body and X-Razorpay-Signature to creditService, which verifies the "
+                        + "HMAC; a capability gate would reject every real delivery. Pinned by "
+                        + "RazorpayWebhookProxyControllerTest");
         m.put(com.pranicdoc.cph.healing.controller.InternalProtocolSyncController.class.getName(),
                 "machine-to-machine protocol sync sweep trigger, no user in play; served by "
                         + "InternalApiSecurityConfig's filter chain, where InternalApiKeyFilter checks "

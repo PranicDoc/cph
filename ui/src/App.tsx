@@ -21,6 +21,7 @@ import AdminRoute from "./components/admin/AdminRoute";
 import AdminLayout from "./components/admin/AdminLayout";
 import { PatientProvider } from "./context/PatientContext";
 import { CaseReviewRoute } from "./components/CaseReviewRoute";
+import { RazorpayCheckoutRoute } from "./components/RazorpayCheckoutRoute";
 import { EventStreamRoute } from "./context/EventStreamProvider";
 import Unauthorized from "./pages/Unauthorized";
 import Forbidden from "./pages/Forbidden";
@@ -105,6 +106,9 @@ const router = createBrowserRouter(
           />
           <Route path="global-config" lazy={page(() => import("./pages/admin/GlobalConfigPage"))} />
           <Route path="packages" lazy={page(() => import("./pages/admin/PackagesPage"))} />
+          <Route element={<RazorpayCheckoutRoute />}>
+            <Route path="coupons" lazy={page(() => import("./pages/admin/CouponsPage"))} />
+          </Route>
           <Route path="master-data" lazy={page(() => import("./pages/admin/MasterDataPage"))} />
           <Route path="healer-registration" lazy={page(() => import("./pages/admin/HealerRegistrationPage"))} />
           <Route path="legal-documents" lazy={page(() => import("./pages/admin/LegalDocumentsPage"))} />

@@ -21,18 +21,41 @@ public class FeatureFlags {
 
     public static final String CASE_REVIEW_FLAG = "case_review_enabled";
 
+    /** Online (Razorpay) payment for paid packages. */
+    public static final String RAZORPAY_CHECKOUT_FLAG = "razorpay_checkout_enabled";
+
+    /** On: the monthly offer price is charged every month. Off: the first month only. */
+    public static final String MONTHLY_OFFER_RECURRING_FLAG = "monthly_offer_recurring_enabled";
+    /** On: the yearly offer price is charged every year. Off: the first year only. */
+    public static final String YEARLY_OFFER_RECURRING_FLAG = "yearly_offer_recurring_enabled";
+
+    /** Whether a healer may choose auto-renew. Off: monthly and yearly are bought again by hand. */
+    public static final String AUTO_RENEW_FLAG = "subscription_autorenew_enabled";
+
     private static final String ON = "on";
 
     private final ObjectProvider<TreatmentSource> source;
     private final SecurityContextUtil securityContext;
     private final boolean caseReviewDefault;
+    private final boolean razorpayCheckoutDefault;
+    private final boolean monthlyOfferRecurringDefault;
+    private final boolean yearlyOfferRecurringDefault;
+    private final boolean autoRenewDefault;
 
     // Hand-written: @Value constructor parameter.
     public FeatureFlags(ObjectProvider<TreatmentSource> source, SecurityContextUtil securityContext,
-                        @Value("${features.case-review.default:false}") boolean caseReviewDefault) {
+                        @Value("${features.case-review.default:false}") boolean caseReviewDefault,
+                        @Value("${features.razorpay-checkout.default:false}") boolean razorpayCheckoutDefault,
+                        @Value("${features.monthly-offer-recurring.default:false}") boolean monthlyOfferRecurringDefault,
+                        @Value("${features.yearly-offer-recurring.default:false}") boolean yearlyOfferRecurringDefault,
+                        @Value("${features.subscription-autorenew.default:false}") boolean autoRenewDefault) {
         this.source = source;
         this.securityContext = securityContext;
         this.caseReviewDefault = caseReviewDefault;
+        this.razorpayCheckoutDefault = razorpayCheckoutDefault;
+        this.monthlyOfferRecurringDefault = monthlyOfferRecurringDefault;
+        this.yearlyOfferRecurringDefault = yearlyOfferRecurringDefault;
+        this.autoRenewDefault = autoRenewDefault;
     }
 
     /** Case review for the signed-in healer; off when nobody is signed in. */
@@ -42,17 +65,42 @@ public class FeatureFlags {
 
     /** Case review for the given healer, for callers outside the healer's own request (events, webhooks). */
     public boolean caseReviewEnabledFor(UUID healerId) {
+        return enabled(CASE_REVIEW_FLAG, healerId, caseReviewDefault);
+    }
+
+    /** Paying online for the signed-in healer; off when nobody is signed in. */
+    public boolean razorpayCheckoutEnabled() {
+        return enabled(RAZORPAY_CHECKOUT_FLAG, securityContext.getCurrentHealerIdOrNull(), razorpayCheckoutDefault);
+    }
+
+    public boolean monthlyOfferRecurring() {
+        return enabled(MONTHLY_OFFER_RECURRING_FLAG, securityContext.getCurrentHealerIdOrNull(),
+                monthlyOfferRecurringDefault);
+    }
+
+    public boolean yearlyOfferRecurring() {
+        return enabled(YEARLY_OFFER_RECURRING_FLAG, securityContext.getCurrentHealerIdOrNull(),
+                yearlyOfferRecurringDefault);
+    }
+
+    /** Auto-renew needs online payment too. */
+    public boolean autoRenewEnabled() {
+        return razorpayCheckoutEnabled()
+                && enabled(AUTO_RENEW_FLAG, securityContext.getCurrentHealerIdOrNull(), autoRenewDefault);
+    }
+
+    private boolean enabled(String flag, UUID healerId, boolean dflt) {
         TreatmentSource treatments = source.getIfAvailable();
         if (treatments == null) {
-            return caseReviewDefault;
+            return dflt;
         }
         if (healerId == null) {
             return false;
         }
         try {
-            return ON.equals(treatments.treatment(healerId.toString(), CASE_REVIEW_FLAG));
+            return ON.equals(treatments.treatment(healerId.toString(), flag));
         } catch (RuntimeException e) {
-            log.warn("Flag {} evaluation failed, treating as off: {}", CASE_REVIEW_FLAG, e.toString());
+            log.warn("Flag {} evaluation failed, treating as off: {}", flag, e.toString());
             return false;
         }
     }
