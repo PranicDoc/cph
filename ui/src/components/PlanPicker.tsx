@@ -11,6 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { formatPlanEnd } from "../lib/validity";
 import { PlanConfirm } from "./PlanConfirm";
+import { OfferRibbon } from "./OfferRibbon";
 import { cardsFor, hasCycles, offerMessage, perLabel, rupees, type PlanCard, type ToggleCycle } from "../lib/plans";
 
 interface PlanPickerProps {
@@ -236,7 +237,7 @@ function CheckoutPlanPicker({
             : "No plans are sold on this billing period. Try the other one."}
         </p>
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => {
           const { pkg, price } = card;
           const current = isCurrent(card);
@@ -247,11 +248,13 @@ function CheckoutPlanPicker({
             <div
               key={`${pkg.id}:${price.billing_cycle}`}
               className={cn(
-                "flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm",
+                "relative flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm",
                 current ? "border-primary ring-1 ring-primary" : "border-border"
               )}
             >
-              <div className="flex items-center justify-between gap-2">
+              {price.offer_tag && <OfferRibbon text={price.offer_tag} />}
+              {/* With a ribbon in the corner, "Current" goes under the name instead of beside it. */}
+              <div className={cn("flex gap-2", price.offer_tag ? "flex-col items-start pr-16" : "items-center justify-between")}>
                 <p className="font-bold leading-tight text-primary-dark">{pkg.name}</p>
                 {current && (
                   <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
@@ -260,7 +263,6 @@ function CheckoutPlanPicker({
                   </span>
                 )}
               </div>
-              {price.offer_tag && <span className={offerBadge}>{price.offer_tag}</span>}
               <div>
                 {offer && (
                   <p className="text-sm text-text-light">

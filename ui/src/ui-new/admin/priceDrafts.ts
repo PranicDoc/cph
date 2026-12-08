@@ -1,5 +1,5 @@
 import type { AdminPackage, AdminPrice } from "../../hooks/admin/useAdminPackages";
-import type { BillingCycle } from "../../hooks/useCreditPackages";
+import { isBuiltInFreePlan, type BillingCycle } from "../../hooks/useCreditPackages";
 
 /** One billing period as typed by the admin, in rupees. */
 export interface PriceDraft {
@@ -37,7 +37,7 @@ export function draftsFrom(pkg?: AdminPackage): PriceDrafts {
 }
 
 /** The prices to save, or why they can't be saved yet. */
-export function pricesToSave(drafts: PriceDrafts): { prices: AdminPrice[] } | { error: string } {
+export function pricesToSave(drafts: PriceDrafts, packageName = ""): { prices: AdminPrice[] } | { error: string } {
   const prices: AdminPrice[] = [];
   for (const { cycle, label } of CYCLES) {
     const d = drafts[cycle];
@@ -45,8 +45,11 @@ export function pricesToSave(drafts: PriceDrafts): { prices: AdminPrice[] } | { 
     if (d.list.trim() === "") return { error: `${label}: enter the actual price.` };
     const list = toPaise(d.list);
     const offer = d.offer.trim() === "" ? null : toPaise(d.offer);
-    if (offer !== null && (offer <= 0 || offer >= list)) {
-      return { error: `${label}: the offer price must be above 0 and below the actual price.` };
+    if (list <= 0 && !isBuiltInFreePlan({ name: packageName })) {
+      return { error: `${label}: the actual price must be above 0.` };
+    }
+    if (offer !== null && (offer < 0 || offer >= list)) {
+      return { error: `${label}: the offer price must be 0 or more and below the actual price.` };
     }
     prices.push({
       billing_cycle: cycle,

@@ -145,6 +145,14 @@ describe("PlanPicker, monthly and yearly", () => {
     });
   });
 
+  it("shows the offer tag as a ribbon on the plan card, and none without a tag", async () => {
+    render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
+
+    expect(screen.getByTestId("offer-ribbon")).toHaveTextContent("Opening offer");
+    await userEvent.click(screen.getByRole("button", { name: "Monthly" }));
+    expect(screen.queryByTestId("offer-ribbon")).not.toBeInTheDocument();
+  });
+
   it("opens on yearly with the offer, its tag and how long it lasts", () => {
     render(<PlanPicker ownerId="u1" ownerType="HEALER" onComplete={vi.fn()} />);
 

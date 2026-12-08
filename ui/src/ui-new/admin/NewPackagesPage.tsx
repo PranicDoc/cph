@@ -39,7 +39,7 @@ function PackageSheet({ initial, onClose, onDelete }: { initial?: AdminPackage; 
     },
     onSubmit: async ({ value }) => {
       setError("");
-      const checked = pricesToSave(drafts);
+      const checked = pricesToSave(drafts, value.name);
       if ("error" in checked) {
         setError(checked.error);
         return;

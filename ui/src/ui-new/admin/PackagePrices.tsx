@@ -16,7 +16,7 @@ export function PriceBlock({
   const id = (field: string) => `pf-${cycle}-${field}`;
   const list = toPaise(draft.list);
   const offer = toPaise(draft.offer);
-  const firstOnly = offer > 0 && offer < list && cycle !== "ONE_TIME"
+  const firstOnly = draft.offer.trim() !== "" && offer >= 0 && offer < list && cycle !== "ONE_TIME"
     ? offerMessage({
         billing_cycle: cycle, list_price_paise: list, price_paise: offer, renewal_price_paise: list,
         offer_tag: null, credits: 0, purchasable: true,
@@ -34,7 +34,7 @@ export function PriceBlock({
             <HlField label="Actual price (₹)" htmlFor={id("list")}>
               <input id={id("list")} className="input num" type="number" min="0" step="0.01" value={draft.list} onChange={(e) => set({ list: e.target.value })} />
             </HlField>
-            <HlField label="Offer price (₹)" htmlFor={id("offer")} help="Empty = no offer.">
+            <HlField label="Offer price (₹)" htmlFor={id("offer")} help="Empty = no offer. 0 = free first time.">
               <input id={id("offer")} className="input num" type="number" min="0" step="0.01" value={draft.offer} onChange={(e) => set({ offer: e.target.value })} />
             </HlField>
           </div>
@@ -48,7 +48,11 @@ export function PriceBlock({
           </div>
           {firstOnly && (
             <div className="help">
-              With the {per}ly offer flag off, healers see: <b>{firstOnly}</b>. With it on: {rupees(offer)} every {per}.
+              {offer === 0 ? (
+                <>Healers see: <b>{firstOnly}</b>. A free offer is never repeated.</>
+              ) : (
+                <>With the {per}ly offer flag off, healers see: <b>{firstOnly}</b>. With it on: {rupees(offer)} every {per}.</>
+              )}
             </div>
           )}
         </>
