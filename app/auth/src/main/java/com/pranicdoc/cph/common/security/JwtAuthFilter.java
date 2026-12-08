@@ -89,7 +89,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
                 // Deactivated/removed healers are rejected immediately (not just at next
                 // login) — a stale ACCESS token must not keep working after an admin acts.
-                if (!healerCacheService.isActive(healerId)) {
+                // A healer sign-in from before their last password change has ended. Patient links (SELF_REG)
+                // carry the owning healer's id but are not the healer's sessions, so they are left alone.
+                if (!healerCacheService.isActive(healerId)
+                        || ("ACCESS".equals(tokenType) && JwtService.issuedBeforeCredentialsChange(
+                                claims, healerCacheService.credentialsChangedAt(healerId)))) {
                     SecurityContextHolder.clearContext();
                     filterChain.doFilter(request, response);
                     return;

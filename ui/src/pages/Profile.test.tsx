@@ -99,10 +99,60 @@ describe("Profile name change cost", () => {
     const user = await editProfile(25);
     await user.clear(screen.getByLabelText("Email"));
     await user.type(screen.getByLabelText("Email"), "new@example.com");
+    await user.type(screen.getByLabelText("Current password"), "secret-1");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(mPut).toHaveBeenCalledWith("/api/v1/auth/profile", expect.objectContaining({ email: "new@example.com" }));
+    expect(mPut).toHaveBeenCalledWith("/api/v1/auth/profile",
+      expect.objectContaining({ email: "new@example.com", currentPassword: "secret-1" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("asks for the current password only when the email changes", async () => {
+    const user = await editProfile(0);
+    expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Phone"));
+    await user.type(screen.getByLabelText("Phone"), "999");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(mPut).toHaveBeenCalledWith("/api/v1/auth/profile", expect.objectContaining({ currentPassword: undefined }));
+  });
+
+  it("tells a Google-only account to set a password before changing its email", async () => {
+    mGet.mockResolvedValue({ data: { ...profile, hasPassword: false, nextNameChangeCost: 0 } });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Profile />
+      </QueryClientProvider>
+    );
+    await user.click(await screen.findByRole("button", { name: "Edit personal information" }));
+    await user.clear(screen.getByLabelText("Email"));
+    await user.type(screen.getByLabelText("Email"), "new@example.com");
+
+    expect(screen.getByText("You sign in with Google. Set a password first, then you can change your email."))
+      .toBeInTheDocument();
+    expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+  });
+
+  it("asks for the current password on an email change in the classic view too", async () => {
+    view.isNewView = false;
+    mGet.mockResolvedValue({ data: { ...profile, nextNameChangeCost: 0 } });
+    mPut.mockImplementation((_url: string, body: object) => Promise.resolve({ data: { ...profile, ...body } }));
+    const user = userEvent.setup();
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Profile />
+      </QueryClientProvider>
+    );
+    await user.click((await screen.findAllByTitle("Edit"))[0]);
+    const email = container.querySelector('input[type="email"]') as HTMLInputElement;
+    await user.clear(email);
+    await user.type(email, "new@example.com");
+    await user.type(screen.getByLabelText("Current Password"), "secret-1");
+    await user.click(screen.getAllByTitle("Save")[0]);
+
+    expect(mPut).toHaveBeenCalledWith("/api/v1/auth/profile",
+      expect.objectContaining({ email: "new@example.com", currentPassword: "secret-1" }));
   });
 
   it("shows the server message and the buy-credits dialog when credits run short", async () => {

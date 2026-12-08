@@ -71,6 +71,10 @@ public class CacheConfig {
         // HealerServiceImpl on activate/deactivate/remove; short default TTL is a safety net.
         manager.registerCache("healerActiveStatus");
 
+        // Backs JwtAuthFilter's check that a sign-in token predates no password change. Evicted by
+        // AuthService / PasswordResetService after the change commits; short default TTL is a safety net.
+        manager.registerCache("healerCredentialsChanged");
+
         return manager;
     }
 }

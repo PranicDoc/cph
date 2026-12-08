@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,6 +36,14 @@ public interface HealerRepository extends JpaRepository<Healer, UUID> {
            WHERE h.id = :healerId
        """)
     String findFullNameById(UUID healerId);
+
+    /** When the healer's password was last changed or reset; empty if never (or no such live healer). */
+    @Query("""
+           SELECT h.credentialsChangedAt
+           FROM Healer h
+           WHERE h.id = :healerId
+       """)
+    Optional<Instant> findCredentialsChangedAtById(UUID healerId);
 
     /**
      * Count healers holding the given role. {@code @SQLRestriction("is_deleted = false")} on

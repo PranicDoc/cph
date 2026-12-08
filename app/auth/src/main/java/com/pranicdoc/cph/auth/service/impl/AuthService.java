@@ -71,19 +71,33 @@ public class AuthService {
     private final HealerCacheService healerCacheService;
     private static final String PATIENT = "PATIENT";
 
+    /** A hash of a random password, compared against when there is no account hash; made on first use. */
+    private volatile String dummyHash;
+
+    private String dummyHash() {
+        String hash = dummyHash;
+        if (hash == null) {
+            hash = passwordEncoder.encode(UUID.randomUUID().toString());
+            dummyHash = hash;
+        }
+        return hash;
+    }
+
     // ─── Login ──────────────────────────────────────────────────
 
     @Auditable(action = "LOGIN", auditPayload = false)
     public HealerResponse login(LoginRequest request, HttpServletResponse response) {
-        Healer healer = healerRepository.findByEmail(request.email())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
+        Healer healer = healerRepository.findByEmail(request.email()).orElse(null);
+        String hash = healer == null || healer.getPasswordHash() == null ? dummyHash() : healer.getPasswordHash();
+        // The hash is always compared, so an unknown address takes as long as a wrong password, and the
+        // account's state is told only to someone who knows its password.
+        boolean matches = passwordEncoder.matches(request.password(), hash);
+        if (healer == null || healer.getPasswordHash() == null || !matches) {
+            throw new IllegalArgumentException("Invalid email or password");
+        }
 
         if (!healer.isActive()) {
             throw new IllegalArgumentException("Account is deactivated");
-        }
-
-        if (!passwordEncoder.matches(request.password(), healer.getPasswordHash())) {
-            throw new IllegalArgumentException("Invalid email or password");
         }
 
         setAuthCookies(response, healer);
@@ -177,6 +191,11 @@ public class AuthService {
         if (!healer.isActive()) {
             throw new IllegalArgumentException("Account is deactivated");
         }
+        Instant changed = healer.getCredentialsChangedAt();
+        if (changed != null && JwtService.issuedBeforeCredentialsChange(
+                jwtService.parseToken(token), changed.getEpochSecond())) {
+            throw new IllegalArgumentException("Invalid or expired refresh token");
+        }
 
         setAuthCookies(response, healer);
     }
@@ -204,8 +223,23 @@ public class AuthService {
         UUID healerId = securityContextUtil.getCurrentHealerId();
         Healer healer = findOrThrow(healerId);
         String fullName = request.fullName().trim();
+        boolean emailChanged = !request.email().equalsIgnoreCase(healer.getEmail());
+        // The sign-in address is changed only by someone who knows the password. Checked before the name
+        // change is charged.
+        if (emailChanged) {
+            if (healer.getPasswordHash() == null) {
+                throw new IllegalArgumentException(
+                        "You sign in with Google. Set a password first, then you can change your email.");
+            }
+            if (request.currentPassword() == null || request.currentPassword().isBlank()) {
+                throw new IllegalArgumentException("Enter your current password to change your email");
+            }
+            if (!passwordEncoder.matches(request.currentPassword(), healer.getPasswordHash())) {
+                throw new IllegalArgumentException("Current password is incorrect");
+            }
+        }
         // Refused up front: failing on the unique email after a paid name change would waste the credits.
-        if (!request.email().equalsIgnoreCase(healer.getEmail()) && healerRepository.existsByEmail(request.email())) {
+        if (emailChanged && healerRepository.existsByEmail(request.email())) {
             throw new IllegalArgumentException("A healer with this email already exists");
         }
         if (!fullName.equals(healer.getFullName().trim())) {
@@ -229,14 +263,18 @@ public class AuthService {
 
     /** After commit, so a rolled-back update leaves the caches alone and no reader re-caches old values. */
     private void refreshCachedProfileAfterCommit(UUID healerId, String email) {
+        afterCommit(() -> healerCacheService.onProfileChanged(healerId, email));
+    }
+
+    private static void afterCommit(Runnable action) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            healerCacheService.onProfileChanged(healerId, email);
+            action.run();
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                healerCacheService.onProfileChanged(healerId, email);
+                action.run();
             }
         });
     }
@@ -262,8 +300,12 @@ public class AuthService {
 
     // ─── Change current healer password ─────────────────────────
 
+    /**
+     * Changes the password and ends the account's other sessions; the session that made the change gets new
+     * cookies and stays signed in.
+     */
     @Auditable(action = "CHANGE_PASSWORD", auditPayload = false)
-    public void changePassword(ChangePasswordRequest request) {
+    public void changePassword(ChangePasswordRequest request, HttpServletResponse response) {
         UUID healerId = securityContextUtil.getCurrentHealerId();
         Healer healer = findOrThrow(healerId);
 
@@ -289,7 +331,10 @@ public class AuthService {
         }
 
         healer.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        healer.setCredentialsChangedAt(Instant.now());
         healerRepository.save(healer);
+        afterCommit(() -> healerCacheService.onCredentialsChanged(healerId));
+        setAuthCookies(response, healer);
     }
 
     // ─── Link / unlink Google account ───────────────────────────

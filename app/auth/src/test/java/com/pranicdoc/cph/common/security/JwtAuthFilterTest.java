@@ -210,4 +210,47 @@ class JwtAuthFilterTest {
         assertThat(details.caseId()).isNull();
         verify(filterChain).doFilter(request, response);
     }
+
+    // ─── password change ends earlier healer sessions ──────────
+
+    private boolean authenticates(String tokenType, long issuedAtSecond, long changedAtSecond) throws Exception {
+        UUID healerId = UUID.randomUUID();
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("ACCESS".equals(tokenType) ? "accessToken" : "selfRegToken", "valid-token"));
+
+        when(jwtService.isTokenValid("valid-token")).thenReturn(true);
+        when(jwtService.extractTokenType("valid-token")).thenReturn(tokenType);
+        when(jwtService.parseToken("valid-token")).thenReturn(claims);
+        when(claims.getSubject()).thenReturn(healerId.toString());
+        when(claims.get("role", String.class)).thenReturn("ACCESS".equals(tokenType) ? "HEALER" : "PATIENT");
+        org.mockito.Mockito.lenient().when(claims.getIssuedAt()).thenReturn(new java.util.Date(issuedAtSecond * 1000 + 999));
+        when(healerCacheService.isActive(healerId)).thenReturn(true);
+        org.mockito.Mockito.lenient().when(healerCacheService.credentialsChangedAt(healerId)).thenReturn(changedAtSecond);
+
+        filter.doFilter(request, new MockHttpServletResponse(), filterChain);
+        verify(filterChain).doFilter(any(), any());
+        return SecurityContextHolder.getContext().getAuthentication() != null;
+    }
+
+    @Test
+    void aHealerSignInFromBeforeThePasswordChangeIsRejected() throws Exception {
+        assertThat(authenticates("ACCESS", 1_000, 1_001)).isFalse();
+    }
+
+    // iat has second granularity: the token issued by the change itself shares its second.
+    @Test
+    void aHealerSignInFromTheSecondOfTheChangeIsAccepted() throws Exception {
+        assertThat(authenticates("ACCESS", 1_001, 1_001)).isTrue();
+    }
+
+    @Test
+    void aHealerWhoNeverChangedTheirPasswordIsAccepted() throws Exception {
+        assertThat(authenticates("ACCESS", 1_000, 0)).isTrue();
+    }
+
+    // A patient link carries the owning healer's id but is not the healer's session.
+    @Test
+    void aPatientLinkIsNotEndedByTheHealersPasswordChange() throws Exception {
+        assertThat(authenticates("SELF_REG", 1_000, 1_001)).isTrue();
+    }
 }

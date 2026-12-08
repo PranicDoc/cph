@@ -93,8 +93,11 @@ public class SecurityConfig {
                         // CASE:UPDATE / CASE:READ gates.
                         .requestMatchers("/api/v1/cases/self-service", "/api/v1/cases/self-service/**").hasRole("PATIENT")
                         // A SELF_REG patient link's subject is the owning healer, so without this
-                        // rule the link could read and change that healer's profile.
-                        .requestMatchers("/api/v1/auth/profile").not().hasRole("PATIENT")
+                        // rule the link could read and change that healer's profile. Signed-in callers only:
+                        // not().hasRole alone admits anonymous ones.
+                        .requestMatchers("/api/v1/auth/profile").access(AuthorizationManagers.allOf(
+                                AuthenticatedAuthorizationManager.authenticated(),
+                                AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole("PATIENT"))))
                         // Same reason: a SELF_REG link (role PATIENT, subject = the owning healer) would
                         // otherwise resolve that healer's CASE:UPDATE / CASE:REVIEW grants on every review
                         // route and receive their review events. allOf(authenticated) too, since
