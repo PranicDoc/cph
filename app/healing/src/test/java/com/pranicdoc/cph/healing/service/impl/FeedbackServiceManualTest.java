@@ -54,6 +54,7 @@ import static org.mockito.Mockito.when;
 class FeedbackServiceManualTest {
 
     @Mock private SymptomFeedbackRepository symptomFeedbackRepository;
+    @Mock private com.pranicdoc.cph.healing.repository.CaseSymptomRepository caseSymptomRepository;
     @Mock private QualitativeFeedbackRepository qualitativeFeedbackRepository;
     @Mock private SessionService sessionService;
     @Mock private FeedbackLinkRepository feedbackLinkRepository;
@@ -81,6 +82,38 @@ class FeedbackServiceManualTest {
         lenient().when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
         lenient().when(sessionRepository.findByHealingCaseIdOrderBySessionNumberAsc(caseId))
                 .thenReturn(List.of(first, second));
+        // Every symptom these tests rate is one of the case's own.
+        lenient().when(caseSymptomRepository.countByHealingCase_IdAndIdIn(org.mockito.ArgumentMatchers.eq(caseId), any()))
+                .thenAnswer(call -> (long) ((java.util.Collection<?>) call.getArgument(1)).size());
+    }
+
+    @Test
+    void manualInterim_resavesARatingTheSessionAlreadyHas_evenWhenItsSymptomRowIsGone() {
+        // Rated before case edits kept symptom ids: the stored rating points at a symptom row that no longer exists.
+        UUID gone = UUID.randomUUID();
+        SymptomFeedback stored = SymptomFeedback.builder().healingSession(first).caseSymptomId(gone)
+                .rating(3).source(FeedbackSource.WHATSAPP).build();
+        when(symptomFeedbackRepository.findByHealingSessionId(first.getId())).thenReturn(List.of(stored));
+        lenient().when(caseSymptomRepository.countByHealingCase_IdAndIdIn(caseId, java.util.Set.of(gone)))
+                .thenReturn(0L);
+
+        feedbackService.saveManualFeedback(caseId, new ManualFeedbackRequest(FeedbackType.INTERIM, first.getId(),
+                List.of(new SymptomFeedbackRequest(gone, 5, "")), "Calmer", null));
+
+        assertSame(stored, savedSymptoms().get(0));
+        assertEquals(5, stored.getRating());
+    }
+
+    @Test
+    void aSymptomOfAnotherCase_isRejected_onBothPaths() {
+        UUID foreign = UUID.randomUUID();
+        when(caseSymptomRepository.countByHealingCase_IdAndIdIn(caseId, java.util.Set.of(foreign))).thenReturn(0L);
+        List<SymptomFeedbackRequest> rating = List.of(new SymptomFeedbackRequest(foreign, 7, ""));
+
+        assertThrows(IllegalArgumentException.class, () -> feedbackService.saveSymptomFeedback(caseId, rating));
+        assertThrows(IllegalArgumentException.class, () -> feedbackService.saveManualFeedback(caseId,
+                new ManualFeedbackRequest(FeedbackType.INTERIM, first.getId(), rating, "x", null)));
+        verify(symptomFeedbackRepository, never()).saveAllAndFlush(anyList());
     }
 
     @Test

@@ -73,11 +73,22 @@ public class SecurityContextUtil {
         return getTenantDetails().caseId();
     }
 
+    /** The registration link a patient's self-registration session was opened from. Null for other sessions. */
+    public String getCurrentRegUuid() {
+        TenantDetails details = getTenantDetailsOrNull();
+        return details != null ? details.regUuid() : null;
+    }
+
     /**
      * Record carrying tenant details set by JwtAuthFilter.
      * patientId and caseId are only populated for PATIENT_CASE tokens.
      * healerId is populated for ACCESS/SELF_REG tokens; may be null for a
      * PATIENT_CASE token until 26-11 embeds the real owning healerId (D-26-04).
+     * regUuid is only populated for a self-registration session (a SELF_REG token from a registration link).
      */
-    public record TenantDetails(UUID healerId, UUID patientId, UUID caseId) {}
+    public record TenantDetails(UUID healerId, UUID patientId, UUID caseId, String regUuid) {
+        public TenantDetails(UUID healerId, UUID patientId, UUID caseId) {
+            this(healerId, patientId, caseId, null);
+        }
+    }
 }

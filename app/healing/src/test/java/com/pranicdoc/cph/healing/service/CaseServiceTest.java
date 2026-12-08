@@ -54,6 +54,7 @@ import com.pranicdoc.cph.common.exception.CaseLockedException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -96,6 +97,9 @@ class CaseServiceTest {
 
     @Mock
     private com.pranicdoc.cph.common.security.RecordAccess recordAccess;
+
+    @Mock
+    private com.pranicdoc.cph.patient.repository.RegistrationLinkRepository registrationLinkRepository;
 
     @InjectMocks
     private CaseService caseService;
@@ -794,6 +798,39 @@ class CaseServiceTest {
                 mock(jakarta.servlet.http.HttpServletResponse.class)));
 
         verify(patientService, never()).discardUnclaimedSelfRegistered(any());
+    }
+
+    @Test
+    void create_aPatientWhoseLinkIsNoLongerOpenWhenTheCaseIsSaved_keepsNoCase() {
+        UUID patientId = UUID.randomUUID();
+        Patient patient = mock(Patient.class);
+        lenient().when(patient.getId()).thenReturn(patientId);
+        when(patient.getFirstName()).thenReturn("Asha");
+        when(patient.getLastName()).thenReturn("Rao");
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
+        UUID healerId = UUID.randomUUID();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(securityContextUtil.getCurrentRole()).thenReturn("PATIENT");
+        when(declarationMapper.toEntity(any())).thenReturn(
+                Declaration.builder().patientSignature("Asha Rao").patientConsent(true).build());
+        when(caseRepository.save(any(HealingCase.class))).thenAnswer(call -> call.getArgument(0));
+        when(securityContextUtil.getCurrentRegUuid()).thenReturn("link-1");
+        // Another request already moved the link from IN_PROGRESS to USED.
+        when(registrationLinkRepository.markUsed(eq("link-1"), any())).thenReturn(0);
+
+        com.pranicdoc.cph.common.tenant.TenantContext.set(healerId);
+        org.springframework.web.server.ResponseStatusException refused;
+        try {
+            refused = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                    () -> caseService.create(createRequest(patientId),
+                            mock(jakarta.servlet.http.HttpServletRequest.class),
+                            mock(jakarta.servlet.http.HttpServletResponse.class)));
+        } finally {
+            com.pranicdoc.cph.common.tenant.TenantContext.clear();
+        }
+
+        assertEquals(403, refused.getStatusCode().value());
+        verify(patientService).requireOpenRegistrationLink();
     }
 
     // ─── LOCKED cases: unlocked for one credit, unusable by the healer until then ───

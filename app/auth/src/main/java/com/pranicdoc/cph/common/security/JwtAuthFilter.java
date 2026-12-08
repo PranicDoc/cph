@@ -111,8 +111,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 authToken = new UsernamePasswordAuthenticationToken(
                         healerId.toString(), null,
                         List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+                // Only the self-registration SELF_REG shape carries the registration link it was opened from.
                 authToken.setDetails(new SecurityContextUtil.TenantDetails(
-                        healerId, null, caseId));
+                        healerId, null, caseId, claims.get("reg_uuid", String.class)));
 
             } else {
                 filterChain.doFilter(request, response);

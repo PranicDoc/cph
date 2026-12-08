@@ -24,7 +24,6 @@ import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import com.pranicdoc.cph.common.http.StorageObjectReader;
 import com.pranicdoc.cph.common.http.StorageReadException;
 import com.pranicdoc.cph.common.security.CookieUtil;
-import com.pranicdoc.cph.common.security.JwtAuthFilter;
 import com.pranicdoc.cph.common.security.JwtService;
 import com.pranicdoc.cph.common.security.RecordAccess;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
@@ -121,6 +120,10 @@ public class CaseService {
     @Auditable(action = "CREATE_CASE")
     @Transactional
     public CaseResponse create(CaseCreateRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+        // Checked before anything else, so a refused session never reaches the clean-up below.
+        if ("PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
+            patientService.requireOpenRegistrationLink();
+        }
         Patient patient = patientRepository.findById(request.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", request.patientId()));
         requireMayOpenCaseFor(patient);
@@ -183,10 +186,10 @@ public class CaseService {
         }
         HealingCase saved = caseRepository.save(healingCase);
         if ("PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
-            String selfRegToken = JwtAuthFilter.extractTokenFromCookie(httpRequest, "accessToken");
-            if (selfRegToken != null) {
-                String regUuid = jwtService.extractRegUuid(selfRegToken);
-                if (regUuid != null) registrationLinkRepository.markUsed(regUuid);
+            // A link opens one case: only the request that moves it from IN_PROGRESS to USED may keep its case.
+            String regUuid = securityContextUtil.getCurrentRegUuid();
+            if (regUuid == null || registrationLinkRepository.markUsed(regUuid, Instant.now()) != 1) {
+                throw PatientService.closedRegistrationLink();
             }
             // D-26-04 (PATIENT_CASE half, 26-07): the just-saved HealingCase already carries
             // the real healerId — no extra lookup needed. 26-11 flips the JwtService claim
@@ -238,8 +241,9 @@ public class CaseService {
 
     @Transactional(readOnly = true)
     public PageResponse<CaseResponse> getByPatientId(UUID patientId, Pageable pageable) {
-        patientRepository.findById(patientId).ifPresent(patient ->
-                recordAccess.requireOwner(patient.getHealerId(), "Patient", patientId));
+        Patient patient = patientRepository.findById(patientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Patient", patientId));
+        recordAccess.requireOwner(patient.getHealerId(), "Patient", patientId);
         return PageResponse.from(
                 caseRepository.findByPatientId(patientId, pageable).map(this::toResponse));
     }
@@ -636,6 +640,11 @@ public class CaseService {
             if (!entity.getPatientId().equals(tokenPatientId) || !entity.getId().equals(tokenCaseId)) {
                 throw new AccessDeniedException("Not authorized to update this case");
             }
+            // The health form is filled in before the healer starts on the case (LOCKED, or DRAFT once
+            // unlocked); after that only the healer changes it.
+            if (entity.getStatus() != CaseStatus.LOCKED && entity.getStatus() != CaseStatus.DRAFT) {
+                throw new AccessDeniedException("Not authorized to update this case");
+            }
         } else {
             if (!entity.getHealerId().equals(securityContextUtil.getCurrentHealerId())) {
                 throw new AccessDeniedException("Case does not belong to you");
@@ -663,37 +672,9 @@ public class CaseService {
                 entity.getMedications().add(medication);
             }
         }
-        HealingDetails existingDetails = entity.getHealingDetails();
-        String previousProtocolName = existingDetails == null ? null : existingDetails.getProtocolName();
-        List<SelectedProtocol> previousProtocols = existingDetails == null ? null : existingDetails.getProtocols();
-        if (existingDetails == null) {
-            HealingDetails newDetails = healingCaseMapper.toHealingDetails(caseUpdateRequest.healingDetails());
-            newDetails.setHealingCase(entity);
-            if (newDetails.getTreatmentSteps() != null) {
-                for (TreatmentStep step : newDetails.getTreatmentSteps()) {
-                    step.setHealingDetails(newDetails);
-                }
-            }
-            entity.setHealingDetails(newDetails);
-        } else {
-            healingCaseMapper.updateHealingDetails(caseUpdateRequest.healingDetails(), existingDetails);
-            if (caseUpdateRequest.healingDetails().treatmentSteps() != null) {
-                existingDetails.getTreatmentSteps().clear();
-                for (TreatmentStepRequest stepReq : caseUpdateRequest.healingDetails().treatmentSteps()) {
-                    TreatmentStep step = healingCaseMapper.toTreatmentStep(stepReq);
-                    step.setHealingDetails(existingDetails);
-                    existingDetails.getTreatmentSteps().add(step);
-                }
-            }
-        }
+        // A patient's form may leave the healing details out; a healer's cannot (no protocol, rejected above).
         if (caseUpdateRequest.healingDetails() != null) {
-            List<SelectedProtocol> requested = caseUpdateRequest.healingDetails().protocols();
-            List<SelectedProtocol> picked = requested == null
-                    ? null
-                    : protocolResolver.resolve(entity.getHealerId(), requested, previousProtocols);
-            entity.getHealingDetails().recordProtocols(picked, previousProtocolName);
-            // With nothing picked, the page boxes are whatever the request carries.
-            if (picked != null && !picked.isEmpty()) protocolResolver.applyPageBoxes(entity, picked);
+            applyHealingDetails(entity, caseUpdateRequest.healingDetails());
         }
         if (caseUpdateRequest.labFindings() != null || (labFindings != null && !labFindings.isEmpty())) {
             List<String> keys = caseUpdateRequest.labFindings() != null
@@ -735,7 +716,41 @@ public class CaseService {
         return toResponse(entity);
     }
 
+    private void applyHealingDetails(HealingCase entity, HealingDetailsRequest request) {
+        HealingDetails existingDetails = entity.getHealingDetails();
+        String previousProtocolName = existingDetails == null ? null : existingDetails.getProtocolName();
+        List<SelectedProtocol> previousProtocols = existingDetails == null ? null : existingDetails.getProtocols();
+        if (existingDetails == null) {
+            HealingDetails newDetails = healingCaseMapper.toHealingDetails(request);
+            newDetails.setHealingCase(entity);
+            if (newDetails.getTreatmentSteps() != null) {
+                for (TreatmentStep step : newDetails.getTreatmentSteps()) {
+                    step.setHealingDetails(newDetails);
+                }
+            }
+            entity.setHealingDetails(newDetails);
+        } else {
+            healingCaseMapper.updateHealingDetails(request, existingDetails);
+            if (request.treatmentSteps() != null) {
+                existingDetails.getTreatmentSteps().clear();
+                for (TreatmentStepRequest stepReq : request.treatmentSteps()) {
+                    TreatmentStep step = healingCaseMapper.toTreatmentStep(stepReq);
+                    step.setHealingDetails(existingDetails);
+                    existingDetails.getTreatmentSteps().add(step);
+                }
+            }
+        }
+        List<SelectedProtocol> requested = request.protocols();
+        List<SelectedProtocol> picked = requested == null
+                ? null
+                : protocolResolver.resolve(entity.getHealerId(), requested, previousProtocols);
+        entity.getHealingDetails().recordProtocols(picked, previousProtocolName);
+        // With nothing picked, the page boxes are whatever the request carries.
+        if (picked != null && !picked.isEmpty()) protocolResolver.applyPageBoxes(entity, picked);
+    }
+
     private static boolean namesAProtocol(HealingDetailsRequest details) {
+        if (details == null) return false;
         return (details.protocols() != null && !details.protocols().isEmpty())
                 || (details.protocolName() != null && !details.protocolName().isBlank())
                 || (details.detailedProtocol() != null && !details.detailedProtocol().isBlank());

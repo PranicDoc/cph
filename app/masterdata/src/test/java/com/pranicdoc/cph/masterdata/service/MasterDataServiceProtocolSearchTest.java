@@ -10,6 +10,7 @@ import com.pranicdoc.cph.masterdata.repository.ProtocolCatalogRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolChakraColorRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolChakraRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolColorMappingRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -43,6 +44,12 @@ class MasterDataServiceProtocolSearchTest {
     @Mock private SecurityContextUtil securityContextUtil;
 
     @InjectMocks private MasterDataService masterDataService;
+
+    /** A super admin's list takes the healer it is asked for; who may ask for whom is covered over HTTP. */
+    @BeforeEach
+    void actAsSuperAdmin() {
+        when(securityContextUtil.getCurrentRole()).thenReturn("SUPADM");
+    }
 
     @Test
     void searchesCaseInsensitivelyWithATrimmedContainsPattern() {

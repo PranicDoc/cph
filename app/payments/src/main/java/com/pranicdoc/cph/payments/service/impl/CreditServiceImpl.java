@@ -75,8 +75,9 @@ public class CreditServiceImpl implements CreditService {
         }
     )
     public String purchase(String requestBody, @Nullable String idempotencyKey) {
-        assertLegacyPurchaseAllowed(assertCallerOwnsAccount(requestBody));
-        String result = creditServiceRestClient.purchase(requestBody, idempotencyKey);
+        ObjectNode body = callersOwnRequest(requestBody);
+        assertLegacyPurchaseAllowed(body);
+        String result = creditServiceRestClient.purchase(body.toString(), idempotencyKey);
         creditGateService.clearExhausted(securityContextUtil.getCurrentHealerId());
         return result;
     }
@@ -92,7 +93,7 @@ public class CreditServiceImpl implements CreditService {
         }
     )
     public String createOrder(String requestBody, String idempotencyKey) {
-        JsonNode body = assertCallerOwnsAccount(requestBody);
+        ObjectNode body = callersOwnRequest(requestBody);
         assertPurchaseAllowed(body);
         String result = creditServiceRestClient.createOrder(withOfferFlags(body), idempotencyKey);
         if ("PAID".equals(upstreamStatus(result))) {
@@ -109,8 +110,7 @@ public class CreditServiceImpl implements CreditService {
         }
     )
     public String confirmOrder(String orderId, String requestBody) {
-        assertCallerOwnsAccount(requestBody);
-        String result = creditServiceRestClient.confirmOrder(orderId, requestBody);
+        String result = creditServiceRestClient.confirmOrder(orderId, callersOwnRequest(requestBody).toString());
         creditGateService.clearExhausted(securityContextUtil.getCurrentHealerId());
         return result;
     }
@@ -118,15 +118,18 @@ public class CreditServiceImpl implements CreditService {
     /**
      * The account being bought for must be the caller's. HEALER: ownerId must be the caller's
      * healer id. Any other owner type (CLINIC) is rejected with 403.
+     *
+     * <p>Returns the request to send upstream: rebuilt from what was checked here, with the owner
+     * taken from the session, so creditService never reads the original text.
      */
-    private JsonNode assertCallerOwnsAccount(String requestBody) {
+    private ObjectNode callersOwnRequest(String requestBody) {
         JsonNode body;
         try {
             body = objectMapper.readTree(requestBody);
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body is not valid JSON");
         }
-        if (body == null || !body.hasNonNull("ownerType") || !body.hasNonNull("ownerId")) {
+        if (!(body instanceof ObjectNode request) || !body.hasNonNull("ownerType") || !body.hasNonNull("ownerId")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ownerType and ownerId are required");
         }
         if (!"HEALER".equals(body.get("ownerType").asText())) {
@@ -138,17 +141,16 @@ public class CreditServiceImpl implements CreditService {
         if (caller == null || !caller.toString().equalsIgnoreCase(body.get("ownerId").asText())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your credit account");
         }
-        return body;
+        request.put("ownerType", "HEALER");
+        request.put("ownerId", caller.toString());
+        return request;
     }
 
     /**
      * The offer flags decide what is charged, so they are always set here: whatever the browser sent
      * is overwritten.
      */
-    private String withOfferFlags(JsonNode body) {
-        if (!(body instanceof ObjectNode order)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body must be a JSON object");
-        }
+    private String withOfferFlags(ObjectNode order) {
         order.put("monthlyOfferRecurring", featureFlags.monthlyOfferRecurring());
         order.put("yearlyOfferRecurring", featureFlags.yearlyOfferRecurring());
         return order.toString();
@@ -174,20 +176,25 @@ public class CreditServiceImpl implements CreditService {
     /**
      * The legacy direct purchase charges nothing. With razorpay_checkout_enabled off it is today's
      * plan purchase and takes any package; with the flag on, paying goes through checkout, so only
-     * free packages may be taken here.
+     * free packages may be taken here. This route cannot choose a billing period (creditService
+     * ignores one sent to it), so a package counts as free only when every price is 0.
      */
     private void assertLegacyPurchaseAllowed(JsonNode body) {
         if (!featureFlags.razorpayCheckoutEnabled()) {
             return;
         }
-        if (body.hasNonNull("topupPackId")
-                || !isFree(body.path("packageId").asText(""), body.path("billingCycle").asText(""))) {
+        if (body.hasNonNull("topupPackId") || !isFree(body.path("packageId").asText(""), null)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Paid plans are bought through checkout");
         }
     }
 
-    /** Fails closed: an unknown package or period, or an unreadable list, counts as paid. */
-    private boolean isFree(String packageId, String billingCycle) {
+    /**
+     * Fails closed: an unknown package or period, or an unreadable list, counts as paid.
+     *
+     * @param billingCycle the period the order will be made for ("" = the only one), or null when the
+     *                     route cannot choose one, in which case every price must be 0
+     */
+    private boolean isFree(String packageId, @Nullable String billingCycle) {
         String json = packagesFor(securityContextUtil.getCurrentHealerId());
         try {
             for (JsonNode pkg : objectMapper.readTree(json)) {
@@ -197,6 +204,14 @@ public class CreditServiceImpl implements CreditService {
                 JsonNode prices = pkg.path("prices");
                 if (prices.isEmpty()) {
                     return pkg.path("price_paise").asInt(-1) == 0;
+                }
+                if (billingCycle == null) {
+                    for (JsonNode price : prices) {
+                        if (price.path("price_paise").asInt(-1) != 0) {
+                            return false;
+                        }
+                    }
+                    return true;
                 }
                 for (JsonNode price : prices) {
                     boolean chosen = billingCycle.isEmpty()

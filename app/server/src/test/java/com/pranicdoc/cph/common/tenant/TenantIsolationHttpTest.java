@@ -272,7 +272,11 @@ class TenantIsolationHttpTest {
 
     @Test
     void aPatientCanStillRegisterThroughTheirLink() throws Exception {
-        Cookie link = registrationLink(owner);
+        // A link the patient has opened (IN_PROGRESS): registering needs one.
+        RegistrationLink inProgress = registrationLinks.findById(newLink(owner)).orElseThrow();
+        inProgress.setStatus(RegistrationLink.Status.IN_PROGRESS);
+        registrationLinks.saveAndFlush(inProgress);
+        Cookie link = new Cookie("selfRegToken", jwtService.generateSelfRegToken(owner.toString(), inProgress.getUuid()));
         String last = "New" + UUID.randomUUID().toString().substring(0, 8);
         Answer registered = send(link, HttpMethod.POST, "/api/v1/patients/self-register",
                 "{\"firstName\":\"Ravi\",\"lastName\":\"" + last + "\",\"contact\":\"9876543210\"}");

@@ -7,6 +7,7 @@ import com.pranicdoc.cph.common.enums.ColorUsageType;
 import com.pranicdoc.cph.common.enums.MasterDataType;
 import com.pranicdoc.cph.common.enums.ProtocolType;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
+import com.pranicdoc.cph.common.security.RecordAccess;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.masterdata.dto.ChakraRequest;
 import com.pranicdoc.cph.masterdata.dto.MasterDataWipeResult;
@@ -57,25 +58,47 @@ public class MasterDataService {
     private final ProtocolChakraColorRepository protocolChakraColorRepo;
     private final SecurityContextUtil securityContextUtil;
     private final ProtocolSyncService protocolSync;
+    private final RecordAccess recordAccess;
+
+    // ── Row ownership ────────────────────────────────────────────────────────
+
+    /** A healer lists shared rows and their own; only a super admin may name whose rows to include. */
+    private UUID listScope(UUID requestedHealerId) {
+        return "SUPADM".equals(securityContextUtil.getCurrentRole())
+                ? requestedHealerId
+                : securityContextUtil.getCurrentHealerIdOrNull();
+    }
+
+    /**
+     * A shared row (no healer) is open to every reader, a private one only to its owner and a super admin.
+     * Changing a shared row additionally needs the system-row flag, checked by each write.
+     */
+    private <T> T requireVisible(T row, UUID ownerHealerId, String resource, Object id) {
+        if (ownerHealerId != null) recordAccess.requireOwner(ownerHealerId, resource, id);
+        return row;
+    }
 
     // ── Chakras ──────────────────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
-    public List<ChakraCatalog> getAllChakras(UUID healerId) {
+    public List<ChakraCatalog> getAllChakras(UUID requestedHealerId) {
+        UUID healerId = listScope(requestedHealerId);
         if (healerId == null) return chakraRepo.findByHealerIdIsNull();
         return chakraRepo.findByHealerIdIsNullOrHealerId(healerId);
     }
 
     @Transactional(readOnly = true)
     public ChakraCatalog getChakraById(UUID id) {
-        return chakraRepo.findById(id)
+        ChakraCatalog chakra = chakraRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("ChakraCatalog", id));
+        return requireVisible(chakra, chakra.getHealerId(), "ChakraCatalog", id);
     }
 
     @Transactional(readOnly = true)
     public ChakraCatalog getChakraByCode(String code) {
-        return chakraRepo.findByCode(code)
+        ChakraCatalog chakra = chakraRepo.findByCode(code)
                 .orElseThrow(() -> new ResourceNotFoundException("ChakraCatalog", code));
+        return requireVisible(chakra, chakra.getHealerId(), "ChakraCatalog", code);
     }
 
     /**
@@ -126,7 +149,8 @@ public class MasterDataService {
     // ── Prana Colors ─────────────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
-    public List<PranaColorCatalog> getAllColors(UUID healerId) {
+    public List<PranaColorCatalog> getAllColors(UUID requestedHealerId) {
+        UUID healerId = listScope(requestedHealerId);
         List<PranaColorCatalog> colors = healerId == null
                 ? colorRepo.findByHealerIdIsNull()
                 : colorRepo.findByHealerIdIsNullOrHealerId(healerId);
@@ -135,14 +159,16 @@ public class MasterDataService {
 
     @Transactional(readOnly = true)
     public PranaColorCatalog getColorById(UUID id) {
-        return colorRepo.findById(id)
+        PranaColorCatalog color = colorRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PranaColorCatalog", id));
+        return requireVisible(color, color.getHealerId(), "PranaColorCatalog", id);
     }
 
     @Transactional(readOnly = true)
     public PranaColorCatalog getColorByCode(String code) {
-        return colorRepo.findFirstByCodeOrderByCategoryAsc(code)
+        PranaColorCatalog color = colorRepo.findFirstByCodeOrderByCategoryAsc(code)
                 .orElseThrow(() -> new ResourceNotFoundException("PranaColorCatalog", code));
+        return requireVisible(color, color.getHealerId(), "PranaColorCatalog", code);
     }
 
     @Auditable(action = "CREATE_COLOR")
@@ -204,7 +230,8 @@ public class MasterDataService {
     // ── Protocol Color Mappings ───────────────────────────────────────────────
 
     @Transactional(readOnly = true)
-    public List<ProtocolColorMapping> getAllMappings(UUID healerId) {
+    public List<ProtocolColorMapping> getAllMappings(UUID requestedHealerId) {
+        UUID healerId = listScope(requestedHealerId);
         if (healerId == null) return mappingRepo.findByHealerIdIsNull();
         return mappingRepo.findByHealerIdIsNullOrHealerId(healerId);
     }
@@ -230,6 +257,7 @@ public class MasterDataService {
     public void deleteMapping(UUID id, boolean isSuperAdmin) {
         ProtocolColorMapping mapping = mappingRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("ProtocolColorMapping", id));
+        requireVisible(mapping, mapping.getHealerId(), "ProtocolColorMapping", id);
         if (mapping.getHealerId() == null && !isSuperAdmin)
             throw new AccessDeniedException("System mappings can only be deleted by SUPADM");
         mapping.softDelete();
@@ -244,10 +272,11 @@ public class MasterDataService {
     /**
      * One page of protocols, ordered by book, page and name, matching {@code query} in the name,
      * book or chapter (case-insensitive; blank matches all). Same visibility as
-     * {@link #getAllProtocols}: system rows, plus the healer's own when {@code healerId} is set.
+     * {@link #getAllProtocols}: system rows, plus those of the healer {@link #listScope} resolves.
      */
     @Transactional(readOnly = true)
-    public PageResponse<ProtocolCatalog> searchProtocols(UUID healerId, ProtocolType type, String query, int page, int size) {
+    public PageResponse<ProtocolCatalog> searchProtocols(UUID requestedHealerId, ProtocolType type, String query, int page, int size) {
+        UUID healerId = listScope(requestedHealerId);
         String trimmed = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         String pattern = trimmed.isEmpty() ? "" : "%" + trimmed + "%";
         PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PROTOCOL_PAGE_SIZE),
@@ -256,7 +285,8 @@ public class MasterDataService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProtocolCatalog> getAllProtocols(UUID healerId, ProtocolType type) {
+    public List<ProtocolCatalog> getAllProtocols(UUID requestedHealerId, ProtocolType type) {
+        UUID healerId = listScope(requestedHealerId);
         if (type != null) {
             return healerId == null
                     ? protocolRepo.findByProtocolTypeAndHealerIdIsNull(type)
@@ -269,8 +299,9 @@ public class MasterDataService {
 
     @Transactional(readOnly = true)
     public ProtocolCatalog getProtocolById(UUID id) {
-        return protocolRepo.findById(id)
+        ProtocolCatalog protocol = protocolRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("ProtocolCatalog", id));
+        return requireVisible(protocol, protocol.getHealerId(), "ProtocolCatalog", id);
     }
 
     @Auditable(action = "CREATE_PROTOCOL")

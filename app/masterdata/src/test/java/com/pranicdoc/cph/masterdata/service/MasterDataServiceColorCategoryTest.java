@@ -41,6 +41,7 @@ class MasterDataServiceColorCategoryTest {
     @Mock private ProtocolChakraRepository protocolChakraRepo;
     @Mock private ProtocolChakraColorRepository protocolChakraColorRepo;
     @Mock private SecurityContextUtil securityContextUtil;
+    @Mock private com.pranicdoc.cph.common.security.RecordAccess recordAccess;
 
     @InjectMocks private MasterDataService masterDataService;
 

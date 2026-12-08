@@ -8,12 +8,15 @@ import com.pranicdoc.cph.auth.model.Healer;
 import com.pranicdoc.cph.auth.repository.HealerRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -44,7 +47,7 @@ import java.util.stream.Collectors;
  *   AdminAuthz.healerScopeFilter()            — scopes list queries for a non-SUPADM caller to their own healerId
  *
  * The X-Api-Key is added by creditServiceRestClient default header (never exposed to browser).
- * Request bodies are forwarded verbatim as String to avoid coupling CPH to creditService DTOs.
+ * Request bodies travel as JSON strings, not creditService DTOs; account routes set the owner fields from the path.
  */
 @RestController
 @RequestMapping("/api/admin/credit")
@@ -300,6 +303,7 @@ public class AdminCreditController {
             @RequestBody String body,
             @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey) {
         enforceOwnerAccess(ownerType, ownerId);
+        String forwarded = withPathOwner(body, "ownerType", "ownerId", ownerType, ownerId);
         // A key, when sent, lets creditService drop a retried adjustment. It is not required, so
         // today's admin screen (which sends none) keeps working.
         String result = creditServiceRestClient.post()
@@ -307,7 +311,7 @@ public class AdminCreditController {
                 .headers(h -> {
                     if (idempotencyKey != null && !idempotencyKey.isBlank()) h.set("X-Idempotency-Key", idempotencyKey);
                 })
-                .body(body)
+                .body(forwarded)
                 .retrieve()
                 .onStatus(org.springframework.http.HttpStatusCode::isError, (req, resp) -> {
                     throw UpstreamErrors.toException(resp.getStatusCode(),
@@ -331,16 +335,7 @@ public class AdminCreditController {
             @PathVariable UUID ownerId,
             @RequestBody String body) {
         adminAuthz.assertSuperAdmin();
-        String forwarded;
-        try {
-            ObjectNode payload = (ObjectNode) objectMapper.readTree(body);
-            payload.put("owner_type", ownerType.toUpperCase());
-            payload.put("owner_id", ownerId.toString());
-            forwarded = objectMapper.writeValueAsString(payload);
-        } catch (Exception e) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid request body");
-        }
+        String forwarded = withPathOwner(body, "owner_type", "owner_id", ownerType, ownerId);
         String result = creditServiceRestClient.post()
                 .uri("/credits/admin/accounts/custom-plan")
                 .body(forwarded)
@@ -365,9 +360,10 @@ public class AdminCreditController {
             @PathVariable UUID ownerId,
             @RequestBody String body) {
         enforceOwnerAccess(ownerType, ownerId);
+        String forwarded = withPathOwner(body, "ownerType", "ownerId", ownerType, ownerId);
         String result = creditServiceRestClient.put()
                 .uri("/credits/accounts/payg")
-                .body(body)
+                .body(forwarded)
                 .retrieve()
                 .body(String.class);
         clearExhaustedIfHealer(ownerType, ownerId);
@@ -381,11 +377,25 @@ public class AdminCreditController {
         }
     }
 
+    // The account acted on is the one in the path (the one access was checked for), whatever the body says.
+    private String withPathOwner(String body, String typeField, String idField, String ownerType, UUID ownerId) {
+        try {
+            ObjectNode payload = (ObjectNode) objectMapper.readTree(body);
+            payload.put(typeField, ownerType.toUpperCase(Locale.ROOT));
+            payload.put(idField, ownerId.toString());
+            return objectMapper.writeValueAsString(payload);
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid request body");
+        }
+    }
+
     // ─── ABAC helper ─────────────────────────────────────────────────────────
 
     private void enforceOwnerAccess(String ownerType, UUID ownerId) {
         if ("HEALER".equalsIgnoreCase(ownerType)) {
             adminAuthz.assertHealerAccess(ownerId);
+        } else {
+            adminAuthz.assertSuperAdmin();
         }
     }
 }
