@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,7 +30,7 @@ class TextLimitsValidationTest {
                                                 List<MedicationRequest> medications) {
         var complaints = problem == null ? null : List.of(new ChiefComplaintRequest(
                 null, problem, 3, DurationUnit.MONTHS, null));
-        return new CaseUpdateRequest(null, complaints, symptoms, null, null, null, null, null, null, null,
+        return new CaseUpdateRequest(UUID.randomUUID(), complaints, symptoms, null, null, null, null, null, null, null,
                 false, null, false, null, medications, null);
     }
 

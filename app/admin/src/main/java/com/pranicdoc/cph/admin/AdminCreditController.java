@@ -47,7 +47,7 @@ import java.util.stream.Collectors;
  *   AdminAuthz.healerScopeFilter()            — scopes list queries for a non-SUPADM caller to their own healerId
  *
  * The X-Api-Key is added by creditServiceRestClient default header (never exposed to browser).
- * Request bodies are forwarded verbatim as String to avoid coupling CPH to creditService DTOs.
+ * Request bodies travel as JSON strings, not creditService DTOs; account routes set the owner fields from the path.
  */
 @RestController
 @RequestMapping("/api/admin/credit")

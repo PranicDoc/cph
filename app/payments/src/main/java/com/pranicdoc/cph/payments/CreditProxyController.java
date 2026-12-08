@@ -56,7 +56,7 @@ public class CreditProxyController {
 
     /**
      * POST /api/credits/purchase — forwards a purchase request to creditService.
-     * Accepts and forwards the request body verbatim to avoid coupling cph to creditService DTO types.
+     * The body is read as JSON, not creditService DTOs, and sent on with the owner taken from the session.
      * X-Api-Key is added server-side.
      * CR-04: X-Idempotency-Key header is forwarded through to creditService (belt-and-suspenders).
      * WR-02: upstream 4xx/5xx are forwarded with their original status code and body.
