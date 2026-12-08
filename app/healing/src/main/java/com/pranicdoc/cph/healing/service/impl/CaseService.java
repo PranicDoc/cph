@@ -238,8 +238,9 @@ public class CaseService {
 
     @Transactional(readOnly = true)
     public PageResponse<CaseResponse> getByPatientId(UUID patientId, Pageable pageable) {
-        patientRepository.findById(patientId).ifPresent(patient ->
-                recordAccess.requireOwner(patient.getHealerId(), "Patient", patientId));
+        Patient patient = patientRepository.findById(patientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Patient", patientId));
+        recordAccess.requireOwner(patient.getHealerId(), "Patient", patientId);
         return PageResponse.from(
                 caseRepository.findByPatientId(patientId, pageable).map(this::toResponse));
     }

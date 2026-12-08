@@ -140,8 +140,10 @@ public class HealerProtocolUnderstandingService {
      */
     @Transactional(readOnly = true)
     public HealerProtocolUnderstandingRequest getExistingSelection(UUID healingCaseId) {
-        caseRepository.findById(healingCaseId).ifPresent(healingCase ->
-                recordAccess.requireOwner(healingCase.getHealerId(), "HealingCase", healingCaseId));
+        // A missing or removed case has no owner to check against, so nothing saved for it is returned.
+        HealingCase healingCase = caseRepository.findById(healingCaseId)
+                .orElseThrow(() -> new ResourceNotFoundException("HealingCase", healingCaseId));
+        recordAccess.requireOwner(healingCase.getHealerId(), "HealingCase", healingCaseId);
         Optional<HealerProtocolUnderstanding> existing = hpuRepository.findByHealingCaseId(healingCaseId);
         if (existing.isEmpty()) {
             return new HealerProtocolUnderstandingRequest(List.of());
