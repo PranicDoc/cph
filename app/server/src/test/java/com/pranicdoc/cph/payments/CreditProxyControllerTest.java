@@ -61,10 +61,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * authenticates as SUPADM so it reaches the handler through the {@link RbacAuthz} short-circuit —
  * authorization itself is covered by {@code CreditProxyControllerAuthorizationTest}.
  */
-@WebMvcTest(CreditProxyController.class)
+@WebMvcTest({CreditProxyController.class, SubscriptionProxyController.class})
 @Import({SecurityConfig.class, com.pranicdoc.cph.common.exception.GlobalExceptionHandler.class,
         CreditProxyControllerTest.RestClientTestConfig.class,
-        CreditProxyControllerTest.RbacAuthzTestConfig.class, CreditServiceImpl.class})
+        CreditProxyControllerTest.RbacAuthzTestConfig.class, CreditServiceImpl.class,
+        com.pranicdoc.cph.payments.service.SubscriptionProxyService.class})
 @ActiveProfiles("test")
 @TestPropertySource(properties = "app.enable.credit-service=true")
 class CreditProxyControllerTest {
@@ -123,6 +124,12 @@ class CreditProxyControllerTest {
 
     @MockBean
     private com.pranicdoc.cph.common.feature.FeatureFlags featureFlags;
+
+    @MockBean
+    private com.pranicdoc.cph.consent.repository.ConsentRepository consentRepository;
+
+    @MockBean
+    private com.pranicdoc.cph.consent.repository.PolicyVersionRepository policyVersionRepository;
 
     private static final UUID HEALER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final String ACCESS_TOKEN = "test-access-token";
@@ -335,6 +342,149 @@ class CreditProxyControllerTest {
         when(creditServiceClient.createOrder(any(), any())).thenReturn("{\"status\":\"PAID\"}");
         postOrder(ORDER_BODY_HEALER.replace("}", ",\"billingCycle\":\"MONTHLY\"}")).andExpect(status().isCreated());
     }
+
+    // ---- the owner sent upstream is the signed-in healer, and only that ----
+
+    @Test
+    void legacyPurchaseForClinicAccount_returns403AndNeverCallsUpstream() throws Exception {
+        razorpayOffWithPackages();
+
+        postPurchase(ORDER_BODY_CLINIC).andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).purchase(any(), any());
+    }
+
+    @Test
+    void legacyPurchase_repeatedOwnerField_forwardsOnlyTheCallersAccount() throws Exception {
+        razorpayOffWithPackages();
+
+        postPurchase("{\"ownerId\":\"" + OTHER_ID + "\"," + ORDER_BODY_HEALER.substring(1))
+                .andExpect(status().isOk())
+                .andExpect(content().string("{\"purchase_reference\":\"uuid\",\"credits_added\":50}"));
+
+        org.mockito.ArgumentCaptor<String> sent = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(creditServiceClient).purchase(sent.capture(), any());
+        org.assertj.core.api.Assertions.assertThat(sent.getValue())
+                .doesNotContain(OTHER_ID.toString()).containsOnlyOnce("\"ownerId\"").contains(HEALER_ID.toString());
+    }
+
+    @Test
+    void confirmOrder_repeatedOwnerField_forwardsOnlyTheCallersAccount() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(creditServiceClient.confirmOrder(any(), any())).thenReturn("{}");
+
+        postConfirm("{\"ownerId\":\"" + OTHER_ID + "\"," + CONFIRM_BODY_HEALER.substring(1)).andExpect(status().isOk());
+
+        org.mockito.ArgumentCaptor<String> sent = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(creditServiceClient).confirmOrder(any(), sent.capture());
+        org.assertj.core.api.Assertions.assertThat(sent.getValue())
+                .doesNotContain(OTHER_ID.toString()).containsOnlyOnce("\"ownerId\"").contains(HEALER_ID.toString());
+    }
+
+    // ---- razorpay_checkout_enabled on: the legacy route cannot pick a period, so every price must be 0 ----
+
+    private void packagePricedAs(int monthlyPaise, int yearlyPaise) {
+        when(creditServiceClient.getPackages(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenReturn("[{\"id\":\"p1\",\"price_paise\":500000,\"prices\":["
+                        + "{\"billing_cycle\":\"MONTHLY\",\"price_paise\":" + monthlyPaise + "},"
+                        + "{\"billing_cycle\":\"YEARLY\",\"price_paise\":" + yearlyPaise + "}]}]");
+    }
+
+    @Test
+    void flagOn_legacyPurchaseOfPackageWithOneFreePeriod_returns403() throws Exception {
+        razorpayOnWithPackages();
+        packagePricedAs(0, 500000);
+
+        postPurchase(ORDER_BODY_HEALER.replace("}", ",\"billingCycle\":\"MONTHLY\"}")).andExpect(status().isForbidden());
+        postPurchase(ORDER_BODY_HEALER).andExpect(status().isForbidden());
+
+        verify(creditServiceClient, never()).purchase(any(), any());
+    }
+
+    @Test
+    void flagOn_legacyPurchaseOfPackageFreeOnEveryPeriod_isAllowed() throws Exception {
+        razorpayOnWithPackages();
+        packagePricedAs(0, 0);
+
+        postPurchase(ORDER_BODY_HEALER).andExpect(status().isOk());
+
+        verify(creditServiceClient).purchase(any(), any());
+    }
+
+    // A single period whose offer price is 0 (first period free) is still free.
+    @Test
+    void flagOn_legacyPurchaseOfSingleFreeOfferPrice_isAllowed() throws Exception {
+        razorpayOnWithPackages();
+        when(creditServiceClient.getPackages(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenReturn("[{\"id\":\"p1\",\"price_paise\":49900,\"prices\":[{\"billing_cycle\":\"MONTHLY\","
+                        + "\"list_price_paise\":49900,\"price_paise\":0}]}]");
+
+        postPurchase(ORDER_BODY_HEALER).andExpect(status().isOk());
+    }
+
+    // Checkout orders carry the chosen period to creditService, so a free offer on one period still works.
+    @Test
+    void flagOn_checkoutOrderForFreeOfferPeriod_isForwarded() throws Exception {
+        razorpayOnWithPackages();
+        packagePricedAs(0, 500000);
+        when(creditServiceClient.createOrder(any(), any())).thenReturn("{\"status\":\"PAID\"}");
+
+        postOrder(ORDER_BODY_HEALER.replace("}", ",\"billingCycle\":\"MONTHLY\"}")).andExpect(status().isCreated());
+
+        verify(creditServiceClient).createOrder(
+                org.mockito.ArgumentMatchers.contains("\"billingCycle\":\"MONTHLY\""), any());
+    }
+
+    // ---- coupon and auto-renew routes: the owner comes from the session, whatever the body says ----
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void subscriptionRoutes_takeTheOwnerFromTheSession() throws Exception {
+        authenticateAsSupadm();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(featureFlags.razorpayCheckoutEnabled()).thenReturn(true);
+        when(creditServiceClient.exchange(any(), any(), any(), any(), any(Object[].class))).thenReturn("{}");
+        String claimed = "\"ownerType\":\"CLINIC\",\"ownerId\":\"" + OTHER_ID + "\"";
+
+        mockMvc.perform(post("/api/credits/coupons/quote").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"X\",\"packageId\":\"" + OTHER_ID + "\"," + claimed + "}")
+                        .cookie(accessCookie()))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/credits/subscriptions/" + UUID.randomUUID() + "/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payment_id\":\"pay_1\",\"signature\":\"s\"," + claimed + "}")
+                        .cookie(accessCookie()))
+                .andExpect(status().isOk());
+
+        org.mockito.ArgumentCaptor<Object> bodies = org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(creditServiceClient, org.mockito.Mockito.times(2))
+                .exchange(any(), any(), bodies.capture(), any(), any(Object[].class));
+        org.assertj.core.api.Assertions.assertThat(bodies.getAllValues()).allSatisfy(body ->
+                org.assertj.core.api.Assertions.assertThat((java.util.Map<String, Object>) body)
+                        .containsEntry("ownerType", "HEALER").containsEntry("ownerId", HEALER_ID));
+
+        mockMvc.perform(get("/api/credits/subscriptions/current?ownerId=" + OTHER_ID).cookie(accessCookie()))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/credits/subscriptions/cancel?ownerId=" + OTHER_ID).cookie(accessCookie()))
+                .andExpect(status().is2xxSuccessful());
+
+        org.mockito.ArgumentCaptor<Object[]> variables = org.mockito.ArgumentCaptor.forClass(Object[].class);
+        verify(creditServiceClient, org.mockito.Mockito.atLeast(4))
+                .exchange(any(), any(), any(), any(), variables.capture());
+        org.assertj.core.api.Assertions.assertThat(java.util.Arrays.deepToString(variables.getAllValues().toArray()))
+                .doesNotContain(OTHER_ID.toString()).contains(HEALER_ID.toString());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions postPurchase(String body) throws Exception {
+        return mockMvc.perform(post("/api/credits/purchase")
+                .header("X-Idempotency-Key", "idem-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .cookie(accessCookie()));
+    }
+
+    private static final UUID OTHER_ID = UUID.fromString("00000000-0000-0000-0000-0000000000bb");
 
     private static final String ORDER_BODY_HEALER =
             "{\"packageId\":\"p1\",\"ownerType\":\"HEALER\",\"ownerId\":\"" + HEALER_ID + "\"}";

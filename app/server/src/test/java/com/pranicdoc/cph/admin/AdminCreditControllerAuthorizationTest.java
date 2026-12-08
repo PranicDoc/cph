@@ -485,6 +485,23 @@ class FilterChainAdminCreditControllerAuthorizationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void grantedNonSuperAdmin_isForbiddenFromNonHealerAccounts() throws Exception {
+        authenticateAs("HEALER");
+        when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(lookupService.hasPermission(any(), eq(Resource.CREDIT_ACCOUNT_TRANSACTIONS), eq(Operation.ADMIN)))
+                .thenReturn(true);
+        // AdminAuthz is mocked in this slice (its own rules are covered in AdminCreditOwnerTest).
+        org.mockito.Mockito.doThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN)).when(adminAuthz).assertSuperAdmin();
+        String account = "/api/admin/credit/accounts/CLINIC/" + ROW_ID;
+
+        mockMvc.perform(request("POST", account + "/adjust")).andExpect(status().isForbidden());
+        mockMvc.perform(request("PUT", account + "/payg")).andExpect(status().isForbidden());
+        mockMvc.perform(request("GET", account + "/transactions")).andExpect(status().isForbidden());
+    }
+
     // ─── (d) cross-resource isolation ─────────────────────────────────────
 
     @Test
