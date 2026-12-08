@@ -160,7 +160,12 @@ public class FeedbackService {
             throw new IllegalArgumentException("Rate at least one symptom or add a comment");
         }
         HealingSession session = sessionOfCase(caseId, sessionId);
-        requireSymptomsOfCase(caseId, symptoms);
+        // The form sends back every rating the session already has, some on symptom rows that older case edits
+        // replaced; those stay editable. Only a symptom the session has no rating for yet must be the case's own.
+        Set<UUID> alreadyRated = symptomFeedbackRepository.findByHealingSessionId(session.getId()).stream()
+                .map(SymptomFeedback::getCaseSymptomId).collect(Collectors.toSet());
+        requireSymptomsOfCase(caseId, symptoms.stream()
+                .filter(req -> !alreadyRated.contains(req.caseSymptomId())).toList());
         saveOrUpdateSymptoms(session, symptoms);
 
         Optional<QualitativeFeedback> existing = qualitativeFeedbackRepository

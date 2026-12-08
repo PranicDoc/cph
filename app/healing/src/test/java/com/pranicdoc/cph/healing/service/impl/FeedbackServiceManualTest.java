@@ -88,6 +88,23 @@ class FeedbackServiceManualTest {
     }
 
     @Test
+    void manualInterim_resavesARatingTheSessionAlreadyHas_evenWhenItsSymptomRowIsGone() {
+        // Rated before case edits kept symptom ids: the stored rating points at a symptom row that no longer exists.
+        UUID gone = UUID.randomUUID();
+        SymptomFeedback stored = SymptomFeedback.builder().healingSession(first).caseSymptomId(gone)
+                .rating(3).source(FeedbackSource.WHATSAPP).build();
+        when(symptomFeedbackRepository.findByHealingSessionId(first.getId())).thenReturn(List.of(stored));
+        lenient().when(caseSymptomRepository.countByHealingCase_IdAndIdIn(caseId, java.util.Set.of(gone)))
+                .thenReturn(0L);
+
+        feedbackService.saveManualFeedback(caseId, new ManualFeedbackRequest(FeedbackType.INTERIM, first.getId(),
+                List.of(new SymptomFeedbackRequest(gone, 5, "")), "Calmer", null));
+
+        assertSame(stored, savedSymptoms().get(0));
+        assertEquals(5, stored.getRating());
+    }
+
+    @Test
     void aSymptomOfAnotherCase_isRejected_onBothPaths() {
         UUID foreign = UUID.randomUUID();
         when(caseSymptomRepository.countByHealingCase_IdAndIdIn(caseId, java.util.Set.of(foreign))).thenReturn(0L);
