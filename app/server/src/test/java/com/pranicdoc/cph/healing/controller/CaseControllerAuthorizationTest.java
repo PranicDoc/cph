@@ -187,7 +187,8 @@ class CaseControllerAuthorizationTest {
             "{\"feedbackType\":\"INTERIM\",\"healingDate\":\"2026-01-01\",\"feedbackText\":\"Better\"}";
     static final String CASE_CREATE_JSON =
             "{\"patientId\":\"" + PATIENT_ID + "\",\"declaration\":" + DECLARATION_JSON + "}";
-    static final String CASE_UPDATE_JSON = "{}";
+    // The case to update is required: a body without it is a 400 before the gate.
+    static final String CASE_UPDATE_JSON = "{\"healingCaseId\":\"" + ROW_ID + "\"}";
 
     private static final CaseResponse CASE_RESPONSE = new CaseResponse(
             ROW_ID, PATIENT_ID, HEALER_ID, null, List.of(), null, List.of(),

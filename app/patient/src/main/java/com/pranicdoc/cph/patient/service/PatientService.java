@@ -71,11 +71,30 @@ public class PatientService {
     // TODO Add SSE for created self reg patients to that healer alone
     @Auditable(action = "SELF_REGISTER_PATIENT")
     public PatientResponse selfRegister(PatientCreateRequest request) {
-        // SELF_REG tokens carry a random UUID as subject — no real healer in context.
-        // healerId is left null; these patients are excluded from dashboard queries
-        // until a healer manually claims them or V4 is applied after orphan cleanup.
+        if ("PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
+            requireOpenRegistrationLink();
+        }
+        // healerId is left null here; TenantEntityListener fills in the session's healer (the link's owner).
         Patient patient = Patient.create(request, null);
         return toResponse(patientRepository.save(patient));
+    }
+
+    /**
+     * A patient session may register and open a case only when it was opened from a registration link that is
+     * still open (IN_PROGRESS and unexpired). Sessions for a case (the health form) or for feedback may not.
+     */
+    public void requireOpenRegistrationLink() {
+        String regUuid = securityContextUtil.getCurrentRegUuid();
+        if (securityContextUtil.getCurrentPatientId() != null || securityContextUtil.getCurrentCaseId() != null
+                || regUuid == null || registrationLinkRepository.findInProgress(regUuid, Instant.now()).isEmpty()) {
+            throw closedRegistrationLink();
+        }
+    }
+
+    /** The answer when a patient session has no open registration link behind it. */
+    public static ResponseStatusException closedRegistrationLink() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "This registration link has expired or has already been used");
     }
 
     @Auditable(action = "REGISTER_PATIENT_WITH_CASE")

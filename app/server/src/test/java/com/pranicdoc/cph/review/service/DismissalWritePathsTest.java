@@ -260,6 +260,9 @@ class DismissalWritePathsTest {
 
     @Test
     void updateCaseDetails_byPatientSelfServiceHealthForm() {
+        // The health form changes a case only before the healer starts on it: unlocked (DRAFT) here.
+        healingCase.setStatus(CaseStatus.DRAFT);
+        cases.saveAndFlush(healingCase);
         asPatient(healingCase.getId());
         caseService.updateCaseDetails(caseUpdate(), null);
         assertDismissed();

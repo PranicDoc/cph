@@ -27,8 +27,15 @@ public interface RegistrationLinkRepository extends JpaRepository<RegistrationLi
     """)
     Optional<RegistrationLink> findInProgress(@Param("uuid") String uuid, @Param("now") Instant now);
 
-    /** Final consumption: called when the case is created — PATIENT_CASE token takes over. */
+    /**
+     * Final consumption: called when the case is created — PATIENT_CASE token takes over. Only a still-open link
+     * is consumed, so the count is 1 for the one case a link may open and 0 for any other attempt.
+     */
     @Modifying
-    @Query("UPDATE RegistrationLink l SET l.status = 'USED' WHERE l.uuid = :uuid")
-    void markUsed(@Param("uuid") String uuid);
+    @Query("""
+        UPDATE RegistrationLink l
+        SET l.status = 'USED'
+        WHERE l.uuid = :uuid AND l.status = 'IN_PROGRESS' AND l.expiresAt > :now
+    """)
+    int markUsed(@Param("uuid") String uuid, @Param("now") Instant now);
 }

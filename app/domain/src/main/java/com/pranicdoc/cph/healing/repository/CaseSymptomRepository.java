@@ -13,6 +13,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface CaseSymptomRepository extends JpaRepository<CaseSymptom, UUID> {
 
+    /** How many of these symptoms are the case's own. */
+    long countByHealingCase_IdAndIdIn(UUID caseId, Collection<UUID> ids);
+
     // --- erase / purge (native: must also see soft-deleted rows and the _aud shadow tables) ---
     // Ids are selected as text and converted to UUID: a native UUID column comes back as byte[] on H2.
 

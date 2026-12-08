@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 public record CaseUpdateRequest(
-        UUID healingCaseId,
+        @jakarta.validation.constraints.NotNull(message = "The case is required") UUID healingCaseId,
         @jakarta.validation.Valid List<ChiefComplaintRequest> chiefComplaints,
         @jakarta.validation.Valid List<SymptomRequest> symptoms,
         @jakarta.validation.Valid HealingDetailsRequest healingDetails,

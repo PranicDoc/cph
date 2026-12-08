@@ -19,6 +19,7 @@ import com.pranicdoc.cph.healing.model.HealingCase;
 import com.pranicdoc.cph.healing.model.HealingSession;
 import com.pranicdoc.cph.healing.model.QualitativeFeedback;
 import com.pranicdoc.cph.healing.model.SymptomFeedback;
+import com.pranicdoc.cph.healing.repository.CaseSymptomRepository;
 import com.pranicdoc.cph.healing.repository.QualitativeFeedbackRepository;
 import com.pranicdoc.cph.healing.repository.SessionRepository;
 import com.pranicdoc.cph.healing.repository.SymptomFeedbackRepository;
@@ -36,7 +37,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -44,6 +47,7 @@ import java.util.UUID;
 public class FeedbackService {
 
     private final SymptomFeedbackRepository symptomFeedbackRepository;
+    private final CaseSymptomRepository caseSymptomRepository;
     private final QualitativeFeedbackRepository qualitativeFeedbackRepository;
     private final SessionService sessionService;
     private final FeedbackLinkRepository feedbackLinkRepository;
@@ -60,6 +64,7 @@ public class FeedbackService {
     @Auditable(action = "SAVE_SYMPTOM_FEEDBACK")
     public void saveSymptomFeedback(UUID caseId, List<SymptomFeedbackRequest> requests) {
         requireFeedbackAccess(caseId);
+        requireSymptomsOfCase(caseId, requests);
         HealingSession session = sessionService.findLatestByCaseIdOrThrow(caseId);
         saveSymptoms(session, requests, session.getSessionDate(), FeedbackSource.WHATSAPP);
         feedbackLinkRepository.markUsedBySessionId(caseId, LinkStatus.USED, LinkStatus.ACTIVE);
@@ -155,6 +160,7 @@ public class FeedbackService {
             throw new IllegalArgumentException("Rate at least one symptom or add a comment");
         }
         HealingSession session = sessionOfCase(caseId, sessionId);
+        requireSymptomsOfCase(caseId, symptoms);
         saveOrUpdateSymptoms(session, symptoms);
 
         Optional<QualitativeFeedback> existing = qualitativeFeedbackRepository
@@ -213,6 +219,14 @@ public class FeedbackService {
     }
 
     // ── Shared by the WhatsApp and manual paths ───────────────────────────────
+
+    /** Every rated symptom must be one of the case's own. */
+    private void requireSymptomsOfCase(UUID caseId, List<SymptomFeedbackRequest> requests) {
+        Set<UUID> ids = requests.stream().map(SymptomFeedbackRequest::caseSymptomId).collect(Collectors.toSet());
+        if (!ids.isEmpty() && caseSymptomRepository.countByHealingCase_IdAndIdIn(caseId, ids) != ids.size()) {
+            throw new IllegalArgumentException("A rated symptom does not belong to this case");
+        }
+    }
 
     private void saveSymptoms(HealingSession session, List<SymptomFeedbackRequest> requests,
                               LocalDate healingDate, FeedbackSource source) {
