@@ -53,6 +53,9 @@ export const perLabel = (price: PlanPrice) =>
 export function offerMessage(price: PlanPrice): string {
   if (price.billing_cycle === "ONE_TIME" || price.price_paise >= price.list_price_paise) return "";
   const unit = UNIT[price.billing_cycle];
+  if (price.price_paise === 0) {
+    return `Free for the first ${unit}, then ${rupees(price.renewal_price_paise)} per ${unit}`;
+  }
   return price.renewal_price_paise === price.price_paise
     ? `${rupees(price.price_paise)} every ${unit} you buy it`
     : `${rupees(price.price_paise)} for the first ${unit}, then ${rupees(price.renewal_price_paise)} per ${unit}`;

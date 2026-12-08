@@ -21,6 +21,10 @@ describe("plans", () => {
       .toBe("₹450 every month you buy it");
   });
 
+  it("calls a free first period Free", () => {
+    expect(offerMessage(price({ price_paise: 0 }))).toBe("Free for the first year, then ₹6,000 per year");
+  });
+
   it("says nothing without an offer", () => {
     expect(offerMessage(price({ price_paise: 600000 }))).toBe("");
   });

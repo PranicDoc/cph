@@ -26,6 +26,17 @@ describe("package price drafts", () => {
     expect(pricesToSave(drafts({ offered: false }))).toEqual({ error: "Offer at least one price." });
   });
 
+  it("keeps an offer of 0, with its tag", () => {
+    expect(pricesToSave(drafts({ offer: "0" }))).toMatchObject({ prices: [{ offer_price_paise: 0, offer_tag: "Opening offer" }] });
+  });
+
+  it("needs an actual price above 0, except on the built-in FREE plan", () => {
+    const free = drafts({ list: "0", offer: "" });
+
+    expect(pricesToSave(free, "PRO")).toEqual({ error: "Yearly: the actual price must be above 0." });
+    expect(pricesToSave(free, "Free")).toHaveProperty("prices");
+  });
+
   it("round-trips saved prices", () => {
     const loaded = draftsFrom({
       prices: [{ billing_cycle: "MONTHLY", list_price_paise: 49950, offer_price_paise: null, credits: 2, offer_tag: null, active: true }],
