@@ -69,16 +69,16 @@ public class MasterDataService {
                 : securityContextUtil.getCurrentHealerIdOrNull();
     }
 
-    /**
-     * A shared row (no healer) is open to every reader, a private one only to its owner and a super admin.
-     * Changing a shared row additionally needs the system-row flag, checked by each write.
-     */
     /** Whether a row is shared, the caller's own, or the caller is a super admin. */
     private boolean isVisibleRow(UUID ownerHealerId) {
         return ownerHealerId == null || "SUPADM".equals(securityContextUtil.getCurrentRole())
                 || ownerHealerId.equals(securityContextUtil.getCurrentHealerId());
     }
 
+    /**
+     * A shared row (no healer) is open to every reader, a private one only to its owner and a super admin.
+     * Changing a shared row additionally needs the system-row flag, checked by each write.
+     */
     private <T> T requireVisible(T row, UUID ownerHealerId, String resource, Object id) {
         if (ownerHealerId != null) recordAccess.requireOwner(ownerHealerId, resource, id);
         return row;
@@ -382,8 +382,14 @@ public class MasterDataService {
     @Transactional(readOnly = true)
     public List<ProtocolChakraColorView> getColorsForProtocolsAndChakras(List<UUID> protocolIds, List<UUID> chakraIds) {
         if (protocolIds == null || protocolIds.isEmpty() || chakraIds == null || chakraIds.isEmpty()) return List.of();
-        return protocolChakraColorRepo.findColorsForProtocolsAndChakrasForHealer(
+        List<ProtocolChakraColorView> views = protocolChakraColorRepo.findColorsForProtocolsAndChakrasForHealer(
                 protocolIds, chakraIds, securityContextUtil.getCurrentHealerId());
+        Set<UUID> visibleColors = colorRepo.findAllById(
+                        views.stream().map(ProtocolChakraColorView::colorId).collect(Collectors.toSet())).stream()
+                .filter(color -> isVisibleRow(color.getHealerId()))
+                .map(PranaColorCatalog::getId)
+                .collect(Collectors.toSet());
+        return views.stream().filter(view -> visibleColors.contains(view.colorId())).toList();
     }
 
     // ── Protocol <-> Chakra <-> Color (single-protocol manage view) ──────────

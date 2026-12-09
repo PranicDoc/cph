@@ -419,4 +419,23 @@ class MasterDataOwnershipHttpTest {
                 "{\"cleansingColorIds\":[],\"energisingColorIds\":[]}").status()).isEqualTo(200);
         assertThat(send(login(owner), HttpMethod.DELETE, url, null).status()).isEqualTo(200);
     }
+
+    @Test
+    void theColourLookupOfASharedLinkOmitsAnotherHealersPrivateColour() throws Exception {
+        ProtocolChakra sharedLink = link(systemProtocol, systemChakra, null);
+        protocolChakraColors.saveAndFlush(ProtocolChakraColor.builder().protocolChakra(sharedLink).color(ownColor)
+                .usageType(ColorUsageType.CLEANSING).build());
+        protocolChakraColors.saveAndFlush(ProtocolChakraColor.builder().protocolChakra(sharedLink).color(systemColor)
+                .usageType(ColorUsageType.CLEANSING).build());
+        String url = BASE + "/protocols/colors?protocolIds=" + systemProtocol.getId() + "&chakraIds="
+                + systemChakra.getId();
+
+        Answer stranger1 = get(login(stranger), url);
+        Answer owner1 = get(login(owner), url);
+
+        assertThat(stranger1.status()).isEqualTo(200);
+        assertThat(stranger1.body()).contains(systemColor.getId().toString())
+                .doesNotContain(ownColor.getId().toString());
+        assertThat(owner1.body()).contains(ownColor.getId().toString()).contains(systemColor.getId().toString());
+    }
 }

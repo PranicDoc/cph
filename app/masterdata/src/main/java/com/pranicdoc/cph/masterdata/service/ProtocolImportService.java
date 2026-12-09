@@ -237,12 +237,12 @@ public class ProtocolImportService {
 
     // ── Chakra/color enrichment path ───────────────────────────────────────
 
-    /** One data row, kept with its 1-based row number for error messages. */
     /** A shared row (no owner) or the importer's own may be changed by an import; another healer's may not. */
     private static boolean isVisibleTo(UUID ownerHealerId, UUID importerHealerId) {
         return ownerHealerId == null || ownerHealerId.equals(importerHealerId);
     }
 
+    /** One data row, kept with its 1-based row number for error messages. */
     private record RowEntry(int rowNumber, Map<String, String> row) {
     }
 
