@@ -48,6 +48,7 @@ import com.pranicdoc.cph.healing.repository.PdfJobRepository;
 import com.pranicdoc.cph.healing.repository.SymptomFeedbackRepository;
 import com.pranicdoc.cph.patient.model.Patient;
 import com.pranicdoc.cph.patient.model.PatientMedicalHistory;
+import com.pranicdoc.cph.patient.model.RegistrationLink;
 import com.pranicdoc.cph.patient.repository.PatientRepository;
 import com.pranicdoc.cph.patient.service.PatientService;
 import com.pranicdoc.cph.review.service.ReviewDismissalService;
@@ -121,12 +122,11 @@ public class CaseService {
     @Transactional
     public CaseResponse create(CaseCreateRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         // Checked before anything else, so a refused session never reaches the clean-up below.
-        if ("PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
-            patientService.requireOpenRegistrationLink();
-        }
+        RegistrationLink link = "PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())
+                ? patientService.requireOpenRegistrationLink() : null;
         Patient patient = patientRepository.findById(request.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", request.patientId()));
-        requireMayOpenCaseFor(patient);
+        requireMayOpenCaseFor(patient, link);
         try {
             return createCase(patient, request, httpRequest, httpResponse);
         } catch (RuntimeException e) {
@@ -148,7 +148,7 @@ public class CaseService {
      * A healer opens cases for their own patients; a registration link only the first case of the patient who
      * registered through it.
      */
-    private void requireMayOpenCaseFor(Patient patient) {
+    private void requireMayOpenCaseFor(Patient patient, RegistrationLink link) {
         if (!"PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
             recordAccess.requireOwner(patient.getHealerId(), "Patient", patient.getId());
             return;
@@ -158,7 +158,7 @@ public class CaseService {
         if (anotherHealers || caseRepository.existsByPatientId(patient.getId())) {
             throw new ResourceNotFoundException("Patient", patient.getId());
         }
-        patientService.requireRegisteredThroughOpenLink(patient);
+        patientService.requireRegisteredThroughOpenLink(link, patient);
     }
 
     private CaseResponse createCase(Patient patient, CaseCreateRequest request,

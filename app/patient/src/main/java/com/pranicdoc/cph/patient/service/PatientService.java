@@ -75,16 +75,15 @@ public class PatientService {
     // TODO Add SSE for created self reg patients to that healer alone
     @Auditable(action = "SELF_REGISTER_PATIENT")
     public PatientResponse selfRegister(PatientCreateRequest request) {
-        RegistrationLink link = null;
-        if ("PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
-            link = openRegistrationLink();
-        }
+        boolean throughLink = "PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole());
+        RegistrationLink link = throughLink ? requireOpenRegistrationLink() : null;
         // healerId is left null here; TenantEntityListener fills in the session's healer (the link's owner).
         Patient saved = patientRepository.save(Patient.create(request, null));
-        if (link != null) {
-            // Registering again (a returning patient, or the UI retrying) moves the link to the newest patient.
-            link.setRegisteredPatientId(saved.getId());
-            registrationLinkRepository.save(link);
+        // Registering again (a returning patient, or the UI retrying) moves the link to the newest patient.
+        // Only that column is written, and only while the link is open; otherwise the patient is rolled back.
+        if (link != null
+                && registrationLinkRepository.recordRegistration(link.getUuid(), saved.getId(), Instant.now()) != 1) {
+            throw closedRegistrationLink();
         }
         return toResponse(saved);
     }
@@ -92,12 +91,10 @@ public class PatientService {
     /**
      * A patient session may register and open a case only when it was opened from a registration link that is
      * still open (IN_PROGRESS and unexpired). Sessions for a case (the health form) or for feedback may not.
+     *
+     * @return the open link behind the session
      */
-    public void requireOpenRegistrationLink() {
-        openRegistrationLink();
-    }
-
-    private RegistrationLink openRegistrationLink() {
+    public RegistrationLink requireOpenRegistrationLink() {
         String regUuid = securityContextUtil.getCurrentRegUuid();
         if (securityContextUtil.getCurrentPatientId() != null || securityContextUtil.getCurrentCaseId() != null
                 || regUuid == null) {
@@ -108,16 +105,21 @@ public class PatientService {
     }
 
     /**
-     * A registration link opens the first case only for the patient who registered through it. A link opened
-     * before registrations were recorded names no patient; it accepts only a patient added since the link was
-     * sent, which such a link allows for at most its remaining lifetime.
+     * A registration link opens the first case only for the patient who registered through it. Links made by an
+     * earlier version (no {@code recordsRegistration} mark) may have had their patient registered before
+     * registrations were recorded: while no patient is recorded on such a link, it accepts only a patient added
+     * since the link was sent, for at most its remaining 48 h lifetime.
      */
-    public void requireRegisteredThroughOpenLink(Patient patient) {
-        RegistrationLink link = openRegistrationLink();
-        boolean registeredHere = link.getRegisteredPatientId() != null
-                ? link.getRegisteredPatientId().equals(patient.getId())
-                : patient.getCreatedAt() != null
-                        && !patient.getCreatedAt().isBefore(link.getExpiresAt().minus(REGISTRATION_LINK_LIFETIME));
+    public void requireRegisteredThroughOpenLink(RegistrationLink link, Patient patient) {
+        boolean registeredHere;
+        if (link.getRegisteredPatientId() != null) {
+            registeredHere = link.getRegisteredPatientId().equals(patient.getId());
+        } else if (Boolean.TRUE.equals(link.getRecordsRegistration())) {
+            registeredHere = false;
+        } else {
+            registeredHere = patient.getCreatedAt() != null
+                    && !patient.getCreatedAt().isBefore(link.getExpiresAt().minus(REGISTRATION_LINK_LIFETIME));
+        }
         if (!registeredHere) {
             throw new ResourceNotFoundException("Patient", patient.getId());
         }
@@ -338,6 +340,7 @@ public class PatientService {
         link.setStatus(RegistrationLink.Status.ACTIVE);
         link.setExpiresAt(Instant.now().plus(REGISTRATION_LINK_LIFETIME));
         link.setHealerId(TenantContext.get());
+        link.setRecordsRegistration(true);
         registrationLinkRepository.save(link);
         return Map.of(
                 "link", baseUrl + "/self-register/" + healerId + "/" + randomUuid
