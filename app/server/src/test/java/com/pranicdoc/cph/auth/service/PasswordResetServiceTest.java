@@ -31,6 +31,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,6 +51,7 @@ class PasswordResetServiceTest {
     @Mock private PasswordResetTokenRepository tokenRepository;
     @Mock private HealerRepository healerRepository;
     @Mock private NotificationSender notificationSender;
+    @Mock private HealerCacheService healerCacheService;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
     private final AccountEmails accountEmails = new AccountEmails(new EmailTemplates());
@@ -59,7 +61,8 @@ class PasswordResetServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PasswordResetService(tokenRepository, healerRepository, passwordEncoder, notificationSender, accountEmails);
+        service = new PasswordResetService(tokenRepository, healerRepository, passwordEncoder, notificationSender, accountEmails,
+                healerCacheService);
         ReflectionTestUtils.setField(service, "inviteUrl", "https://app.healingark.in/accept-invite");
         ReflectionTestUtils.setField(service, "expiryMinutes", 30L);
         healer = Healer.builder().fullName("Asha").email("asha@example.com")
@@ -140,6 +143,9 @@ class PasswordResetServiceTest {
         service.resetPassword(new ResetPasswordRequest("good-token", "new-password-1", "new-password-1"));
 
         assertTrue(passwordEncoder.matches("new-password-1", healer.getPasswordHash()));
+        // Sessions signed in before the reset end; the cached time is dropped so the filter sees the new one.
+        assertNotNull(healer.getCredentialsChangedAt());
+        verify(healerCacheService).onCredentialsChanged(healer.getId());
         verify(healerRepository).save(healer);
         verify(tokenRepository).invalidateOutstanding(eq(healer.getId()), any());
         ArgumentCaptor<NotificationMessage> mail = ArgumentCaptor.forClass(NotificationMessage.class);

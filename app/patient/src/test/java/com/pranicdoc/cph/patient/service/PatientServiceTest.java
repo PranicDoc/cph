@@ -101,6 +101,34 @@ class PatientServiceTest {
         verify(patientRepository, never()).save(any());
     }
 
+    // ── self-registration records the patient on a link that is still open ──
+
+    @Test
+    void selfRegister_whenTheLinkClosesBeforeThePatientIsRecorded_isRefused_andTheLinkRowIsNotRewritten() {
+        com.pranicdoc.cph.patient.model.RegistrationLink link = new com.pranicdoc.cph.patient.model.RegistrationLink();
+        link.setUuid("link-1");
+        link.setStatus(com.pranicdoc.cph.patient.model.RegistrationLink.Status.IN_PROGRESS);
+        link.setExpiresAt(Instant.now().plusSeconds(3600));
+        when(securityContextUtil.getCurrentRole()).thenReturn("PATIENT");
+        when(securityContextUtil.getCurrentRegUuid()).thenReturn("link-1");
+        when(registrationLinkRepository.findInProgress(eq("link-1"), any())).thenReturn(Optional.of(link));
+        when(patientRepository.save(any(Patient.class))).thenAnswer(inv -> {
+            Patient saved = inv.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+        when(registrationLinkRepository.recordRegistration(eq("link-1"), any(), any())).thenReturn(0);
+        PatientCreateRequest request = new PatientCreateRequest("Asha", "Rao", null, null, null, null,
+                "+911111111111", null, null, null, "Pune", null, null, null);
+
+        org.springframework.web.server.ResponseStatusException refused = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> patientService.selfRegister(request));
+
+        assertEquals(403, refused.getStatusCode().value());
+        verify(registrationLinkRepository, never()).save(any());
+    }
+
     // ── editing medical history upserts every case's snapshot (the PDF reads the snapshot) ──
 
     private Patient ownPatient() {

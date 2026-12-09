@@ -7,11 +7,11 @@ import { CreditHistoryCard } from "../components/CreditHistoryCard";
 import { AutoRenewCard } from "../../components/AutoRenewCard";
 import { HlSwitch } from "../components/Controls";
 import { useCaseReviewEnabled } from "../../hooks/useCaseReviewEnabled";
-import { AUTO_SUBMIT_LABEL, AUTO_SUBMIT_NOTE, NO_INSTRUCTOR_LINE } from "../../hooks/useHealerProfile";
+import { AUTO_SUBMIT_LABEL, AUTO_SUBMIT_NOTE, GOOGLE_EMAIL_CHANGE_NOTE, NO_INSTRUCTOR_LINE } from "../../hooks/useHealerProfile";
 
 const GOOGLE_G_ICON = "https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg";
 
-type Draft = { fullName: string; email: string; phone: string };
+type Draft = { fullName: string; email: string; phone: string; currentPassword: string };
 type PwDraft = { current: string; newPwd: string; confirm: string };
 
 /** Everything the classic Profile page owns; the new view only lays it out differently. */
@@ -25,6 +25,8 @@ export interface ProfilePageState {
   displayLevel?: string | null;
   hasPassword: boolean;
   hasGoogleLinked: boolean;
+  /** The edited email differs from the current one, so the current password is needed. */
+  emailChanged: boolean;
   editing: boolean;
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
@@ -119,6 +121,16 @@ export default function NewProfile({ page }: { page: ProfilePageState }) {
                 <div className="small muted" style={{ marginTop: -10 }}>{page.nameCostLine}</div>
                 <Field id="pf-email" label="Email" type="email" required value={page.draft.email}
                   onChange={(e) => page.setDraft((d) => ({ ...d, email: e.target.value }))} />
+                {page.emailChanged && (page.hasPassword ? (
+                  <>
+                    <Field id="pf-current-password" label="Current password" type="password" autoComplete="current-password"
+                      value={page.draft.currentPassword}
+                      onChange={(e) => page.setDraft((d) => ({ ...d, currentPassword: e.target.value }))} />
+                    <div className="small muted" style={{ marginTop: -10 }}>Needed to change your email.</div>
+                  </>
+                ) : (
+                  <div className="help" style={{ color: "var(--danger)", marginTop: -10 }}>{GOOGLE_EMAIL_CHANGE_NOTE}</div>
+                ))}
                 <Field id="pf-phone" label="Phone" type="tel" placeholder="Optional" value={page.draft.phone}
                   onChange={(e) => page.setDraft((d) => ({ ...d, phone: e.target.value }))} />
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>

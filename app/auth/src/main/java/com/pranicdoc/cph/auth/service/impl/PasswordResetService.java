@@ -5,6 +5,7 @@ import com.pranicdoc.cph.auth.model.Healer;
 import com.pranicdoc.cph.auth.model.PasswordResetToken;
 import com.pranicdoc.cph.auth.repository.HealerRepository;
 import com.pranicdoc.cph.auth.repository.PasswordResetTokenRepository;
+import com.pranicdoc.cph.auth.service.HealerCacheService;
 import com.pranicdoc.cph.common.audit.Auditable;
 import com.pranicdoc.cph.common.dto.ApiResponse;
 import com.pranicdoc.cph.common.exception.TokenExpiredException;
@@ -15,6 +16,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +29,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.UUID;
 
 /**
  * Forgot password. {@link #requestReset} emails a one-time link; {@link #resetPassword} spends it.
@@ -52,6 +56,7 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final NotificationSender notificationSender;
     private final AccountEmails accountEmails;
+    private final HealerCacheService healerCacheService;
 
     /** Where the app lives: the origin of the invite URL, which is already required and checked at startup. */
     @Value("${app.invite.url}")
@@ -112,8 +117,21 @@ public class PasswordResetService {
         }
 
         healer.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        // Ends every session signed in before the reset (nobody is signed in by the reset itself).
+        healer.setCredentialsChangedAt(now);
         healerRepository.save(healer);
         tokenRepository.invalidateOutstanding(healer.getId(), now);
+        UUID healerId = healer.getId();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    healerCacheService.onCredentialsChanged(healerId);
+                }
+            });
+        } else {
+            healerCacheService.onCredentialsChanged(healerId);
+        }
 
         notificationSender.sendAfterCommit(accountEmails.passwordChanged(healer.getEmail(), appOrigin() + "/login"));
         log.info("PASSWORD_RESET healerId={}", healer.getId());

@@ -9,6 +9,14 @@ export const AUTO_SUBMIT_LABEL = "Automatically submit PDFs for review after the
 export const AUTO_SUBMIT_NOTE =
   "New PDFs, including amendments to cases already in review, are sent to your instructor automatically. Approved cases are never sent automatically: if you edit an approved case, submit it for review yourself.";
 
+/** Shown instead of the password field when a Google-only account edits its email. */
+export const GOOGLE_EMAIL_CHANGE_NOTE = "You sign in with Google. Set a password first, then you can change your email.";
+
+/** Whether the edited email differs from the current one (the server ignores letter case). */
+export function isEmailChange(draftEmail: string, currentEmail: string): boolean {
+  return draftEmail.toLowerCase() !== currentEmail.toLowerCase();
+}
+
 /** Shown under the Case review toggle when the healer has no instructor. */
 export const NO_INSTRUCTOR_LINE = "No instructor is linked to you yet.";
 
@@ -44,7 +52,7 @@ export function useUpdateProfile() {
   const qc = useQueryClient();
   const { user, setUser } = useAuth();
   return useMutation({
-    mutationFn: (body: { fullName: string; email: string; phone?: string }) =>
+    mutationFn: (body: { fullName: string; email: string; phone?: string; currentPassword?: string }) =>
       api.put<HealerProfile>("/api/v1/auth/profile", body).then((r) => r.data),
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ["healer-profile"] });

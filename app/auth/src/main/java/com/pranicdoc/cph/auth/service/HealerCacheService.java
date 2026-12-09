@@ -23,4 +23,13 @@ public interface HealerCacheService {
      */
     @Cacheable(key = "#healerId", value = "healerActiveStatus", sync = true)
     boolean isActive(UUID healerId);
+
+    /**
+     * Epoch second of the healer's last password change or reset, 0 if never. Backs JwtAuthFilter's
+     * check that a sign-in token was not issued before it. Evicted by {@link #onCredentialsChanged}.
+     */
+    long credentialsChangedAt(UUID healerId);
+
+    /** Call after a password change or reset has committed: drops the cached time so the new one is read. */
+    void onCredentialsChanged(UUID healerId);
 }

@@ -48,6 +48,7 @@ import com.pranicdoc.cph.healing.repository.PdfJobRepository;
 import com.pranicdoc.cph.healing.repository.SymptomFeedbackRepository;
 import com.pranicdoc.cph.patient.model.Patient;
 import com.pranicdoc.cph.patient.model.PatientMedicalHistory;
+import com.pranicdoc.cph.patient.model.RegistrationLink;
 import com.pranicdoc.cph.patient.repository.PatientRepository;
 import com.pranicdoc.cph.patient.service.PatientService;
 import com.pranicdoc.cph.review.service.ReviewDismissalService;
@@ -121,12 +122,11 @@ public class CaseService {
     @Transactional
     public CaseResponse create(CaseCreateRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         // Checked before anything else, so a refused session never reaches the clean-up below.
-        if ("PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
-            patientService.requireOpenRegistrationLink();
-        }
+        RegistrationLink link = "PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())
+                ? patientService.requireOpenRegistrationLink() : null;
         Patient patient = patientRepository.findById(request.patientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", request.patientId()));
-        requireMayOpenCaseFor(patient);
+        requireMayOpenCaseFor(patient, link);
         try {
             return createCase(patient, request, httpRequest, httpResponse);
         } catch (RuntimeException e) {
@@ -144,8 +144,11 @@ public class CaseService {
         }
     }
 
-    /** A healer opens cases for their own patients; a registration link only the first case of its healer's patient. */
-    private void requireMayOpenCaseFor(Patient patient) {
+    /**
+     * A healer opens cases for their own patients; a registration link only the first case of the patient who
+     * registered through it.
+     */
+    private void requireMayOpenCaseFor(Patient patient, RegistrationLink link) {
         if (!"PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
             recordAccess.requireOwner(patient.getHealerId(), "Patient", patient.getId());
             return;
@@ -155,6 +158,7 @@ public class CaseService {
         if (anotherHealers || caseRepository.existsByPatientId(patient.getId())) {
             throw new ResourceNotFoundException("Patient", patient.getId());
         }
+        patientService.requireRegisteredThroughOpenLink(link, patient);
     }
 
     private CaseResponse createCase(Patient patient, CaseCreateRequest request,
@@ -681,15 +685,23 @@ public class CaseService {
                     ? new ArrayList<>(caseUpdateRequest.labFindings())
                     : new ArrayList<>();
             if (labFindings != null) {
+                // Every file is checked before any is stored, so a refused one leaves nothing behind.
+                List<byte[]> contents = new ArrayList<>();
+                List<LabFindingType> types = new ArrayList<>();
                 for (MultipartFile file : labFindings) {
-                    String original = file.getOriginalFilename();
-                    String ext = (original != null && original.contains("."))
-                            ? original.substring(original.lastIndexOf('.')) : "";
-                    String key = "lab-findings/" + entity.getId() + "/" + UUID.randomUUID() + ext;
+                    byte[] bytes = readUpload(file);
+                    contents.add(bytes);
+                    types.add(LabFindingType.of(bytes).orElseThrow(() -> new IllegalArgumentException(
+                            displayName(file) + " is not a PDF or an image (" + LabFindingType.NAMES
+                                    + ") and was not saved")));
+                }
+                for (int i = 0; i < contents.size(); i++) {
+                    LabFindingType type = types.get(i);
+                    String key = "lab-findings/" + entity.getId() + "/" + UUID.randomUUID() + type.extension;
                     try {
-                        storageService.upload(key, file.getBytes(), file.getContentType());
+                        storageService.upload(key, contents.get(i), type.contentType);
                     } catch (Exception e) {
-                        throw new RuntimeException("Failed to upload lab finding: " + original, e);
+                        throw new RuntimeException("Failed to upload lab finding", e);
                     }
                     keys.add(key);
                 }
@@ -714,6 +726,23 @@ public class CaseService {
         reviewDismissalService.onCaseModified(entity.getId(),
                 "PATIENT".equalsIgnoreCase(role) ? "Patient updated their health form" : "Case details edited");
         return toResponse(entity);
+    }
+
+    /** The uploaded file's own name, without any folder the browser sent, for telling the user which file. */
+    private static String displayName(MultipartFile file) {
+        String name = file.getOriginalFilename();
+        if (name == null || name.isBlank()) return "A file";
+        name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1).strip();
+        if (name.isEmpty()) return "A file";
+        return name.length() > 100 ? name.substring(0, 100) + "..." : name;
+    }
+
+    private static byte[] readUpload(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("Failed to read lab finding", e);
+        }
     }
 
     private void applyHealingDetails(HealingCase entity, HealingDetailsRequest request) {

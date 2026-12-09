@@ -14,6 +14,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
+import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
@@ -46,7 +47,7 @@ public class WhatsappWebhookController {
             @RequestParam("hub.verify_token") String token,
             @RequestParam("hub.challenge") String challenge) {
 
-        if ("subscribe".equals(mode) && verifyToken.equals(token)) {
+        if ("subscribe".equals(mode) && isConfigured(verifyToken) && sameText(verifyToken, token)) {
             log.info("WhatsApp webhook verified successfully");
             return ResponseEntity.ok(challenge);
         }
@@ -72,7 +73,8 @@ public class WhatsappWebhookController {
             WhatsappWebhookPayload payload = objectMapper.readValue(rawBody, WhatsappWebhookPayload.class);
             processPayload(payload);
         } catch (Exception e) {
-            log.error("Failed to parse WhatsApp webhook payload: {}", e.getMessage());
+            // The kind of error only: a parser message can quote the payload, phone numbers included.
+            log.error("Failed to parse WhatsApp webhook payload: {}", e.getClass().getSimpleName());
         }
 
         // Always return 200 — Meta retries on non-2xx, flooding the endpoint
@@ -93,8 +95,8 @@ public class WhatsappWebhookController {
                 List<WhatsappWebhookPayload.IncomingMessage> messages = value.messages();
                 if (messages != null) {
                     for (WhatsappWebhookPayload.IncomingMessage msg : messages) {
-                        log.info("Incoming WhatsApp message — from: {}, type: {}, id: {}",
-                                msg.from(), msg.type(), msg.id());
+                        // The sender's phone number is personal data and is not logged.
+                        log.info("Incoming WhatsApp message — type: {}, id: {}", msg.type(), msg.id());
                     }
                 }
 
@@ -111,11 +113,11 @@ public class WhatsappWebhookController {
         }
     }
 
-    // Returns true when signature is valid, or when app-secret is not configured (skip verification).
+    /** Only a body signed with the configured app secret is accepted; with no secret configured, none is. */
     private boolean isSignatureValid(byte[] rawBody, String signature) {
-        if (appSecret == null || appSecret.isBlank() || appSecret.startsWith("placeholder")) {
-            log.debug("WHATSAPP_APP_SECRET not configured — skipping signature verification");
-            return true;
+        if (!isConfigured(appSecret)) {
+            log.warn("WhatsApp event refused: WHATSAPP_APP_SECRET is not configured");
+            return false;
         }
         if (signature == null || !signature.startsWith("sha256=")) {
             log.warn("Missing or malformed X-Hub-Signature-256 header");
@@ -125,10 +127,20 @@ public class WhatsappWebhookController {
             Mac hmac = Mac.getInstance("HmacSHA256");
             hmac.init(new SecretKeySpec(appSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             String computed = "sha256=" + HexFormat.of().formatHex(hmac.doFinal(rawBody));
-            return computed.equals(signature);
+            return sameText(computed, signature);
         } catch (NoSuchAlgorithmException | InvalidKeyException e) {
             log.error("Signature verification error: {}", e.getMessage());
             return false;
         }
+    }
+
+    /** Blank, or the placeholder default from application.yaml, means not set. */
+    private static boolean isConfigured(String value) {
+        return value != null && !value.isBlank() && !value.startsWith("placeholder");
+    }
+
+    private static boolean sameText(String expected, String actual) {
+        return actual != null && MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                actual.getBytes(StandardCharsets.UTF_8));
     }
 }

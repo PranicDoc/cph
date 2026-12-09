@@ -183,6 +183,19 @@ public class JwtService {
     }
 
     /**
+     * Whether a sign-in token was issued before the healer's last password change ({@code changedAtEpochSecond},
+     * 0 if never). {@code iat} has second granularity, so a token from the same second as the change still
+     * counts: that includes the token the change itself issues to the session that made it.
+     */
+    public static boolean issuedBeforeCredentialsChange(Claims claims, long changedAtEpochSecond) {
+        if (changedAtEpochSecond <= 0) {
+            return false;
+        }
+        Date issuedAt = claims.getIssuedAt();
+        return issuedAt == null || issuedAt.getTime() / 1000 < changedAtEpochSecond;
+    }
+
+    /**
      * Get access token expiration in seconds (for API response).
      */
     public long getAccessTokenExpirationSeconds() {

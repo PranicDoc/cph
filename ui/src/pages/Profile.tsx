@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useCaseReviewEnabled } from "../hooks/useCaseReviewEnabled";
-import { AUTO_SUBMIT_LABEL, AUTO_SUBMIT_NOTE, NO_INSTRUCTOR_LINE } from "../hooks/useHealerProfile";
+import { AUTO_SUBMIT_LABEL, AUTO_SUBMIT_NOTE, GOOGLE_EMAIL_CHANGE_NOTE, NO_INSTRUCTOR_LINE, isEmailChange } from "../hooks/useHealerProfile";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DeleteMyAccount } from "../components/DeleteMyAccount";
@@ -63,7 +63,7 @@ export default function Profile() {
   const caseReviewEnabled = useCaseReviewEnabled();
 
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({ fullName: "", email: "", phone: "" });
+  const [draft, setDraft] = useState({ fullName: "", email: "", phone: "", currentPassword: "" });
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [pwEditing, setPwEditing] = useState(false);
   const [pwDraft, setPwDraft] = useState({ current: "", newPwd: "", confirm: "" });
@@ -76,7 +76,7 @@ export default function Profile() {
   const displayLevel = profile?.healingLevel;
 
   const enterEdit = () => {
-    setDraft({ fullName: displayName, email: displayEmail, phone: displayPhone });
+    setDraft({ fullName: displayName, email: displayEmail, phone: displayPhone, currentPassword: "" });
     setEditing(true);
   };
 
@@ -85,10 +85,18 @@ export default function Profile() {
   const nameCost = profile?.nextNameChangeCost ?? 0;
   const nameCostLine = nameCost > 0 ? `Your next name change costs ${nameCost} credits` : "Your next name change is free";
 
+  // The sign-in email changes only with the current password.
+  const emailChanged = isEmailChange(draft.email, displayEmail);
+
   const save = () => {
     setConfirmingName(false);
     updateMutation.mutate(
-      { fullName: draft.fullName, email: draft.email, phone: draft.phone || undefined },
+      {
+        fullName: draft.fullName,
+        email: draft.email,
+        phone: draft.phone || undefined,
+        currentPassword: emailChanged ? draft.currentPassword || undefined : undefined,
+      },
       // 402: not enough credits for the name change; the hook toasts why, this offers the way to buy.
       { onSuccess: () => setEditing(false), onError: (e: any) => e?.response?.status === 402 && setShowUpgrade(true) }
     );
@@ -206,6 +214,7 @@ export default function Profile() {
             displayLevel,
             hasPassword: profile?.hasPassword !== false,
             hasGoogleLinked: !!profile?.hasGoogleLinked,
+            emailChanged,
             editing,
             draft,
             setDraft,
@@ -348,8 +357,32 @@ export default function Profile() {
                   onChange={(e) => setDraft((d) => ({ ...d, email: e.target.value }))}
                   required
                 />
+                {emailChanged && profile?.hasPassword === false && (
+                  <p className="text-xs text-red-500 mt-1">{GOOGLE_EMAIL_CHANGE_NOTE}</p>
+                )}
               </div>
             </div>
+            {emailChanged && profile?.hasPassword !== false && (
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-6">
+                  <Lock className="w-4 h-4 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <Label htmlFor="profile-current-password" className="block text-xs font-medium text-text-light uppercase tracking-wide mb-1">
+                    Current Password
+                  </Label>
+                  <Input
+                    id="profile-current-password"
+                    type="password"
+                    className={inputCls}
+                    autoComplete="current-password"
+                    value={draft.currentPassword}
+                    onChange={(e) => setDraft((d) => ({ ...d, currentPassword: e.target.value }))}
+                  />
+                  <p className="text-xs text-text-light mt-1">Needed to change your email.</p>
+                </div>
+              </div>
+            )}
             <div className="flex items-start gap-3">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-6">
                 <Phone className="w-4 h-4 text-primary" />

@@ -86,6 +86,9 @@ class MasterDataServiceProtocolChakraColorTest {
         when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
         when(protocolChakraColorRepo.findColorsForProtocolsAndChakrasForHealer(List.of(protocolId), List.of(chakraId), healerId))
                 .thenReturn(List.of(view));
+        com.pranicdoc.cph.masterdata.model.PranaColorCatalog shared = new com.pranicdoc.cph.masterdata.model.PranaColorCatalog();
+        shared.setId(colorId);
+        when(colorRepo.findAllById(java.util.Set.of(colorId))).thenReturn(List.of(shared));
 
         List<ProtocolChakraColorView> result =
                 masterDataService.getColorsForProtocolsAndChakras(List.of(protocolId), List.of(chakraId));

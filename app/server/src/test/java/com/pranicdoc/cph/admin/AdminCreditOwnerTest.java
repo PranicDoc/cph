@@ -101,4 +101,27 @@ class AdminCreditOwnerTest {
 
         upstream.verify();
     }
+
+    @Test
+    void theAccountListEncodesTheOwnerTypeIntoTheUpstreamUrl() {
+        upstream.expect(requestTo("http://credit/credits/admin/accounts?page=0&size=20&ownerType=CLINIC%26ownerId%3Dx"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        controller.listAccounts("CLINIC&ownerId=x", 0, 20);
+
+        upstream.verify();
+    }
+
+    @Test
+    void theAccountListStillFiltersPlainly() {
+        upstream.expect(requestTo("http://credit/credits/admin/accounts?page=1&size=5&ownerType=CLINIC"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        upstream.expect(requestTo("http://credit/credits/admin/accounts?page=0&size=20"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        controller.listAccounts("CLINIC", 1, 5);
+        controller.listAccounts(null, 0, 20);
+
+        upstream.verify();
+    }
 }

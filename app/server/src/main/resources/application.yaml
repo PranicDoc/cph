@@ -119,7 +119,10 @@ management:
         http.server.requests: true
   endpoint:
     health:
-      show-details: always
+      # Details (database, disk, circuit breakers) for signed-in super admins only; everyone else, the
+      # container healthcheck included, gets the status alone.
+      show-details: when-authorized
+      roles: SUPADM
       probes:
         enabled: true
   health:

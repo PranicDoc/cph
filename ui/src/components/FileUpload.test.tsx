@@ -72,3 +72,53 @@ describe("FileUpload size limit", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("huge.png is larger than 10.0 MB");
   });
 });
+
+describe("FileUpload file types", () => {
+  it("adds PDFs and photos, including TIFF, BMP and AVIF, but reports other files by name", async () => {
+    // Drag and drop ignores the picker's accept list, so the check is on what was added.
+    const user = userEvent.setup({ applyAccept: false });
+    const { container } = render(<Harness />);
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = (name: string, type: string) => new File([new Uint8Array(10)], name, { type });
+    const kept = [
+      file("report.pdf", "application/pdf"),
+      file("scan.tif", "image/tiff"),
+      file("xray.bmp", "image/bmp"),
+      file("photo.avif", "image/avif"),
+      // A known type or a known extension is enough; the server checks the content.
+      file("camera.jpg", "image/jpg"),
+      file("old-scan.jpeg", "image/pjpeg"),
+      file("statement.pdf", "application/x-pdf"),
+      file("no-type.png", ""),
+      file("named-oddly", "image/jpeg"),
+    ];
+    // HEIC is left out so iOS converts iPhone photos to JPEG, which the case PDF can show.
+    const refused = [
+      file("notes.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+      file("logo.svg", "image/svg+xml"),
+      file("IMG_0001.HEIC", ""),
+      file("IMG_0002.heic", "image/heic"),
+    ];
+
+    await user.upload(input, [...kept, ...refused]);
+
+    for (const f of kept) expect(screen.getByText(f.name)).toBeInTheDocument();
+    for (const f of refused) expect(screen.queryByText(f.name, { selector: "span" })).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "notes.docx, logo.svg, IMG_0001.HEIC, IMG_0002.heic are not a PDF or an image"
+    );
+  });
+
+  it("offers only PDFs and the photo types the case PDF can carry, without HEIC", () => {
+    const { container } = render(<Harness />);
+    const accept = (container.querySelector('input[type="file"]') as HTMLInputElement).accept;
+
+    expect(accept).not.toContain("image/*");
+    expect(accept).toContain("application/pdf");
+    expect(accept).toContain("image/jpeg");
+    expect(accept).toContain("image/tiff");
+    expect(accept.toLowerCase()).not.toContain("heic");
+    expect(accept.toLowerCase()).not.toContain("heif");
+    expect(accept.toLowerCase()).not.toContain("svg");
+  });
+});

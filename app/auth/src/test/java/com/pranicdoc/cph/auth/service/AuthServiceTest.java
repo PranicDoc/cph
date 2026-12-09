@@ -2,6 +2,7 @@ package com.pranicdoc.cph.auth.service;
 
 import com.pranicdoc.cph.auth.dto.ChangePasswordRequest;
 import com.pranicdoc.cph.auth.dto.HealerRequest;
+import com.pranicdoc.cph.auth.dto.LoginRequest;
 import com.pranicdoc.cph.auth.dto.HealerResponse;
 import com.pranicdoc.cph.auth.dto.ReviewPreferencesRequest;
 import com.pranicdoc.cph.auth.dto.UiVersionRequest;
@@ -107,14 +108,14 @@ class AuthServiceTest {
         ChangePasswordRequest request = new ChangePasswordRequest("wrongPwd", "newPass123", "newPass123");
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> authService.changePassword(request));
+                () -> authService.changePassword(request, new MockHttpServletResponse()));
         assertEquals("Current password is incorrect", ex.getMessage());
     }
 
     @Test
     void changePassword_googleOnly_skipsCurrentPasswordCheck() {
         UUID healerId = UUID.randomUUID();
-        Healer healer = Healer.builder().passwordHash(null).build();
+        Healer healer = Healer.builder().passwordHash(null).role(Role.HEALER).build();
         healer.setId(healerId);
 
         when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
@@ -123,7 +124,7 @@ class AuthServiceTest {
 
         ChangePasswordRequest request = new ChangePasswordRequest(null, "newPass123", "newPass123");
 
-        assertDoesNotThrow(() -> authService.changePassword(request));
+        assertDoesNotThrow(() -> authService.changePassword(request, new MockHttpServletResponse()));
 
         verify(passwordEncoder, never()).matches(any(), any());
         verify(healerRepository, times(1)).save(any(Healer.class));
@@ -142,7 +143,7 @@ class AuthServiceTest {
         ChangePasswordRequest request = new ChangePasswordRequest("oldPass1", "newPass123", "different");
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> authService.changePassword(request));
+                () -> authService.changePassword(request, new MockHttpServletResponse()));
         assertEquals("Passwords do not match", ex.getMessage());
     }
 
@@ -159,14 +160,14 @@ class AuthServiceTest {
         ChangePasswordRequest request = new ChangePasswordRequest("oldPass1", "short", "short");
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> authService.changePassword(request));
+                () -> authService.changePassword(request, new MockHttpServletResponse()));
         assertEquals("Password must be at least 8 characters", ex.getMessage());
     }
 
     @Test
     void changePassword_happyPath_savesHealer() {
         UUID healerId = UUID.randomUUID();
-        Healer healer = Healer.builder().passwordHash("hashedOld").build();
+        Healer healer = Healer.builder().passwordHash("hashedOld").role(Role.HEALER).build();
         healer.setId(healerId);
 
         when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
@@ -176,9 +177,125 @@ class AuthServiceTest {
 
         ChangePasswordRequest request = new ChangePasswordRequest("oldPass1", "newPass123", "newPass123");
 
-        assertDoesNotThrow(() -> authService.changePassword(request));
+        assertDoesNotThrow(() -> authService.changePassword(request, new MockHttpServletResponse()));
 
         verify(healerRepository, times(1)).save(any(Healer.class));
+    }
+
+    // The change ends the account's other sessions; the session that made it gets new cookies.
+    @Test
+    void changePassword_recordsTheChangeAndRenewsThisSessionsCookies() {
+        UUID healerId = UUID.randomUUID();
+        Healer healer = Healer.builder().passwordHash("hashedOld").role(Role.HEALER).build();
+        healer.setId(healerId);
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(healerRepository.findById(healerId)).thenReturn(Optional.of(healer));
+        when(passwordEncoder.matches("oldPass1", "hashedOld")).thenReturn(true);
+        when(passwordEncoder.encode("newPass123")).thenReturn("hashedNew");
+        when(jwtService.generateAccessToken(healerId, "HEALER")).thenReturn("access");
+        when(jwtService.generateRefreshToken(healerId, "HEALER")).thenReturn("refresh");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        Instant before = Instant.now();
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            authService.changePassword(new ChangePasswordRequest("oldPass1", "newPass123", "newPass123"), response);
+
+            assertFalse(healer.getCredentialsChangedAt().isBefore(before));
+            verify(cookieUtil).setAuthCookies(response, "access", "refresh");
+            verifyNoInteractions(healerCacheService);
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            verify(healerCacheService).onCredentialsChanged(healerId);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void changePassword_wrongCurrentPasswordChangesNothing() {
+        UUID healerId = UUID.randomUUID();
+        Healer healer = Healer.builder().passwordHash("hashedOld").role(Role.HEALER).build();
+        healer.setId(healerId);
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(healerRepository.findById(healerId)).thenReturn(Optional.of(healer));
+
+        assertThrows(IllegalArgumentException.class, () -> authService.changePassword(
+                new ChangePasswordRequest("wrong", "newPass123", "newPass123"), new MockHttpServletResponse()));
+
+        assertEquals(null, healer.getCredentialsChangedAt());
+        verifyNoInteractions(cookieUtil, healerCacheService);
+    }
+
+    // ─── login: nothing about the account is told before its password is checked ───
+
+    @Test
+    void login_unknownEmailStillComparesAHash() {
+        when(healerRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(anyString())).thenReturn("dummy-hash");
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> authService.login(
+                new LoginRequest("nobody@example.com", "whatever1"), new MockHttpServletResponse()));
+
+        assertEquals("Invalid email or password", ex.getMessage());
+        verify(passwordEncoder).matches("whatever1", "dummy-hash");
+    }
+
+    @Test
+    void login_googleOnlyAccountComparesAHashAndGivesTheSameAnswer() {
+        Healer healer = Healer.builder().email("g@example.com").passwordHash(null).role(Role.HEALER).build();
+        when(healerRepository.findByEmail("g@example.com")).thenReturn(Optional.of(healer));
+        when(passwordEncoder.encode(anyString())).thenReturn("dummy-hash");
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> authService.login(
+                new LoginRequest("g@example.com", "whatever1"), new MockHttpServletResponse()));
+
+        assertEquals("Invalid email or password", ex.getMessage());
+        verify(passwordEncoder).matches("whatever1", "dummy-hash");
+    }
+
+    @Test
+    void login_deactivatedAccountWithAWrongPasswordGetsTheGenericAnswer() {
+        Healer healer = Healer.builder().email("d@example.com").passwordHash("hashed").active(false)
+                .role(Role.HEALER).build();
+        when(healerRepository.findByEmail("d@example.com")).thenReturn(Optional.of(healer));
+        when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> authService.login(
+                new LoginRequest("d@example.com", "wrong"), new MockHttpServletResponse()));
+
+        assertEquals("Invalid email or password", ex.getMessage());
+    }
+
+    @Test
+    void login_deactivatedAccountIsToldOnlyAfterTheRightPassword() {
+        Healer healer = Healer.builder().email("d@example.com").passwordHash("hashed").active(false)
+                .role(Role.HEALER).build();
+        when(healerRepository.findByEmail("d@example.com")).thenReturn(Optional.of(healer));
+        when(passwordEncoder.matches("right", "hashed")).thenReturn(true);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> authService.login(
+                new LoginRequest("d@example.com", "right"), new MockHttpServletResponse()));
+
+        assertEquals("Account is deactivated", ex.getMessage());
+        verifyNoInteractions(cookieUtil);
+    }
+
+    @Test
+    void login_rightPasswordSignsIn() {
+        UUID healerId = UUID.randomUUID();
+        Healer healer = Healer.builder().email("a@example.com").fullName("A").passwordHash("hashed")
+                .role(Role.HEALER).build();
+        healer.setId(healerId);
+        when(healerRepository.findByEmail("a@example.com")).thenReturn(Optional.of(healer));
+        when(passwordEncoder.matches("right", "hashed")).thenReturn(true);
+        when(jwtService.generateAccessToken(healerId, "HEALER")).thenReturn("access");
+        when(jwtService.generateRefreshToken(healerId, "HEALER")).thenReturn("refresh");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        authService.login(new LoginRequest("a@example.com", "right"), response);
+
+        verify(cookieUtil).setAuthCookies(response, "access", "refresh");
+        verify(passwordEncoder, never()).encode(anyString());
     }
 
     @Test
@@ -194,7 +311,7 @@ class AuthServiceTest {
         ChangePasswordRequest request = new ChangePasswordRequest("samePass1", "samePass1", "samePass1");
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> authService.changePassword(request));
+                () -> authService.changePassword(request, new MockHttpServletResponse()));
         assertEquals("New password must differ from current password", ex.getMessage());
     }
 
@@ -316,9 +433,15 @@ class AuthServiceTest {
 
     // ─── Name change credits ─────────────────────────────────────
 
+    private static final String PASSWORD = "secret-1";
+
+    private void knowsPassword() {
+        when(passwordEncoder.matches(PASSWORD, "hashed")).thenReturn(true);
+    }
+
     private Healer currentHealer(String name, int nameChangeCount) {
         Healer healer = Healer.builder().fullName(name).email("asha@example.com").role(Role.HEALER)
-                .nameChangeCount(nameChangeCount).build();
+                .passwordHash("hashed").nameChangeCount(nameChangeCount).build();
         healer.setId(UUID.randomUUID());
         when(securityContextUtil.getCurrentHealerId()).thenReturn(healer.getId());
         when(healerRepository.findById(healer.getId())).thenReturn(Optional.of(healer));
@@ -341,7 +464,7 @@ class AuthServiceTest {
         Healer healer = currentHealer("Asha Rao", 0);
         when(healerRepository.save(healer)).thenReturn(healer);
 
-        HealerResponse response = authService.updateProfile(new HealerRequest("Asha R. Rao", "asha@example.com", null));
+        HealerResponse response = authService.updateProfile(new HealerRequest("Asha R. Rao", "asha@example.com", null, null));
 
         assertEquals("Asha R. Rao", healer.getFullName());
         assertEquals(1, healer.getNameChangeCount());
@@ -357,7 +480,7 @@ class AuthServiceTest {
         when(creditServiceClient.deduct(healer.getId(), key, cost)).thenReturn(new DeductResponse("APPROVED", 10));
         when(healerRepository.save(healer)).thenReturn(healer);
 
-        HealerResponse response = authService.updateProfile(new HealerRequest("Asha Devi", "asha@example.com", null));
+        HealerResponse response = authService.updateProfile(new HealerRequest("Asha Devi", "asha@example.com", null, null));
 
         verify(creditServiceClient).deduct(healer.getId(), key, cost);
         assertEquals("Asha Devi", healer.getFullName());
@@ -368,10 +491,11 @@ class AuthServiceTest {
     @Test
     void updateProfile_anEmailTakenByAnotherAccountIsRefusedBeforeAnyCharge() {
         Healer healer = currentHealer("Asha Rao", 1);
+        knowsPassword();
         when(healerRepository.existsByEmail("taken@example.com")).thenReturn(true);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> authService.updateProfile(new HealerRequest("Asha Devi", "taken@example.com", null)));
+                () -> authService.updateProfile(new HealerRequest("Asha Devi", "taken@example.com", null, PASSWORD)));
 
         assertEquals("A healer with this email already exists", ex.getMessage());
         assertEquals("Asha Rao", healer.getFullName());
@@ -382,11 +506,12 @@ class AuthServiceTest {
     @Test
     void updateProfile_insufficientCreditsBlocksTheChangeAndSavesNothing() {
         Healer healer = currentHealer("Asha Rao", 1);
+        knowsPassword();
         when(creditServiceClient.deduct(healer.getId(), "name-change:" + healer.getId() + ":2", 25))
                 .thenReturn(new DeductResponse("INSUFFICIENT", 10));
 
         InsufficientCreditsException ex = assertThrows(InsufficientCreditsException.class,
-                () -> authService.updateProfile(new HealerRequest("Asha Devi", "new@example.com", null)));
+                () -> authService.updateProfile(new HealerRequest("Asha Devi", "new@example.com", null, PASSWORD)));
 
         assertEquals("You need 25 credits to change your name. Buy credits to continue.", ex.getMessage());
         assertEquals("Asha Rao", healer.getFullName());
@@ -398,9 +523,10 @@ class AuthServiceTest {
     @Test
     void updateProfile_sameNameIgnoringSpacesWithNewEmailIsFreeAndNotCounted() {
         Healer healer = currentHealer("Asha Rao", 2);
+        knowsPassword();
         when(healerRepository.save(healer)).thenReturn(healer);
 
-        HealerResponse response = authService.updateProfile(new HealerRequest("  Asha Rao ", "new@example.com", "999"));
+        HealerResponse response = authService.updateProfile(new HealerRequest("  Asha Rao ", "new@example.com", "999", PASSWORD));
 
         assertEquals("Asha Rao", healer.getFullName());
         assertEquals("new@example.com", healer.getEmail());
@@ -420,10 +546,11 @@ class AuthServiceTest {
     @Test
     void updateProfileRefreshesCacheOnlyAfterCommit() {
         Healer healer = currentHealer("Asha Rao", 0);
+        knowsPassword();
         when(healerRepository.save(healer)).thenReturn(healer);
         TransactionSynchronizationManager.initSynchronization();
         try {
-            authService.updateProfile(new HealerRequest("Asha R. Rao", "new@example.com", null));
+            authService.updateProfile(new HealerRequest("Asha R. Rao", "new@example.com", null, PASSWORD));
 
             verifyNoInteractions(healerCacheService);
             TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
@@ -436,17 +563,69 @@ class AuthServiceTest {
     @Test
     void failedProfileUpdateLeavesCacheAlone() {
         Healer healer = currentHealer("Asha Rao", 1);
+        knowsPassword();
         when(creditServiceClient.deduct(healer.getId(), "name-change:" + healer.getId() + ":2", 25))
                 .thenReturn(new DeductResponse("INSUFFICIENT", 10));
         TransactionSynchronizationManager.initSynchronization();
         try {
             assertThrows(InsufficientCreditsException.class,
-                    () -> authService.updateProfile(new HealerRequest("Asha Devi", "new@example.com", null)));
+                    () -> authService.updateProfile(new HealerRequest("Asha Devi", "new@example.com", null, PASSWORD)));
 
             assertTrue(TransactionSynchronizationManager.getSynchronizations().isEmpty());
             verifyNoInteractions(healerCacheService);
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
+    }
+
+    // ─── changing the sign-in email needs the current password ───
+
+    @Test
+    void updateProfile_emailChangeWithoutThePasswordIsRefused() {
+        Healer healer = currentHealer("Asha Rao", 0);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> authService.updateProfile(new HealerRequest("Asha Rao", "new@example.com", null, null)));
+
+        assertEquals("Enter your current password to change your email", ex.getMessage());
+        assertEquals("asha@example.com", healer.getEmail());
+        verify(healerRepository, never()).save(any());
+    }
+
+    @Test
+    void updateProfile_emailChangeWithAWrongPasswordIsRefused() {
+        Healer healer = currentHealer("Asha Rao", 0);
+        when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> authService.updateProfile(new HealerRequest("Asha Rao", "new@example.com", null, "wrong")));
+
+        assertEquals("Current password is incorrect", ex.getMessage());
+        assertEquals("asha@example.com", healer.getEmail());
+        verify(healerRepository, never()).save(any());
+    }
+
+    @Test
+    void updateProfile_googleOnlyAccountCannotChangeItsEmail() {
+        Healer healer = currentHealer("Asha Rao", 0);
+        healer.setPasswordHash(null);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> authService.updateProfile(new HealerRequest("Asha Rao", "new@example.com", null, "any")));
+
+        assertEquals("You sign in with Google. Set a password first, then you can change your email.",
+                ex.getMessage());
+        verify(healerRepository, never()).save(any());
+    }
+
+    @Test
+    void updateProfile_sameEmailInAnotherCaseNeedsNoPassword() {
+        Healer healer = currentHealer("Asha Rao", 0);
+        when(healerRepository.save(healer)).thenReturn(healer);
+
+        authService.updateProfile(new HealerRequest("Asha Rao", "Asha@Example.com", "123", null));
+
+        assertEquals("123", healer.getPhone());
+        verify(passwordEncoder, never()).matches(any(), any());
     }
 }

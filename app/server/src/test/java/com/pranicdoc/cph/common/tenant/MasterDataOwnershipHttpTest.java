@@ -14,10 +14,14 @@ import com.pranicdoc.cph.healing.repository.HealerProtocolUnderstandingRepositor
 import com.pranicdoc.cph.masterdata.model.ChakraCatalog;
 import com.pranicdoc.cph.masterdata.model.PranaColorCatalog;
 import com.pranicdoc.cph.masterdata.model.ProtocolCatalog;
+import com.pranicdoc.cph.masterdata.model.ProtocolChakra;
+import com.pranicdoc.cph.masterdata.model.ProtocolChakraColor;
 import com.pranicdoc.cph.masterdata.model.ProtocolColorMapping;
 import com.pranicdoc.cph.masterdata.repository.ChakraCatalogRepository;
 import com.pranicdoc.cph.masterdata.repository.PranaColorCatalogRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolCatalogRepository;
+import com.pranicdoc.cph.masterdata.repository.ProtocolChakraColorRepository;
+import com.pranicdoc.cph.masterdata.repository.ProtocolChakraRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolColorMappingRepository;
 import com.pranicdoc.cph.patient.dto.PatientCreateRequest;
 import com.pranicdoc.cph.patient.model.Patient;
@@ -72,6 +76,8 @@ class MasterDataOwnershipHttpTest {
     @Autowired private PranaColorCatalogRepository colors;
     @Autowired private ProtocolCatalogRepository protocols;
     @Autowired private ProtocolColorMappingRepository mappings;
+    @Autowired private ProtocolChakraRepository protocolChakras;
+    @Autowired private ProtocolChakraColorRepository protocolChakraColors;
     @Autowired private PatientRepository patients;
     @Autowired private CaseRepository cases;
     @Autowired private HealerProtocolUnderstandingRepository understandings;
@@ -351,5 +357,85 @@ class MasterDataOwnershipHttpTest {
 
         assertThat(understandingRead.status()).as(understandingRead.body()).isEqualTo(404);
         assertThat(patientCases.status()).as(patientCases.body()).isEqualTo(404);
+    }
+
+    private ProtocolChakra link(ProtocolCatalog protocol, ChakraCatalog chakra, UUID healerId) {
+        return protocolChakras.saveAndFlush(ProtocolChakra.builder().protocol(protocol).chakra(chakra)
+                .healerId(healerId).build());
+    }
+
+    @Test
+    void aHealerCannotMapAnotherHealersPrivateColour() throws Exception {
+        String body = "{\"protocolName\":\"MAP2-" + tag + "\",\"colorIds\":[\"" + ownColor.getId()
+                + "\"],\"usageType\":\"CLEANSING\",\"chakraName\":\"Crown\"}";
+        String shared = "{\"protocolName\":\"MAP2-" + tag + "\",\"colorIds\":[\"" + systemColor.getId()
+                + "\"],\"usageType\":\"CLEANSING\",\"chakraName\":\"Crown\"}";
+
+        assertThat(send(login(stranger), HttpMethod.POST, BASE + "/protocol-mappings", body).status()).isEqualTo(404);
+        assertThat(send(login(stranger), HttpMethod.POST, BASE + "/protocol-mappings", shared).status()).isEqualTo(200);
+        assertThat(send(login(owner), HttpMethod.POST, BASE + "/protocol-mappings", body).status()).isEqualTo(200);
+    }
+
+    @Test
+    void aHealerReadsNoChakraColoursOfAnotherHealersProtocol() throws Exception {
+        link(ownProtocol, systemChakra, null);
+
+        String theirs = BASE + "/protocols/" + ownProtocol.getId() + "/chakra-colors";
+        assertThat(get(login(stranger), theirs).status()).isEqualTo(404);
+        assertThat(get(login(owner), theirs).status()).isEqualTo(200);
+        assertThat(get(superAdmin(), theirs).status()).isEqualTo(200);
+        assertThat(get(login(stranger), BASE + "/protocols/" + systemProtocol.getId() + "/chakra-colors").status())
+                .isEqualTo(200);
+    }
+
+    @Test
+    void aSharedProtocolShowsNoPrivateChakraOrColourOfAnotherHealer() throws Exception {
+        ProtocolChakra sharedLink = link(systemProtocol, systemChakra, null);
+        protocolChakraColors.saveAndFlush(ProtocolChakraColor.builder().protocolChakra(sharedLink).color(ownColor)
+                .usageType(ColorUsageType.CLEANSING).build());
+        protocolChakraColors.saveAndFlush(ProtocolChakraColor.builder().protocolChakra(sharedLink).color(systemColor)
+                .usageType(ColorUsageType.CLEANSING).build());
+        link(systemProtocol, ownChakra, null);
+        String url = BASE + "/protocols/" + systemProtocol.getId() + "/chakra-colors";
+
+        Answer stranger1 = get(login(stranger), url);
+        Answer owner1 = get(login(owner), url);
+
+        assertThat(stranger1.status()).isEqualTo(200);
+        assertThat(stranger1.body()).contains(systemColor.getId().toString()).contains(systemChakra.getName())
+                .doesNotContain(ownColor.getId().toString()).doesNotContain(ownChakra.getName());
+        assertThat(owner1.body()).contains(ownColor.getId().toString()).contains(ownChakra.getName());
+    }
+
+    @Test
+    void anotherHealersProtocolChakraLinkIsNotFoundForEditAndDelete() throws Exception {
+        ProtocolChakra theirs = link(ownProtocol, ownChakra, owner);
+        String url = BASE + "/protocols/" + ownProtocol.getId() + "/chakra-colors/" + theirs.getId();
+
+        assertThat(send(login(stranger), HttpMethod.PUT, url,
+                "{\"cleansingColorIds\":[],\"energisingColorIds\":[]}").status()).isEqualTo(404);
+        assertThat(send(login(stranger), HttpMethod.DELETE, url, null).status()).isEqualTo(404);
+        assertThat(send(login(owner), HttpMethod.PUT, url,
+                "{\"cleansingColorIds\":[],\"energisingColorIds\":[]}").status()).isEqualTo(200);
+        assertThat(send(login(owner), HttpMethod.DELETE, url, null).status()).isEqualTo(200);
+    }
+
+    @Test
+    void theColourLookupOfASharedLinkOmitsAnotherHealersPrivateColour() throws Exception {
+        ProtocolChakra sharedLink = link(systemProtocol, systemChakra, null);
+        protocolChakraColors.saveAndFlush(ProtocolChakraColor.builder().protocolChakra(sharedLink).color(ownColor)
+                .usageType(ColorUsageType.CLEANSING).build());
+        protocolChakraColors.saveAndFlush(ProtocolChakraColor.builder().protocolChakra(sharedLink).color(systemColor)
+                .usageType(ColorUsageType.CLEANSING).build());
+        String url = BASE + "/protocols/colors?protocolIds=" + systemProtocol.getId() + "&chakraIds="
+                + systemChakra.getId();
+
+        Answer stranger1 = get(login(stranger), url);
+        Answer owner1 = get(login(owner), url);
+
+        assertThat(stranger1.status()).isEqualTo(200);
+        assertThat(stranger1.body()).contains(systemColor.getId().toString())
+                .doesNotContain(ownColor.getId().toString());
+        assertThat(owner1.body()).contains(ownColor.getId().toString()).contains(systemColor.getId().toString());
     }
 }

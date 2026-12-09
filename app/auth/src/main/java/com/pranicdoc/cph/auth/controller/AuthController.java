@@ -184,8 +184,9 @@ public class AuthController {
 
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<String>> changePassword(
-            @Valid @RequestBody ChangePasswordRequest request) {
-        authService.changePassword(request);
+            @Valid @RequestBody ChangePasswordRequest request,
+            HttpServletResponse response) {
+        authService.changePassword(request, response);
         return ResponseEntity.ok(new ApiResponse<>(true, "Password changed", null));
     }
 

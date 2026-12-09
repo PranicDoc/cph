@@ -18,6 +18,29 @@ interface FileUploadProps {
 /** Matches the server's spring.servlet.multipart.max-file-size. */
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
+/**
+ * Lab findings offered here: PDFs and photos / scans. HEIC is deliberately not listed: then iOS converts an
+ * iPhone photo to JPEG when it is picked, and a JPEG can be carried into the case PDF.
+ */
+const ACCEPTED_MIME = [
+  "application/pdf", "application/x-pdf", "image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/gif",
+  "image/webp", "image/tiff", "image/bmp", "image/avif",
+];
+const ACCEPTED_EXTENSIONS = [
+  ".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".tif", ".tiff", ".bmp", ".avif",
+];
+const ACCEPTED_TYPES = [...ACCEPTED_MIME, ...ACCEPTED_EXTENSIONS].join(",");
+
+/** A listed type or a listed extension is enough: browsers name types unevenly, and the server checks the content. */
+function isAcceptedType(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return ACCEPTED_MIME.includes(file.type.toLowerCase()) || ACCEPTED_EXTENSIONS.some((ext) => name.endsWith(ext));
+}
+
+function wrongTypeMessage(names: string[]): string {
+  return `${names.join(", ")} ${names.length > 1 ? "are" : "is"} not a PDF or an image and was not added.`;
+}
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -41,15 +64,20 @@ export function FileUpload({
   const [downloading, setDownloading] = useState<string | null>(null);
   const [pendingRemoveIdx, setPendingRemoveIdx] = useState<number | null>(null);
   const [rejected, setRejected] = useState<string[]>([]);
+  const [wrongType, setWrongType] = useState<string[]>([]);
 
   const addFiles = (incoming: FileList | null) => {
     if (!incoming || !onChange) return;
     const existingFiles = value.filter((v): v is File => v instanceof File);
     const all = Array.from(incoming);
-    const tooBig = all.filter((f) => f.size > MAX_FILE_BYTES);
+    // Drag and drop ignores the picker's accept list, so the type is checked here too.
+    const unsupported = all.filter((f) => !isAcceptedType(f));
+    setWrongType(unsupported.map((f) => f.name));
+    const tooBig = all.filter((f) => isAcceptedType(f) && f.size > MAX_FILE_BYTES);
     setRejected(tooBig.map((f) => f.name));
     const newFiles = all.filter(
       (f) =>
+        isAcceptedType(f) &&
         f.size <= MAX_FILE_BYTES &&
         !existingFiles.some((e) => e.name === f.name && e.size === f.size)
     );
@@ -166,8 +194,13 @@ export function FileUpload({
           <Upload className="ico" aria-hidden="true" style={{ width: 22, height: 22, display: "block", margin: "0 auto" }} />
           <div style={{ marginTop: 6, color: "var(--text)", fontWeight: 550 }}>Drop lab reports or browse</div>
           <div className="small">PDF or image, up to {MAX_FILE_BYTES / (1024 * 1024)} MB each</div>
-          <input ref={inputRef} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+          <input ref={inputRef} type="file" accept={ACCEPTED_TYPES} multiple hidden onChange={(e) => addFiles(e.target.files)} />
         </div>
+        {wrongType.length > 0 && (
+          <p role="alert" className="help" style={{ color: "var(--danger)" }}>
+            {wrongTypeMessage(wrongType)}
+          </p>
+        )}
         {rejected.length > 0 && (
           <p role="alert" className="help" style={{ color: "var(--danger)" }}>
             {rejected.join(", ")} {rejected.length > 1 ? "are" : "is"} larger than{" "}
@@ -221,11 +254,18 @@ export function FileUpload({
         <Input
           ref={inputRef}
           type="file"
+          accept={ACCEPTED_TYPES}
           multiple
           className="hidden"
           onChange={(e) => addFiles(e.target.files)}
         />
       </div>
+
+      {wrongType.length > 0 && (
+        <p role="alert" className="text-sm text-danger">
+          {wrongTypeMessage(wrongType)}
+        </p>
+      )}
 
       {rejected.length > 0 && (
         <p role="alert" className="text-sm text-danger">

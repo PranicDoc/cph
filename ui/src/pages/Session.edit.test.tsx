@@ -6,10 +6,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import Session from "./Session";
 import api from "../lib/axios";
+import { toast } from "sonner";
 import { buildSessionSchema } from "./schemas/sessionSchema";
 import { splitClosureComments } from "@/hooks/useCaseClosure";
 
 vi.mock("../hooks/useCaseReviewEnabled", () => ({ useCaseReviewEnabled: () => true }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 vi.mock("../lib/axios", () => ({
   default: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn() },
 }));
@@ -232,6 +234,19 @@ describe("Session: saving case details", () => {
 
     expect(await screen.findByRole("button", { name: /^save$/i })).toBeVisible();
     expect(screen.queryByRole("button", { name: /proceed to session/i })).not.toBeInTheDocument();
+  });
+
+  it("shows the server's reason when the save is refused, such as a lab file of the wrong type", async () => {
+    const user = userEvent.setup();
+    const detail = "notes.docx is not a PDF or an image (JPEG, PNG, GIF, WebP, HEIC, TIFF, BMP or AVIF)";
+    (api.get as Mock).mockResolvedValue({ data: caseWithStatus("ACTIVE") });
+    (api.patch as Mock).mockRejectedValue({ response: { status: 400, data: { detail } } });
+    renderSession();
+
+    await user.click(await screen.findByRole("button", { name: /edit session/i }));
+    await save(user);
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(detail));
   });
 });
 

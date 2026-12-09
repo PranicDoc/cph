@@ -49,7 +49,7 @@ public class ProtocolImportAsyncRunner {
         jobRepo.save(job);
 
         try {
-            ProtocolImportResult result = importService.importFile(filename, new ByteArrayInputStream(fileBytes));
+            ProtocolImportResult result = importService.importFile(filename, new ByteArrayInputStream(fileBytes), job.getHealerId());
             job.setStatus(ImportJobStatus.COMPLETED);
             job.setTotalRows(result.totalRows());
             job.setCreatedCount(result.created());

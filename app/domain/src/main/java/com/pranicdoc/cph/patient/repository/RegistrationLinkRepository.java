@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface RegistrationLinkRepository extends JpaRepository<RegistrationLink, String> {
 
@@ -26,6 +27,18 @@ public interface RegistrationLinkRepository extends JpaRepository<RegistrationLi
         WHERE l.uuid = :uuid AND l.status = 'IN_PROGRESS' AND l.expiresAt > :now
     """)
     Optional<RegistrationLink> findInProgress(@Param("uuid") String uuid, @Param("now") Instant now);
+
+    /**
+     * Records the patient who registered through a still-open link. Only that column is written, so a concurrent
+     * case create that moves the link to USED is never overwritten; the count is 0 when the link is no longer open.
+     */
+    @Modifying
+    @Query("""
+        UPDATE RegistrationLink l
+        SET l.registeredPatientId = :patientId
+        WHERE l.uuid = :uuid AND l.status = 'IN_PROGRESS' AND l.expiresAt > :now
+    """)
+    int recordRegistration(@Param("uuid") String uuid, @Param("patientId") UUID patientId, @Param("now") Instant now);
 
     /**
      * Final consumption: called when the case is created — PATIENT_CASE token takes over. Only a still-open link

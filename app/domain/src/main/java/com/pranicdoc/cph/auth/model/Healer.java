@@ -9,6 +9,7 @@ import lombok.*;
 import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.envers.Audited;
 
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -78,6 +79,13 @@ public class Healer extends BaseEntity {
     /** How many times the healer has changed their full name since registering; never resets. */
     @Column(name = "name_change_count", nullable = false)
     private int nameChangeCount;
+
+    /**
+     * When the password was last changed or reset; null if never. Sign-in tokens issued in an earlier second
+     * are no longer accepted, so a password change ends the account's other sessions.
+     */
+    @Column(name = "credentials_changed_at")
+    private Instant credentialsChangedAt;
 
     /** Credits the n-th name change costs: the first is free, then 25 doubling each time, capped at int max. */
     public static int nameChangeCost(int n) {

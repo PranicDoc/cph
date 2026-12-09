@@ -41,6 +41,9 @@ public class SecurityConfig {
     @Value("${app.base.url:}")
     private String appBaseUrl;
 
+    @Value("${app.cors.extra-origins:}")
+    private List<String> extraOrigins;
+
     private final JwtAuthFilter jwtAuthFilter;
     // Optional: RateLimitFilter is conditionally absent when app.ratelimit.enabled=false
     // (see RateLimitConfig/RateLimitFilter — local dev has no Redis instance).
@@ -81,7 +84,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/webhooks/razorpay").permitAll()
                         // /api/v1/internal/** never reaches this chain — see InternalApiSecurityConfig.
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers("/actuator/**").permitAll()
+                        // Health stays open: the container healthcheck and the deploy checks call it. Its
+                        // details are for super admins only (management.endpoint.health.roles).
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // Metrics and any other actuator endpoint: in-network callers only (Prometheus
+                        // scrapes cph:9918 directly); nothing that came through nginx or the tunnel.
+                        .requestMatchers("/actuator/**").access(ProxiedRequests.insideTheNetworkOnly())
                         // CR-01 (2026-09-02 ruling): the patient self-service case surface is
                         // caller-class-restricted here, at the filter chain, because JwtAuthFilter
                         // grants ROLE_PATIENT for both SELF_REG and PATIENT_CASE tokens (JwtService
@@ -93,8 +101,11 @@ public class SecurityConfig {
                         // CASE:UPDATE / CASE:READ gates.
                         .requestMatchers("/api/v1/cases/self-service", "/api/v1/cases/self-service/**").hasRole("PATIENT")
                         // A SELF_REG patient link's subject is the owning healer, so without this
-                        // rule the link could read and change that healer's profile.
-                        .requestMatchers("/api/v1/auth/profile").not().hasRole("PATIENT")
+                        // rule the link could read and change that healer's profile. Signed-in callers only:
+                        // not().hasRole alone admits anonymous ones.
+                        .requestMatchers("/api/v1/auth/profile").access(AuthorizationManagers.allOf(
+                                AuthenticatedAuthorizationManager.authenticated(),
+                                AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole("PATIENT"))))
                         // Same reason: a SELF_REG link (role PATIENT, subject = the owning healer) would
                         // otherwise resolve that healer's CASE:UPDATE / CASE:REVIEW grants on every review
                         // route and receive their review events. allOf(authenticated) too, since
@@ -150,14 +161,12 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        var origins = new java.util.ArrayList<>(List.of(
-                "http://localhost:3000",
-                "http://localhost:3001",
-                "http://localhost:5173"
-        ));
+        // The app's own address, plus any listed for one environment only (localdev lists the dev servers).
+        var origins = new java.util.ArrayList<String>();
         if (appBaseUrl != null && !appBaseUrl.isBlank()) {
             origins.add(appBaseUrl);
         }
+        extraOrigins.stream().filter(origin -> !origin.isBlank()).forEach(origins::add);
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));

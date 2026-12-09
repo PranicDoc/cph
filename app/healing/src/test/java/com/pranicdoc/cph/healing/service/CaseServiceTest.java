@@ -430,7 +430,7 @@ class CaseServiceTest {
 
         CaseUpdateRequest request = buildUpdateRequest(caseId, null, List.of(existingKey));
         MockMultipartFile newFile = new MockMultipartFile(
-                "labFindings", "new-scan.png", "image/png", "dummy-bytes".getBytes());
+                "labFindings", "new-scan.png", "image/png", PNG);
 
         CaseResponse response = caseService.updateCaseDetails(request, List.of(newFile));
 
@@ -482,7 +482,7 @@ class CaseServiceTest {
 
         CaseUpdateRequest request = buildUpdateRequest(caseId, null, null);
         MockMultipartFile newFile = new MockMultipartFile(
-                "labFindings", "intake-scan.jpg", "image/jpeg", "dummy-bytes".getBytes());
+                "labFindings", "intake-scan.jpg", "image/jpeg", JPEG);
 
         caseService.updateCaseDetails(request, List.of(newFile));
 
@@ -490,6 +490,99 @@ class CaseServiceTest {
                 .readValue(entity.getLabFindings(), new TypeReference<List<String>>() {});
         assertEquals(1, persisted.size());
         assertTrue(persisted.get(0).startsWith("lab-findings/" + caseId + "/") && persisted.get(0).endsWith(".jpg"));
+    }
+
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0x10, 'J', 'F', 'I', 'F'};
+    private static final byte[] PDF = "%PDF-1.7 %rest".getBytes();
+    /** An iPhone photo: an ISO media file whose brand is heic. */
+    private static final byte[] HEIC = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'c', 0, 0, 0, 0};
+
+    /** Uploads one lab finding as the healer and returns the key and content type it was stored under. */
+    private String[] uploadOne(String name, String declaredType, byte[] bytes) {
+        UUID caseId = UUID.randomUUID();
+        UUID healerId = UUID.randomUUID();
+        HealingCase entity = buildCaseForUpdate(caseId, healerId, UUID.randomUUID(), CaseStatus.ACTIVE, null, List.of());
+        stubHealerUpdateAuthorization(caseId, healerId, entity);
+        caseService.updateCaseDetails(buildUpdateRequest(caseId, null, null),
+                List.of(new MockMultipartFile("labFindings", name, declaredType, bytes)));
+        ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> type = ArgumentCaptor.forClass(String.class);
+        verify(storageService).upload(key.capture(), any(byte[].class), type.capture());
+        return new String[] {key.getValue(), type.getValue()};
+    }
+
+    @Test
+    void labFindings_pdfAndPhoneImagesAreKept_withExtensionAndTypeFromTheirContent() {
+        assertArrayEquals(new String[] {".pdf", "application/pdf"}, tail(uploadOne("report.PDF", "application/pdf", PDF)));
+        reset(storageService);
+        assertArrayEquals(new String[] {".jpg", "image/jpeg"}, tail(uploadOne("IMG_0001", "", JPEG)));
+        reset(storageService);
+        assertArrayEquals(new String[] {".png", "image/png"}, tail(uploadOne("scan.png", "image/png", PNG)));
+        reset(storageService);
+        assertArrayEquals(new String[] {".heic", "image/heic"},
+                tail(uploadOne("IMG_0002.HEIC", "application/octet-stream", HEIC)));
+    }
+
+    private static final byte[] TIFF_LE = {0x49, 0x49, 0x2A, 0x00, 0x08, 0, 0, 0};
+    private static final byte[] TIFF_BE = {0x4D, 0x4D, 0x00, 0x2A, 0, 0, 0, 0x08};
+    private static final byte[] BMP = {0x42, 0x4D, 0x3A, 0, 0, 0, 0, 0, 0, 0, 0x36, 0, 0, 0, 0x28, 0, 0, 0};
+    private static final byte[] AVIF = {0, 0, 0, 0x1C, 'f', 't', 'y', 'p', 'a', 'v', 'i', 'f', 0, 0, 0, 0};
+
+    @Test
+    void labFindings_tiffBmpAndAvifScansAreKeptToo() {
+        assertArrayEquals(new String[] {".tif", "image/tiff"}, tail(uploadOne("scan.tif", "image/tiff", TIFF_LE)));
+        reset(storageService);
+        assertArrayEquals(new String[] {".tif", "image/tiff"}, tail(uploadOne("scan.tiff", "image/tiff", TIFF_BE)));
+        reset(storageService);
+        assertArrayEquals(new String[] {".bmp", "image/bmp"}, tail(uploadOne("xray.bmp", "image/bmp", BMP)));
+        reset(storageService);
+        assertArrayEquals(new String[] {".avif", "image/avif"}, tail(uploadOne("photo.avif", "image/avif", AVIF)));
+    }
+
+    @Test
+    void labFindings_theRefusalNamesTheFile() {
+        UUID caseId = UUID.randomUUID();
+        UUID healerId = UUID.randomUUID();
+        HealingCase entity = buildCaseForUpdate(caseId, healerId, UUID.randomUUID(), CaseStatus.ACTIVE, null, List.of());
+        stubHealerUpdateAuthorization(caseId, healerId, entity);
+        List<org.springframework.web.multipart.MultipartFile> files = List.of(
+                new MockMultipartFile("labFindings", "report.pdf", "application/pdf", PDF),
+                new MockMultipartFile("labFindings", "C:\\fakepath\\notes.docx", "application/msword",
+                        new byte[] {0x50, 0x4B, 0x03, 0x04, 0x77}));
+
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> caseService.updateCaseDetails(buildUpdateRequest(caseId, null, null), files));
+
+        assertTrue(refused.getMessage().startsWith("notes.docx is not a PDF or an image"), refused.getMessage());
+        verify(storageService, never()).upload(anyString(), any(byte[].class), anyString());
+    }
+
+    @Test
+    void labFindings_theStoredNameAndTypeComeFromTheContentNotTheClient() {
+        assertArrayEquals(new String[] {".png", "image/png"}, tail(uploadOne("page.html", "text/html", PNG)));
+    }
+
+    @Test
+    void labFindings_aFileThatIsNeitherPdfNorImageIsRefusedAndNothingIsStored() {
+        for (byte[] bytes : List.of("<html><script>x</script></html>".getBytes(),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"/>".getBytes(), new byte[0],
+                new byte[] {0x50, 0x4B, 0x03, 0x04, 0x77})) {
+            UUID caseId = UUID.randomUUID();
+            UUID healerId = UUID.randomUUID();
+            HealingCase entity = buildCaseForUpdate(caseId, healerId, UUID.randomUUID(), CaseStatus.ACTIVE, null, List.of());
+            stubHealerUpdateAuthorization(caseId, healerId, entity);
+            MockMultipartFile file = new MockMultipartFile("labFindings", "report.pdf", "application/pdf", bytes);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> caseService.updateCaseDetails(buildUpdateRequest(caseId, null, null), List.of(file)));
+        }
+        verify(storageService, never()).upload(anyString(), any(byte[].class), anyString());
+    }
+
+    /** The key's extension and the stored content type. */
+    private static String[] tail(String[] stored) {
+        return new String[] {stored[0].substring(stored[0].lastIndexOf('.')), stored[1]};
     }
 
     @Test

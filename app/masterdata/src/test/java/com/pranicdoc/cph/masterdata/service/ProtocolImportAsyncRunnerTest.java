@@ -49,7 +49,7 @@ class ProtocolImportAsyncRunnerTest {
         ProtocolImportJob job = ProtocolImportJob.builder().healerId(UUID.randomUUID()).status(ImportJobStatus.QUEUED).build();
         job.setId(jobId);
         when(jobRepo.findById(jobId)).thenReturn(Optional.of(job));
-        when(importService.importFile(anyString(), any()))
+        when(importService.importFile(anyString(), any(), any()))
                 .thenReturn(new ProtocolImportResult(10, 6, 2, 2, List.of("Row 3: bad Page")));
 
         runner.run(jobId, "a,b\n1,2".getBytes(), "protocols.csv");
@@ -74,7 +74,7 @@ class ProtocolImportAsyncRunnerTest {
         ProtocolImportJob job = ProtocolImportJob.builder().healerId(UUID.randomUUID()).status(ImportJobStatus.QUEUED).build();
         job.setId(jobId);
         when(jobRepo.findById(jobId)).thenReturn(Optional.of(job));
-        when(importService.importFile(anyString(), any()))
+        when(importService.importFile(anyString(), any(), any()))
                 .thenThrow(new IllegalArgumentException("Sheet 'Protocols' not found"));
 
         runner.run(jobId, "junk".getBytes(), "bad.xlsx");

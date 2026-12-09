@@ -214,22 +214,26 @@ public class AdminCreditController {
             @RequestParam(defaultValue = "20") int size) {
         UUID healerFilter = adminAuthz.healerScopeFilter();
 
-        String uri;
+        String body;
         if (healerFilter != null) {
             // Ordinary healer: scope to their own HEALER account only
-            uri = "/credits/admin/accounts?ownerType=HEALER&ownerId=" + healerFilter
-                    + "&page=" + page + "&size=" + size;
+            body = creditServiceRestClient.get()
+                    .uri("/credits/admin/accounts?ownerType=HEALER&ownerId={id}&page={p}&size={s}",
+                            healerFilter, page, size)
+                    .retrieve()
+                    .body(String.class);
+        } else if (ownerType != null) {
+            // SUPADM: pass caller's filter
+            body = creditServiceRestClient.get()
+                    .uri("/credits/admin/accounts?page={p}&size={s}&ownerType={ot}", page, size, ownerType)
+                    .retrieve()
+                    .body(String.class);
         } else {
-            // SUPADM: pass caller's filter (or no filter)
-            uri = "/credits/admin/accounts"
-                    + "?page=" + page + "&size=" + size
-                    + (ownerType != null ? "&ownerType=" + ownerType : "");
+            body = creditServiceRestClient.get()
+                    .uri("/credits/admin/accounts?page={p}&size={s}", page, size)
+                    .retrieve()
+                    .body(String.class);
         }
-
-        String body = creditServiceRestClient.get()
-                .uri(uri)
-                .retrieve()
-                .body(String.class);
 
         return ResponseEntity.ok(withHealerNames(body));
     }

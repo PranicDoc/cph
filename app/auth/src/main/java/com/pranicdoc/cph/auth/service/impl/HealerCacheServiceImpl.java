@@ -11,6 +11,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Service
@@ -54,5 +55,20 @@ public class HealerCacheServiceImpl implements HealerCacheService {
         return healerRepository.findById(healerId)
                 .map(Healer::isActive)
                 .orElse(false);
+    }
+
+    // Cached as a plain number (not an Instant or null) so the shared Redis tier always holds one simple type.
+    @Override
+    @Cacheable(key = "#healerId", value = "healerCredentialsChanged", sync = true)
+    public long credentialsChangedAt(UUID healerId) {
+        return healerRepository.findCredentialsChangedAtById(healerId)
+                .map(Instant::getEpochSecond)
+                .orElse(0L);
+    }
+
+    @Override
+    @CacheEvict(value = "healerCredentialsChanged", key = "#healerId")
+    public void onCredentialsChanged(UUID healerId) {
+        // Eviction only; the next credentialsChangedAt call reads the committed value.
     }
 }
