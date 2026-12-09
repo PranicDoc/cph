@@ -74,7 +74,7 @@ describe("FileUpload size limit", () => {
 });
 
 describe("FileUpload file types", () => {
-  it("adds PDFs and photos, including TIFF, BMP, AVIF and HEIC, but reports other files by name", async () => {
+  it("adds PDFs and photos, including TIFF, BMP and AVIF, but reports other files by name", async () => {
     // Drag and drop ignores the picker's accept list, so the check is on what was added.
     const user = userEvent.setup({ applyAccept: false });
     const { container } = render(<Harness />);
@@ -85,26 +85,40 @@ describe("FileUpload file types", () => {
       file("scan.tif", "image/tiff"),
       file("xray.bmp", "image/bmp"),
       file("photo.avif", "image/avif"),
-      // Some phones and browsers give an iPhone photo no type at all.
-      file("IMG_0001.HEIC", ""),
+      // A known type or a known extension is enough; the server checks the content.
+      file("camera.jpg", "image/jpg"),
+      file("old-scan.jpeg", "image/pjpeg"),
+      file("statement.pdf", "application/x-pdf"),
+      file("no-type.png", ""),
+      file("named-oddly", "image/jpeg"),
     ];
-    const refused = [file("notes.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
-      file("logo.svg", "image/svg+xml")];
+    // HEIC is left out so iOS converts iPhone photos to JPEG, which the case PDF can show.
+    const refused = [
+      file("notes.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+      file("logo.svg", "image/svg+xml"),
+      file("IMG_0001.HEIC", ""),
+      file("IMG_0002.heic", "image/heic"),
+    ];
 
     await user.upload(input, [...kept, ...refused]);
 
     for (const f of kept) expect(screen.getByText(f.name)).toBeInTheDocument();
     for (const f of refused) expect(screen.queryByText(f.name, { selector: "span" })).not.toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("notes.docx, logo.svg are not a PDF or an image");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "notes.docx, logo.svg, IMG_0001.HEIC, IMG_0002.heic are not a PDF or an image"
+    );
   });
 
-  it("offers only the types the server keeps in the file picker", () => {
+  it("offers only PDFs and the photo types the case PDF can carry, without HEIC", () => {
     const { container } = render(<Harness />);
     const accept = (container.querySelector('input[type="file"]') as HTMLInputElement).accept;
 
     expect(accept).not.toContain("image/*");
     expect(accept).toContain("application/pdf");
+    expect(accept).toContain("image/jpeg");
     expect(accept).toContain("image/tiff");
-    expect(accept).toContain(".heic");
+    expect(accept.toLowerCase()).not.toContain("heic");
+    expect(accept.toLowerCase()).not.toContain("heif");
+    expect(accept.toLowerCase()).not.toContain("svg");
   });
 });

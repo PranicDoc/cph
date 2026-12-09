@@ -18,22 +18,23 @@ interface FileUploadProps {
 /** Matches the server's spring.servlet.multipart.max-file-size. */
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-/** The file types the server keeps as lab findings: PDFs and photos / scans (including iPhone HEIC). */
+/**
+ * Lab findings offered here: PDFs and photos / scans. HEIC is deliberately not listed: then iOS converts an
+ * iPhone photo to JPEG when it is picked, and a JPEG can be carried into the case PDF.
+ */
 const ACCEPTED_MIME = [
-  "application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp",
-  "image/heic", "image/heif", "image/tiff", "image/bmp", "image/avif",
+  "application/pdf", "application/x-pdf", "image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/gif",
+  "image/webp", "image/tiff", "image/bmp", "image/avif",
 ];
 const ACCEPTED_EXTENSIONS = [
-  ".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".tif", ".tiff", ".bmp", ".avif",
+  ".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".tif", ".tiff", ".bmp", ".avif",
 ];
 const ACCEPTED_TYPES = [...ACCEPTED_MIME, ...ACCEPTED_EXTENSIONS].join(",");
 
-/** By type, or by extension when the browser gives none (some phones do for HEIC photos). */
+/** A listed type or a listed extension is enough: browsers name types unevenly, and the server checks the content. */
 function isAcceptedType(file: File): boolean {
-  if (ACCEPTED_MIME.includes(file.type)) return true;
   const name = file.name.toLowerCase();
-  return (!file.type || file.type === "application/octet-stream")
-    && ACCEPTED_EXTENSIONS.some((ext) => name.endsWith(ext));
+  return ACCEPTED_MIME.includes(file.type.toLowerCase()) || ACCEPTED_EXTENSIONS.some((ext) => name.endsWith(ext));
 }
 
 function wrongTypeMessage(names: string[]): string {
