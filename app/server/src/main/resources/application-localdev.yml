@@ -38,6 +38,9 @@ app:
       redis-enabled: false
   base:
     url: http://localhost:3000
+  # The local dev servers, trusted for CORS in this profile only.
+  cors:
+    extra-origins: http://localhost:3000,http://localhost:3001,http://localhost:5173
   jwt:
     # Dev-only — NOT safe for production
     secret: Y2hhbmdlLXRoaXMtdG8tYS1sb25nLXNlY3JldC1rZXktaW4tcHJvZHVjdGlvbi1lbnZpcm9ubWVudC1wbGVhc2U=

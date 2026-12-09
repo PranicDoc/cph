@@ -18,6 +18,9 @@ interface FileUploadProps {
 /** Matches the server's spring.servlet.multipart.max-file-size. */
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
+/** The file types the server keeps as lab findings: PDFs and photos / scans (including iPhone HEIC). */
+const ACCEPTED_TYPES = "application/pdf,.pdf,image/*,.heic,.heif";
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -166,7 +169,7 @@ export function FileUpload({
           <Upload className="ico" aria-hidden="true" style={{ width: 22, height: 22, display: "block", margin: "0 auto" }} />
           <div style={{ marginTop: 6, color: "var(--text)", fontWeight: 550 }}>Drop lab reports or browse</div>
           <div className="small">PDF or image, up to {MAX_FILE_BYTES / (1024 * 1024)} MB each</div>
-          <input ref={inputRef} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+          <input ref={inputRef} type="file" accept={ACCEPTED_TYPES} multiple hidden onChange={(e) => addFiles(e.target.files)} />
         </div>
         {rejected.length > 0 && (
           <p role="alert" className="help" style={{ color: "var(--danger)" }}>
@@ -221,6 +224,7 @@ export function FileUpload({
         <Input
           ref={inputRef}
           type="file"
+          accept={ACCEPTED_TYPES}
           multiple
           className="hidden"
           onChange={(e) => addFiles(e.target.files)}

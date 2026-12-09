@@ -65,6 +65,13 @@ app:
   invite:
     url: ${APP_INVITE_URL}
 
+# No API docs or Swagger UI in production.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 storage:
   endpoint: ${R2_ENDPOINT}
   access-key: ${R2_ACCESS_KEY}

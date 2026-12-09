@@ -681,15 +681,22 @@ public class CaseService {
                     ? new ArrayList<>(caseUpdateRequest.labFindings())
                     : new ArrayList<>();
             if (labFindings != null) {
+                // Every file is checked before any is stored, so a refused one leaves nothing behind.
+                List<byte[]> contents = new ArrayList<>();
+                List<LabFindingType> types = new ArrayList<>();
                 for (MultipartFile file : labFindings) {
-                    String original = file.getOriginalFilename();
-                    String ext = (original != null && original.contains("."))
-                            ? original.substring(original.lastIndexOf('.')) : "";
-                    String key = "lab-findings/" + entity.getId() + "/" + UUID.randomUUID() + ext;
+                    byte[] bytes = readUpload(file);
+                    contents.add(bytes);
+                    types.add(LabFindingType.of(bytes).orElseThrow(() -> new IllegalArgumentException(
+                            "A lab finding must be a PDF or an image (JPEG, PNG, GIF, WebP or HEIC)")));
+                }
+                for (int i = 0; i < contents.size(); i++) {
+                    LabFindingType type = types.get(i);
+                    String key = "lab-findings/" + entity.getId() + "/" + UUID.randomUUID() + type.extension;
                     try {
-                        storageService.upload(key, file.getBytes(), file.getContentType());
+                        storageService.upload(key, contents.get(i), type.contentType);
                     } catch (Exception e) {
-                        throw new RuntimeException("Failed to upload lab finding: " + original, e);
+                        throw new RuntimeException("Failed to upload lab finding", e);
                     }
                     keys.add(key);
                 }
@@ -714,6 +721,14 @@ public class CaseService {
         reviewDismissalService.onCaseModified(entity.getId(),
                 "PATIENT".equalsIgnoreCase(role) ? "Patient updated their health form" : "Case details edited");
         return toResponse(entity);
+    }
+
+    private static byte[] readUpload(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("Failed to read lab finding", e);
+        }
     }
 
     private void applyHealingDetails(HealingCase entity, HealingDetailsRequest request) {

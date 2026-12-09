@@ -26,6 +26,11 @@ import com.pranicdoc.cph.notification.service.NotificationSender;
 import com.pranicdoc.cph.patient.dto.PatientCreateRequest;
 import com.pranicdoc.cph.patient.model.Patient;
 import com.pranicdoc.cph.patient.repository.PatientRepository;
+import com.pranicdoc.cph.review.model.ReviewStage;
+import com.pranicdoc.cph.review.model.ReviewStatus;
+import com.pranicdoc.cph.review.model.ReviewSubmission;
+import com.pranicdoc.cph.review.model.SubmittedVia;
+import com.pranicdoc.cph.review.repository.ReviewSubmissionRepository;
 import com.pranicdoc.cph.support.TestRedisConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +43,7 @@ import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
@@ -60,6 +66,8 @@ import static org.mockito.Mockito.verify;
 @SpringBootTest
 @Import(TestRedisConfig.class)
 @ActiveProfiles("test")
+// Case review on, so a sync that touched a review would show it.
+@TestPropertySource(properties = "features.case-review.default=true")
 class ProtocolSyncIntegrationTest {
 
     private static final String BOOK = "Advanced Pranic Healing";
@@ -79,6 +87,7 @@ class ProtocolSyncIntegrationTest {
     @Autowired private HealerRepository healers;
     @Autowired private TransactionTemplate tx;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private ReviewSubmissionRepository submissions;
 
     private UUID healer;
     private ProtocolCatalog protocol;
@@ -258,5 +267,34 @@ class ProtocolSyncIntegrationTest {
 
         assertThat(savedName(closed)).isEqualTo(protocol.getName());
         assertThat(tx.<String>execute(t -> cases.findById(closed).orElseThrow().getAdvancedBookPg())).isEqualTo("95");
+    }
+
+    private UUID submission(UUID caseId, ReviewStatus status) {
+        return submissions.saveAndFlush(ReviewSubmission.builder().caseId(caseId).healerId(healer)
+                .reviewerId(UUID.randomUUID()).stage(ReviewStage.REVIEWER).status(status)
+                .submittedVia(SubmittedVia.MANUAL).build()).getId();
+    }
+
+    /** Owner decision: a catalog protocol update leaves every case review as it was. */
+    @Test
+    void aCatalogUpdateLeavesTheCaseReviewAlone() {
+        org.mockito.Mockito.when(security.getCurrentHealerIdOrNull()).thenReturn(healer);
+        org.mockito.Mockito.when(security.getCurrentHealerId()).thenReturn(healer);
+        UUID approvedCase = caseUsingTheProtocol(CaseStatus.ACTIVE);
+        UUID pendingCase = caseUsingTheProtocol(CaseStatus.ACTIVE);
+        UUID approved = submission(approvedCase, ReviewStatus.APPROVED);
+        UUID pending = submission(pendingCase, ReviewStatus.PENDING_REVIEW);
+
+        sync.dispatch(job());
+
+        assertThat(savedName(approvedCase)).isEqualTo(protocol.getName());
+        assertThat(savedName(pendingCase)).isEqualTo(protocol.getName());
+        ReviewSubmission stillApproved = submissions.findById(approved).orElseThrow();
+        assertThat(stillApproved.getStatus()).isEqualTo(ReviewStatus.APPROVED);
+        assertThat(stillApproved.isDismissedFromApproved()).isFalse();
+        assertThat(stillApproved.getDismissReason()).isNull();
+        assertThat(submissions.findById(pending).orElseThrow().getStatus()).isEqualTo(ReviewStatus.PENDING_REVIEW);
+        assertThat(submissions.findAll()).filteredOn(s -> approvedCase.equals(s.getCaseId())
+                || pendingCase.equals(s.getCaseId())).hasSize(2);
     }
 }
