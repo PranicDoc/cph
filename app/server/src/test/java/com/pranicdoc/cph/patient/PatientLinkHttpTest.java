@@ -223,6 +223,57 @@ class PatientLinkHttpTest {
     }
 
     @Test
+    void aLinkOpensACaseOnlyForThePatientItRegistered() throws Exception {
+        Cookie link = openLink(newLink(Instant.now().plusSeconds(3600)));
+        String last = "New" + UUID.randomUUID().toString().substring(0, 8);
+        Answer registered = send(link, HttpMethod.POST, "/api/v1/patients/self-register", patientJson(last));
+        assertThat(registered.status()).as(registered.body()).isEqualTo(200);
+
+        Answer other = send(link, HttpMethod.POST, "/api/v1/cases", caseJson(patientWithoutACase().toString(),
+                "Unclaimed"));
+        assertThat(other.status()).as(other.body()).isIn(403, 404);
+
+        Answer own = send(link, HttpMethod.POST, "/api/v1/cases", caseJson(idOf(registered.body()), last));
+        assertThat(own.status()).as(own.body()).isEqualTo(201);
+    }
+
+    @Test
+    void aRetryAfterAFailedCaseCreateOpensTheCaseForTheLatestRegistration() throws Exception {
+        String uuid = newLink(Instant.now().plusSeconds(3600));
+        Cookie link = openLink(uuid);
+        String first = "New" + UUID.randomUUID().toString().substring(0, 8);
+        Answer registered = send(link, HttpMethod.POST, "/api/v1/patients/self-register", patientJson(first));
+        Answer failed = send(link, HttpMethod.POST, "/api/v1/cases",
+                caseJson(idOf(registered.body()), first).replace("Ravi " + first, "Someone Else"));
+        assertThat(failed.status()).as(failed.body()).isNotEqualTo(201);
+        assertThat(registrationLinks.findById(uuid).orElseThrow().getStatus())
+                .isEqualTo(RegistrationLink.Status.IN_PROGRESS);
+
+        // The UI starts again from the first step: it registers again, then opens the case.
+        String retry = "Retry" + UUID.randomUUID().toString().substring(0, 8);
+        Answer again = send(link, HttpMethod.POST, "/api/v1/patients/self-register", patientJson(retry));
+        assertThat(again.status()).as(again.body()).isEqualTo(200);
+        Answer opened = send(link, HttpMethod.POST, "/api/v1/cases", caseJson(idOf(again.body()), retry));
+        assertThat(opened.status()).as(opened.body()).isEqualTo(201);
+    }
+
+    @Test
+    void aLinkOpenBeforeRegistrationsWereRecordedOpensACaseOnlyForAPatientAddedSinceItWasSent() throws Exception {
+        // Links already open at deploy time carry no registered patient. A patient added since the link was sent
+        // (its 48 h lifetime) may still open the first case; an older patient of the healer may not.
+        UUID older = patientWithoutACase();
+        Cookie sentLater = openLink(newLink(Instant.now().plusSeconds(48 * 3600 + 60)));
+        Answer refused = send(sentLater, HttpMethod.POST, "/api/v1/cases", caseJson(older.toString(), "Unclaimed"));
+        assertThat(refused.status()).as(refused.body()).isIn(403, 404);
+
+        Cookie sentEarlier = openLink(newLink(Instant.now().plusSeconds(3600)));
+        UUID registeredBeforeDeploy = patientWithoutACase();
+        Answer opened = send(sentEarlier, HttpMethod.POST, "/api/v1/cases",
+                caseJson(registeredBeforeDeploy.toString(), "Unclaimed"));
+        assertThat(opened.status()).as(opened.body()).isEqualTo(201);
+    }
+
+    @Test
     void aLinkThatExpiredOrDoesNotExistRegistersNoOne() throws Exception {
         String uuid = newLink(Instant.now().plusSeconds(3600));
         Cookie link = openLink(uuid);

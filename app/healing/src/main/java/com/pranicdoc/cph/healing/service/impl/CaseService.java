@@ -144,7 +144,10 @@ public class CaseService {
         }
     }
 
-    /** A healer opens cases for their own patients; a registration link only the first case of its healer's patient. */
+    /**
+     * A healer opens cases for their own patients; a registration link only the first case of the patient who
+     * registered through it.
+     */
     private void requireMayOpenCaseFor(Patient patient) {
         if (!"PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole())) {
             recordAccess.requireOwner(patient.getHealerId(), "Patient", patient.getId());
@@ -155,6 +158,7 @@ public class CaseService {
         if (anotherHealers || caseRepository.existsByPatientId(patient.getId())) {
             throw new ResourceNotFoundException("Patient", patient.getId());
         }
+        patientService.requireRegisteredThroughOpenLink(patient);
     }
 
     private CaseResponse createCase(Patient patient, CaseCreateRequest request,

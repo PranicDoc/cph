@@ -19,6 +19,8 @@ public class RegistrationLink {
     private Instant expiresAt;
     /** The healer who made the link; null on links made before this was recorded. */
     private UUID healerId;
+    /** The patient who last registered through the link; null until then, and on links opened before this was recorded. */
+    private UUID registeredPatientId;
     @Enumerated(EnumType.STRING)
     private Status status;
     public enum Status {
