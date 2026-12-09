@@ -647,4 +647,82 @@ class ProtocolImportServiceTest {
         assertEquals(0, result.skipped());
         verify(pranaColorRepo).save(argThat(c -> c.getName().equals("Localised Sweeping")));
     }
+
+    // -- an import changes only the importer's own rows and shared rows ---------------------
+
+    private ProtocolImportResult importAs(UUID importer, MockMultipartFile file) throws IOException {
+        return importService.importFile(file.getOriginalFilename(), file.getInputStream(), importer);
+    }
+
+    @Test
+    void importFile_baseRowOfAnotherHealer_isLeftUntouchedAndReported() throws IOException {
+        ProtocolCatalog theirs = existingProtocol("Insomnia", "Advanced Pranic Healing", 45);
+        theirs.setHealerId(UUID.randomUUID());
+        theirs.setDescription("original");
+        when(protocolRepo.findByNameAndSourceBookAndPageNumber("Insomnia", "Advanced Pranic Healing", 45))
+                .thenReturn(Optional.of(theirs));
+
+        ProtocolImportResult result = importAs(UUID.randomUUID(), buildXlsx(List.<String[]>of(
+                new String[]{"Insomnia", "Advanced Pranic Healing", "45", "Cat", "changed", "Ch", "PROTOCOL"})));
+
+        assertEquals(0, result.updated());
+        assertEquals(1, result.skipped());
+        assertEquals("original", theirs.getDescription());
+        verify(protocolRepo, never()).save(any());
+    }
+
+    @Test
+    void importFile_baseRowOfTheImporterOrShared_isStillUpdated() throws IOException {
+        UUID importer = UUID.randomUUID();
+        ProtocolCatalog own = existingProtocol("Own", "Book", 1);
+        own.setHealerId(importer);
+        ProtocolCatalog shared = existingProtocol("Shared", "Book", 2);
+        when(protocolRepo.findByNameAndSourceBookAndPageNumber("Own", "Book", 1)).thenReturn(Optional.of(own));
+        when(protocolRepo.findByNameAndSourceBookAndPageNumber("Shared", "Book", 2)).thenReturn(Optional.of(shared));
+
+        ProtocolImportResult result = importAs(importer, buildXlsx(List.<String[]>of(
+                new String[]{"Own", "Book", "1", "Cat", "new own", "Ch", "PROTOCOL"},
+                new String[]{"Shared", "Book", "2", "Cat", "new shared", "Ch", "PROTOCOL"})));
+
+        assertEquals(2, result.updated());
+        assertEquals("new own", own.getDescription());
+        assertEquals("new shared", shared.getDescription());
+    }
+
+    @Test
+    void importFile_enrichmentSkipsAnotherHealersProtocol() throws IOException {
+        ProtocolCatalog theirs = existingProtocol("Fever", "Advanced Pranic Healing", 12);
+        theirs.setHealerId(UUID.randomUUID());
+        when(protocolRepo.findByNameAndSourceBook("Fever", "Advanced Pranic Healing")).thenReturn(List.of(theirs));
+
+        ProtocolImportResult result = importAs(UUID.randomUUID(), buildXlsx(CHAKRA_COLOR_HEADERS, List.<String[]>of(
+                new String[]{"Fever", "Advanced Pranic Healing", "12", "Cat", "d", "Ch", "PROTOCOL",
+                        "Solar Plexus Chakra", "Light Whitish Green", null})));
+
+        assertEquals(1, result.skipped());
+        verify(protocolChakraRepo, never()).save(any());
+        verify(protocolChakraColorRepo, never()).save(any());
+    }
+
+    @Test
+    void importFile_enrichmentDoesNotAddToAnotherHealersLink() throws IOException {
+        ProtocolCatalog shared = existingProtocol("Fever", "Advanced Pranic Healing", 12);
+        ChakraCatalog chakra = new ChakraCatalog();
+        chakra.setId(UUID.randomUUID());
+        chakra.setCode("SOLAR");
+        chakra.setName("Solar Plexus Chakra");
+        ProtocolChakra theirs = ProtocolChakra.builder().protocol(shared).chakra(chakra)
+                .healerId(UUID.randomUUID()).build();
+        theirs.setId(UUID.randomUUID());
+        when(protocolRepo.findByNameAndSourceBook("Fever", "Advanced Pranic Healing")).thenReturn(List.of(shared));
+        when(chakraRepo.findByHealerIdIsNull()).thenReturn(List.of(chakra));
+        when(protocolChakraRepo.findByProtocol_IdIn(any())).thenReturn(List.of(theirs));
+
+        importAs(UUID.randomUUID(), buildXlsx(CHAKRA_COLOR_HEADERS, List.<String[]>of(
+                new String[]{"Fever", "Advanced Pranic Healing", "12", "Cat", "d", "Ch", "PROTOCOL",
+                        "Solar Plexus Chakra", "Light Whitish Green", null})));
+
+        verify(protocolChakraColorRepo, never()).save(argThat(pcc -> pcc.getProtocolChakra() == theirs));
+        verify(protocolChakraRepo).save(argThat(link -> link != theirs && link.getHealerId() == null));
+    }
 }

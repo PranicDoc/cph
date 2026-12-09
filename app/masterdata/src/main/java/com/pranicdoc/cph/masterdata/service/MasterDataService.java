@@ -73,6 +73,12 @@ public class MasterDataService {
      * A shared row (no healer) is open to every reader, a private one only to its owner and a super admin.
      * Changing a shared row additionally needs the system-row flag, checked by each write.
      */
+    /** Whether a row is shared, the caller's own, or the caller is a super admin. */
+    private boolean isVisibleRow(UUID ownerHealerId) {
+        return ownerHealerId == null || "SUPADM".equals(securityContextUtil.getCurrentRole())
+                || ownerHealerId.equals(securityContextUtil.getCurrentHealerId());
+    }
+
     private <T> T requireVisible(T row, UUID ownerHealerId, String resource, Object id) {
         if (ownerHealerId != null) recordAccess.requireOwner(ownerHealerId, resource, id);
         return row;
@@ -240,6 +246,7 @@ public class MasterDataService {
     @Transactional
     public List<ProtocolColorMapping> createMappings(ProtocolColorMappingRequest req) {
         UUID healerId = ownerOfNewRow();
+        req.colorIds().forEach(this::getColorById); // every colour must be visible to the caller
         List<ProtocolColorMapping> entities = req.colorIds().stream().map(colorId -> {
             ProtocolColorMapping m = new ProtocolColorMapping();
             m.setProtocolName(req.protocolName());
@@ -362,7 +369,9 @@ public class MasterDataService {
     public List<ChakraCatalog> getChakrasForProtocols(List<UUID> protocolIds) {
         if (protocolIds == null || protocolIds.isEmpty()) return List.of();
         return protocolChakraRepo.findDistinctChakrasByProtocolIdsForHealer(
-                protocolIds, securityContextUtil.getCurrentHealerId());
+                protocolIds, securityContextUtil.getCurrentHealerId()).stream()
+                .filter(chakra -> isVisibleRow(chakra.getHealerId()))
+                .toList();
     }
 
     /**
@@ -385,8 +394,11 @@ public class MasterDataService {
 
     @Transactional(readOnly = true)
     public List<ProtocolChakraColorGroup> getChakraColorGroupsForProtocol(UUID protocolId) {
+        getProtocolById(protocolId); // the protocol must be visible to the caller
         UUID healerId = securityContextUtil.getCurrentHealerId();
-        List<ProtocolChakra> links = protocolChakraRepo.findVisibleByProtocolId(protocolId, healerId);
+        List<ProtocolChakra> links = protocolChakraRepo.findVisibleByProtocolId(protocolId, healerId).stream()
+                .filter(link -> isVisibleRow(link.getChakra().getHealerId()))
+                .toList();
         if (links.isEmpty()) return List.of();
 
         List<UUID> linkIds = links.stream().map(ProtocolChakra::getId).toList();
@@ -395,7 +407,9 @@ public class MasterDataService {
                 .collect(Collectors.groupingBy(pcc -> pcc.getProtocolChakra().getId()));
 
         return links.stream()
-                .map(link -> toGroup(link, colorsByLink.getOrDefault(link.getId(), List.of())))
+                .map(link -> toGroup(link, colorsByLink.getOrDefault(link.getId(), List.of()).stream()
+                        .filter(pcc -> isVisibleRow(pcc.getColor().getHealerId()))
+                        .toList()))
                 .toList();
     }
 
@@ -472,9 +486,7 @@ public class MasterDataService {
             if (!maySystemRows) throw new AccessDeniedException("Unlock shared entries to edit a system protocol-chakra link");
             return link;
         }
-        if (!ownerHealerId.equals(securityContextUtil.getCurrentHealerId())) {
-            throw new AccessDeniedException("You can only edit your own protocol-chakra links");
-        }
+        recordAccess.requireOwner(ownerHealerId, "ProtocolChakra", protocolChakraId);
         return link;
     }
 

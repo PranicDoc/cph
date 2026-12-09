@@ -118,7 +118,7 @@ public class ProtocolImportService {
     @Transactional
     public ProtocolImportResult importFile(MultipartFile file) {
         try {
-            return importFile(file.getOriginalFilename(), file.getInputStream());
+            return importFile(file.getOriginalFilename(), file.getInputStream(), null);
         } catch (IOException e) {
             throw new IllegalArgumentException("Failed to read uploaded file: " + e.getMessage());
         }
@@ -133,6 +133,15 @@ public class ProtocolImportService {
      */
     @Transactional
     public ProtocolImportResult importFile(String filename, InputStream inputStream) {
+        return importFile(filename, inputStream, null);
+    }
+
+    /**
+     * An import changes shared rows and the importer's own ({@code importerHealerId}, null for none);
+     * another healer's private protocols and links are never changed or enriched.
+     */
+    @Transactional
+    public ProtocolImportResult importFile(String filename, InputStream inputStream, UUID importerHealerId) {
         String extension = extractExtension(filename);
 
         List<Map<String, String>> rows = switch (extension) {
@@ -145,14 +154,14 @@ public class ProtocolImportService {
         boolean hasChakraColorColumns = !rows.isEmpty() && (rows.get(0).containsKey(COL_CHAKRAS_USED)
                 || rows.get(0).containsKey(COL_CLEANSING_COLOR) || rows.get(0).containsKey(COL_ENERGIZING_COLOR));
         if (hasChakraColorColumns) {
-            return importWithChakraColorEnrichment(rows);
+            return importWithChakraColorEnrichment(rows, importerHealerId);
         }
-        return importBaseRows(rows);
+        return importBaseRows(rows, importerHealerId);
     }
 
     // ── Base per-row path (original curated-catalog format — unchanged) ────────────────────
 
-    private ProtocolImportResult importBaseRows(List<Map<String, String>> rows) {
+    private ProtocolImportResult importBaseRows(List<Map<String, String>> rows, UUID importerHealerId) {
         int created = 0;
         int updated = 0;
         int skipped = 0;
@@ -201,6 +210,11 @@ public class ProtocolImportService {
             ProtocolCatalog protocol = protocolRepo
                     .findByNameAndSourceBookAndPageNumber(name, sourceBook, pageNumber)
                     .orElse(null);
+            if (protocol != null && !isVisibleTo(protocol.getHealerId(), importerHealerId)) {
+                errors.add("Row " + rowNumber + ": protocol already exists and cannot be changed by this import");
+                skipped++;
+                continue;
+            }
             if (protocol == null) {
                 protocol = new ProtocolCatalog();
                 protocol.setName(name);
@@ -224,6 +238,11 @@ public class ProtocolImportService {
     // ── Chakra/color enrichment path ───────────────────────────────────────
 
     /** One data row, kept with its 1-based row number for error messages. */
+    /** A shared row (no owner) or the importer's own may be changed by an import; another healer's may not. */
+    private static boolean isVisibleTo(UUID ownerHealerId, UUID importerHealerId) {
+        return ownerHealerId == null || ownerHealerId.equals(importerHealerId);
+    }
+
     private record RowEntry(int rowNumber, Map<String, String> row) {
     }
 
@@ -260,7 +279,7 @@ public class ProtocolImportService {
         }
     }
 
-    private ProtocolImportResult importWithChakraColorEnrichment(List<Map<String, String>> rows) {
+    private ProtocolImportResult importWithChakraColorEnrichment(List<Map<String, String>> rows, UUID importerHealerId) {
         int created = 0;
         int updated = 0;
         int skipped = 0;
@@ -289,7 +308,7 @@ public class ProtocolImportService {
         // ── Step 2: look up (never create) the protocol for each group from its lead row ──
         for (Group group : groups) {
             Map<String, String> leadRow = group.rows.get(0).row();
-            GroupResolution resolution = resolveProtocolsForGroup(leadRow, group.leadRowNumber);
+            GroupResolution resolution = resolveProtocolsForGroup(leadRow, group.leadRowNumber, importerHealerId);
             if (resolution.error() != null) {
                 errors.add(resolution.error());
                 skipped++;
@@ -310,6 +329,7 @@ public class ProtocolImportService {
         Map<LinkKey, ProtocolChakra> existingLinks = new HashMap<>();
         if (!protocolIds.isEmpty()) {
             for (ProtocolChakra link : protocolChakraRepo.findByProtocol_IdIn(protocolIds)) {
+                if (!isVisibleTo(link.getHealerId(), importerHealerId)) continue;
                 existingLinks.put(LinkKey.of(link.getProtocol().getId(), link.getChakra().getId()), link);
             }
         }
@@ -409,7 +429,7 @@ public class ProtocolImportService {
      * such row should be enriched. A row whose protocol doesn't match anything existing is
      * skipped with an error rather than creating one; this path is relationship-only.
      */
-    private GroupResolution resolveProtocolsForGroup(Map<String, String> leadRow, int rowNumber) {
+    private GroupResolution resolveProtocolsForGroup(Map<String, String> leadRow, int rowNumber, UUID importerHealerId) {
         String name = trimToNull(leadRow.get(COL_NAME));
         if (name == null) {
             return GroupResolution.ofError("Row " + rowNumber + ": missing " + COL_NAME);
@@ -417,7 +437,9 @@ public class ProtocolImportService {
         String sourceBookRaw = trimToNull(leadRow.get(COL_BOOK));
         String sourceBook = sourceBookRaw != null ? sourceBookRaw : DEFAULT_SOURCE_BOOK;
 
-        List<ProtocolCatalog> matches = protocolRepo.findByNameAndSourceBook(name, sourceBook);
+        List<ProtocolCatalog> matches = protocolRepo.findByNameAndSourceBook(name, sourceBook).stream()
+                .filter(p -> isVisibleTo(p.getHealerId(), importerHealerId))
+                .toList();
         if (!matches.isEmpty()) {
             return GroupResolution.of(matches);
         }

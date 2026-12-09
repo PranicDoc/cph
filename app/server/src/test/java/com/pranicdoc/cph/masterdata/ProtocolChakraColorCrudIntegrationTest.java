@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,6 +77,8 @@ class ProtocolChakraColorCrudIntegrationTest {
 
         healerId = UUID.randomUUID();
         when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(securityContextUtil.getCurrentHealerIdOrNull()).thenReturn(healerId);
+        when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
 
         ProtocolCatalog p = new ProtocolCatalog();
         p.setName("Fever");
@@ -200,11 +203,13 @@ class ProtocolChakraColorCrudIntegrationTest {
                 .findByProtocol_IdAndChakra_IdAndHealerId(protocol.getId(), crown.getId(), healerId)
                 .orElseThrow().getId();
 
-        when(securityContextUtil.getCurrentHealerId()).thenReturn(UUID.randomUUID()); // a different healer
+        UUID other = UUID.randomUUID(); // a different healer
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(other);
+        when(securityContextUtil.getCurrentHealerIdOrNull()).thenReturn(other);
 
         assertThatThrownBy(() -> service.updateProtocolChakraColor(protocol.getId(), protocolChakraId,
                 new ProtocolChakraColorUpdateRequest(List.of(), List.of()), false))
-                .isInstanceOf(AccessDeniedException.class);
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
@@ -252,9 +257,11 @@ class ProtocolChakraColorCrudIntegrationTest {
                 .findByProtocol_IdAndChakra_IdAndHealerId(protocol.getId(), crown.getId(), healerId)
                 .orElseThrow().getId();
 
-        when(securityContextUtil.getCurrentHealerId()).thenReturn(UUID.randomUUID());
+        UUID other = UUID.randomUUID();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(other);
+        when(securityContextUtil.getCurrentHealerIdOrNull()).thenReturn(other);
 
         assertThatThrownBy(() -> service.deleteProtocolChakraColor(protocol.getId(), protocolChakraId, false))
-                .isInstanceOf(AccessDeniedException.class);
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }
