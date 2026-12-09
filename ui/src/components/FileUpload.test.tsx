@@ -72,3 +72,39 @@ describe("FileUpload size limit", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("huge.png is larger than 10.0 MB");
   });
 });
+
+describe("FileUpload file types", () => {
+  it("adds PDFs and photos, including TIFF, BMP, AVIF and HEIC, but reports other files by name", async () => {
+    // Drag and drop ignores the picker's accept list, so the check is on what was added.
+    const user = userEvent.setup({ applyAccept: false });
+    const { container } = render(<Harness />);
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = (name: string, type: string) => new File([new Uint8Array(10)], name, { type });
+    const kept = [
+      file("report.pdf", "application/pdf"),
+      file("scan.tif", "image/tiff"),
+      file("xray.bmp", "image/bmp"),
+      file("photo.avif", "image/avif"),
+      // Some phones and browsers give an iPhone photo no type at all.
+      file("IMG_0001.HEIC", ""),
+    ];
+    const refused = [file("notes.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+      file("logo.svg", "image/svg+xml")];
+
+    await user.upload(input, [...kept, ...refused]);
+
+    for (const f of kept) expect(screen.getByText(f.name)).toBeInTheDocument();
+    for (const f of refused) expect(screen.queryByText(f.name, { selector: "span" })).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("notes.docx, logo.svg are not a PDF or an image");
+  });
+
+  it("offers only the types the server keeps in the file picker", () => {
+    const { container } = render(<Harness />);
+    const accept = (container.querySelector('input[type="file"]') as HTMLInputElement).accept;
+
+    expect(accept).not.toContain("image/*");
+    expect(accept).toContain("application/pdf");
+    expect(accept).toContain("image/tiff");
+    expect(accept).toContain(".heic");
+  });
+});

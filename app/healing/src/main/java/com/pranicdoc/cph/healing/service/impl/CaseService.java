@@ -692,7 +692,8 @@ public class CaseService {
                     byte[] bytes = readUpload(file);
                     contents.add(bytes);
                     types.add(LabFindingType.of(bytes).orElseThrow(() -> new IllegalArgumentException(
-                            "A lab finding must be a PDF or an image (JPEG, PNG, GIF, WebP or HEIC)")));
+                            displayName(file) + " is not a PDF or an image (" + LabFindingType.NAMES
+                                    + ") and was not saved")));
                 }
                 for (int i = 0; i < contents.size(); i++) {
                     LabFindingType type = types.get(i);
@@ -725,6 +726,15 @@ public class CaseService {
         reviewDismissalService.onCaseModified(entity.getId(),
                 "PATIENT".equalsIgnoreCase(role) ? "Patient updated their health form" : "Case details edited");
         return toResponse(entity);
+    }
+
+    /** The uploaded file's own name, without any folder the browser sent, for telling the user which file. */
+    private static String displayName(MultipartFile file) {
+        String name = file.getOriginalFilename();
+        if (name == null || name.isBlank()) return "A file";
+        name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1).strip();
+        if (name.isEmpty()) return "A file";
+        return name.length() > 100 ? name.substring(0, 100) + "..." : name;
     }
 
     private static byte[] readUpload(MultipartFile file) {

@@ -524,6 +524,40 @@ class CaseServiceTest {
                 tail(uploadOne("IMG_0002.HEIC", "application/octet-stream", HEIC)));
     }
 
+    private static final byte[] TIFF_LE = {0x49, 0x49, 0x2A, 0x00, 0x08, 0, 0, 0};
+    private static final byte[] TIFF_BE = {0x4D, 0x4D, 0x00, 0x2A, 0, 0, 0, 0x08};
+    private static final byte[] BMP = {0x42, 0x4D, 0x3A, 0, 0, 0, 0, 0, 0, 0, 0x36, 0, 0, 0, 0x28, 0, 0, 0};
+    private static final byte[] AVIF = {0, 0, 0, 0x1C, 'f', 't', 'y', 'p', 'a', 'v', 'i', 'f', 0, 0, 0, 0};
+
+    @Test
+    void labFindings_tiffBmpAndAvifScansAreKeptToo() {
+        assertArrayEquals(new String[] {".tif", "image/tiff"}, tail(uploadOne("scan.tif", "image/tiff", TIFF_LE)));
+        reset(storageService);
+        assertArrayEquals(new String[] {".tif", "image/tiff"}, tail(uploadOne("scan.tiff", "image/tiff", TIFF_BE)));
+        reset(storageService);
+        assertArrayEquals(new String[] {".bmp", "image/bmp"}, tail(uploadOne("xray.bmp", "image/bmp", BMP)));
+        reset(storageService);
+        assertArrayEquals(new String[] {".avif", "image/avif"}, tail(uploadOne("photo.avif", "image/avif", AVIF)));
+    }
+
+    @Test
+    void labFindings_theRefusalNamesTheFile() {
+        UUID caseId = UUID.randomUUID();
+        UUID healerId = UUID.randomUUID();
+        HealingCase entity = buildCaseForUpdate(caseId, healerId, UUID.randomUUID(), CaseStatus.ACTIVE, null, List.of());
+        stubHealerUpdateAuthorization(caseId, healerId, entity);
+        List<org.springframework.web.multipart.MultipartFile> files = List.of(
+                new MockMultipartFile("labFindings", "report.pdf", "application/pdf", PDF),
+                new MockMultipartFile("labFindings", "C:\\fakepath\\notes.docx", "application/msword",
+                        new byte[] {0x50, 0x4B, 0x03, 0x04, 0x77}));
+
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> caseService.updateCaseDetails(buildUpdateRequest(caseId, null, null), files));
+
+        assertTrue(refused.getMessage().startsWith("notes.docx is not a PDF or an image"), refused.getMessage());
+        verify(storageService, never()).upload(anyString(), any(byte[].class), anyString());
+    }
+
     @Test
     void labFindings_theStoredNameAndTypeComeFromTheContentNotTheClient() {
         assertArrayEquals(new String[] {".png", "image/png"}, tail(uploadOne("page.html", "text/html", PNG)));

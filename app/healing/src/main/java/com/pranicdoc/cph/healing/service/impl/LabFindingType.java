@@ -16,11 +16,18 @@ enum LabFindingType {
     GIF("image/gif", ".gif"),
     WEBP("image/webp", ".webp"),
     HEIC("image/heic", ".heic"),
-    HEIF("image/heif", ".heif");
+    HEIF("image/heif", ".heif"),
+    TIFF("image/tiff", ".tif"),
+    BMP("image/bmp", ".bmp"),
+    AVIF("image/avif", ".avif");
+
+    /** For messages: the kinds kept, in the words a user knows. */
+    static final String NAMES = "JPEG, PNG, GIF, WebP, HEIC, TIFF, BMP or AVIF";
 
     /** iPhone photos (HEIC) and other HEIF images: an ISO media file whose brand names the image kind. */
     private static final Set<String> HEIC_BRANDS = Set.of("heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs");
     private static final Set<String> HEIF_BRANDS = Set.of("mif1", "msf1");
+    private static final Set<String> AVIF_BRANDS = Set.of("avif", "avis");
     /** Some PDF writers put a few bytes before the header; readers accept it within the first 1 KB. */
     private static final int PDF_HEADER_WINDOW = 1024;
 
@@ -42,7 +49,13 @@ enum LabFindingType {
             String brand = ascii(bytes, 8, 4);
             if (HEIC_BRANDS.contains(brand)) return Optional.of(HEIC);
             if (HEIF_BRANDS.contains(brand)) return Optional.of(HEIF);
+            if (AVIF_BRANDS.contains(brand)) return Optional.of(AVIF);
         }
+        if (startsWith(bytes, 0, 'I', 'I', 0x2A, 0x00) || startsWith(bytes, 0, 'M', 'M', 0x00, 0x2A)) {
+            return Optional.of(TIFF);
+        }
+        // "BM", then the file size, then four reserved bytes that are always zero.
+        if (startsWith(bytes, 0, 'B', 'M') && startsWith(bytes, 6, 0, 0, 0, 0)) return Optional.of(BMP);
         if (hasPdfHeader(bytes)) return Optional.of(PDF);
         return Optional.empty();
     }

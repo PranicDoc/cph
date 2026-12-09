@@ -19,7 +19,26 @@ interface FileUploadProps {
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /** The file types the server keeps as lab findings: PDFs and photos / scans (including iPhone HEIC). */
-const ACCEPTED_TYPES = "application/pdf,.pdf,image/*,.heic,.heif";
+const ACCEPTED_MIME = [
+  "application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp",
+  "image/heic", "image/heif", "image/tiff", "image/bmp", "image/avif",
+];
+const ACCEPTED_EXTENSIONS = [
+  ".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".tif", ".tiff", ".bmp", ".avif",
+];
+const ACCEPTED_TYPES = [...ACCEPTED_MIME, ...ACCEPTED_EXTENSIONS].join(",");
+
+/** By type, or by extension when the browser gives none (some phones do for HEIC photos). */
+function isAcceptedType(file: File): boolean {
+  if (ACCEPTED_MIME.includes(file.type)) return true;
+  const name = file.name.toLowerCase();
+  return (!file.type || file.type === "application/octet-stream")
+    && ACCEPTED_EXTENSIONS.some((ext) => name.endsWith(ext));
+}
+
+function wrongTypeMessage(names: string[]): string {
+  return `${names.join(", ")} ${names.length > 1 ? "are" : "is"} not a PDF or an image and was not added.`;
+}
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -44,15 +63,20 @@ export function FileUpload({
   const [downloading, setDownloading] = useState<string | null>(null);
   const [pendingRemoveIdx, setPendingRemoveIdx] = useState<number | null>(null);
   const [rejected, setRejected] = useState<string[]>([]);
+  const [wrongType, setWrongType] = useState<string[]>([]);
 
   const addFiles = (incoming: FileList | null) => {
     if (!incoming || !onChange) return;
     const existingFiles = value.filter((v): v is File => v instanceof File);
     const all = Array.from(incoming);
-    const tooBig = all.filter((f) => f.size > MAX_FILE_BYTES);
+    // Drag and drop ignores the picker's accept list, so the type is checked here too.
+    const unsupported = all.filter((f) => !isAcceptedType(f));
+    setWrongType(unsupported.map((f) => f.name));
+    const tooBig = all.filter((f) => isAcceptedType(f) && f.size > MAX_FILE_BYTES);
     setRejected(tooBig.map((f) => f.name));
     const newFiles = all.filter(
       (f) =>
+        isAcceptedType(f) &&
         f.size <= MAX_FILE_BYTES &&
         !existingFiles.some((e) => e.name === f.name && e.size === f.size)
     );
@@ -171,6 +195,11 @@ export function FileUpload({
           <div className="small">PDF or image, up to {MAX_FILE_BYTES / (1024 * 1024)} MB each</div>
           <input ref={inputRef} type="file" accept={ACCEPTED_TYPES} multiple hidden onChange={(e) => addFiles(e.target.files)} />
         </div>
+        {wrongType.length > 0 && (
+          <p role="alert" className="help" style={{ color: "var(--danger)" }}>
+            {wrongTypeMessage(wrongType)}
+          </p>
+        )}
         {rejected.length > 0 && (
           <p role="alert" className="help" style={{ color: "var(--danger)" }}>
             {rejected.join(", ")} {rejected.length > 1 ? "are" : "is"} larger than{" "}
@@ -230,6 +259,12 @@ export function FileUpload({
           onChange={(e) => addFiles(e.target.files)}
         />
       </div>
+
+      {wrongType.length > 0 && (
+        <p role="alert" className="text-sm text-danger">
+          {wrongTypeMessage(wrongType)}
+        </p>
+      )}
 
       {rejected.length > 0 && (
         <p role="alert" className="text-sm text-danger">

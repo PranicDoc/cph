@@ -700,13 +700,15 @@ export default function Session() {
           }
           const step0Errors = sessionStep0Errors(sessionForm.state.values);
           let saved = false;
+          let saveError: unknown = null;
           try {
             // Always run handleSubmit — on an incomplete form it surfaces the
             // per-field "required" errors instead of persisting an empty case.
             await sessionForm.handleSubmit();
             saved = true;
-          } catch {
-            // error already logged in onSubmit
+          } catch (err) {
+            // Already logged in onSubmit; kept here for the server's reason (e.g. a refused lab file).
+            saveError = err;
           }
           if (Object.keys(step0Errors).length > 0) {
             // Only on the step that is showing, and only error text: danger-coloured buttons are not errors.
@@ -716,7 +718,7 @@ export default function Session() {
             return;
           }
           if (!saved) {
-            toast.error("Could not save the case details. Please try again.");
+            toast.error(extractDetail(saveError) || "Could not save the case details. Please try again.");
             return;
           }
           // Saving returns to the view, where the next step (start, proceed, summary) is offered.
