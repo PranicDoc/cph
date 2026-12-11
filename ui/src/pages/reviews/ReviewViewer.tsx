@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "../../context/AuthContext";
 import { useEventStream } from "../../hooks/useEventStream";
+import { useFillViewportHeight } from "../../hooks/useFillViewportHeight";
 import { useReviewComments } from "../../hooks/useReviewComments";
 import { useReviewDecision } from "../../hooks/useReviewDecision";
 import { useReviewFileUrl } from "../../hooks/useReviewFileUrl";
@@ -34,6 +35,8 @@ export default function ReviewViewer() {
   const { submissionId = "" } = useParams<{ submissionId: string }>();
   // Live events refetch the submission below; the banner is derived from that refetch.
   useEventStream();
+  // On wide screens the page holds still and only the PDF (and the comment list) scroll.
+  const [pageRef, pageStyle] = useFillViewportHeight();
 
   const [chosenRevision, setChosenRevision] = useState<number | null>(null);
   // The newest revision that existed when the page opened; shown until the reviewer picks another.
@@ -97,7 +100,7 @@ export default function ReviewViewer() {
   const submittedAt = revisions.find((r) => r.revisionNo === latest)?.submittedAt ?? null;
 
   return (
-    <div className={PAGE}>
+    <div ref={pageRef} style={pageStyle} className={PAGE}>
       <div className="page-head flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <Link to="/reviews" className="ongr text-sm underline">
@@ -167,8 +170,8 @@ export default function ReviewViewer() {
           Could not load this submission.
         </p>
       )}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <section aria-label={`Case sheet PDF, revision ${displayed}`} className={cn(SURFACE, "min-w-0 self-start p-2")}>
+      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)]">
+        <section aria-label={`Case sheet PDF, revision ${displayed}`} className={cn(SURFACE, "min-w-0 self-start p-2 lg:min-h-0 lg:self-stretch lg:overflow-y-auto lg:[scrollbar-gutter:stable]")}>
           {file.data && (
             <PdfPinCanvas
               key={file.data}
@@ -187,7 +190,7 @@ export default function ReviewViewer() {
             />
           )}
         </section>
-        <div className="lg:sticky lg:top-4 lg:max-h-[85vh] lg:self-start lg:overflow-y-auto">
+        <div className="lg:min-h-0 lg:overflow-y-auto">
           <ThreadPanel
             comments={comments}
             latestRevisionNo={latest}
