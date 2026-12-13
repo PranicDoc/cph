@@ -7,6 +7,7 @@ const { get } = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("../lib/axios", () => ({ default: { get } }));
 vi.mock("./useCaseReviewEnabled", () => ({ useCaseReviewEnabled: () => true }));
 
+import type { CaseReviewStatusResponse } from "../types/review";
 import { useCaseReviewStatuses } from "./useCaseReviewStatuses";
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -17,7 +18,7 @@ describe("useCaseReviewStatuses", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("shows the status sent with the list without asking again", async () => {
-    const seed = { c1: { caseId: "c1", status: "NOT_SUBMITTED", eligible: true, latestRevisionNo: null } };
+    const seed: Record<string, CaseReviewStatusResponse> = { c1: { caseId: "c1", status: "NOT_SUBMITTED", eligible: true, latestRevisionNo: null } };
     const { result } = renderHook(() => useCaseReviewStatuses(["c1"], { seed }), { wrapper });
     expect(result.current.data).toEqual(seed);
     await new Promise((r) => setTimeout(r, 20));
