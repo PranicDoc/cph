@@ -53,6 +53,14 @@ export default defineConfig(({mode}) => {
       // The popover/combobox tests drive many user events; with every file running in parallel
       // they can pass 5s on a busy machine or CI runner and fail for no real reason.
       testTimeout: 15000,
+      // Used only with --coverage; the code factory reads the lcov file. Every source file is listed,
+      // so a changed file that no test imports still counts as uncovered.
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.{ts,tsx,js,jsx}'],
+        exclude: ['src/**/*.{test,spec}.{ts,tsx}', 'src/test/**'],
+        reporter: ['lcov', 'text-summary'],
+      },
     },
   };
 });

@@ -1,0 +1,44 @@
+version: 2
+# The Gradle build is in app/, the React app in ui/. Every command runs from the repo root and
+# must work in both cmd.exe and bash.
+languages:
+  - name: java
+    version: "17"
+    # Gradle picks the JDK through its toolchain, whatever `java` on PATH is.
+    version_command: '"app/gradlew" -p app -q javaToolchains'
+    version_pattern: 'Language Version:\s+(17)\b'
+    junit: "app/*/build/test-results/test/TEST-*.xml"
+    coverage: "app/*/build/reports/jacoco/test/jacocoTestReport.xml"
+  - name: node
+    # The dev machine has Node 23. CI and ui/Dockerfile use Node 20.
+    version: "23"
+    root: ui
+    junit: ui/build/test-results/junit.xml
+    coverage: ui/coverage/lcov.info
+    paths:
+      # The profile's list plus src/test/, which holds the Vitest setup.
+      test: ["src/**/*.test.*", "src/**/*.spec.*", "src/**/__tests__/**", "src/test/**"]
+# The UI workers are capped: at the default count, tests time out under load on the dev machine.
+commands:
+  build: '"app/gradlew" -p app build -x test && npm --prefix ui ci && npm --prefix ui run build'
+  test: '"app/gradlew" -p app test && npm --prefix ui ci && npm --prefix ui test -- --maxWorkers=4 --minWorkers=1'
+  unit_test: '"app/gradlew" -p app test jacocoTestReport && npm --prefix ui ci && npm --prefix ui test -- --maxWorkers=4 --minWorkers=1 --coverage.enabled --reporter=default --reporter=junit --outputFile.junit=build/test-results/junit.xml'
+paths:
+  # Setting exclude replaces the default list, so the last three stay.
+  exclude: ["docs/**", "**/generated/**", "**/*.lock", "**/package-lock.json"]
+gates:
+  migrations:
+    tool: flyway
+    path: app/server/src/main/resources/db/migration
+docs:
+  change_dir: docs/changes
+  flows: []
+  architecture_paths:
+    - app/settings.gradle
+    - app/build.gradle
+    - "app/*/build.gradle"
+    - ui/package.json
+    - "deploy/**"
+    - ".github/workflows/**"
+line:
+  default_branch: main
