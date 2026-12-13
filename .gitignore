@@ -33,4 +33,5 @@ ui/.design-sync/compiled-tailwind.css
 
 # Code Factory
 .factory/
+ui/coverage/
 graphify-out/
