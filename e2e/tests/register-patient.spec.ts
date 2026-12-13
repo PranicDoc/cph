@@ -1,0 +1,76 @@
+import { test, expect, type Page } from '@playwright/test';
+import { credentials, makePatient } from '../fixtures/test-data';
+
+// Radix selects and the multi-select trigger are both role combobox; the label sits in the same wrapper div.
+const field = (page: Page, label: string) => page.locator('div')
+  .filter({ has: page.locator('[data-slot="label"]', { hasText: label }) })
+  .filter({ has: page.getByRole('combobox') }).last();
+
+async function pick(page: Page, label: string, option: string) {
+  await field(page, label).getByRole('combobox').click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus) return;
+  const path = testInfo.outputPath('failure.png');
+  await page.screenshot({ path, fullPage: true, maskColor: '#000',
+    mask: [page.getByPlaceholder('Enter your email'), page.getByText(process.env.E2E_USERNAME || '\u0000')] });
+  await testInfo.attach('failure screenshot', { path, contentType: 'image/png' });
+});
+
+test('healer registers a patient and sees them in the list', async ({ page }) => {
+  const p = makePatient();
+
+  await test.step('sign in', async () => {
+    const creds = credentials();
+    await page.goto('/login');
+    await page.getByPlaceholder('Enter your email').fill(creds.username);
+    await page.getByPlaceholder('Enter your password').fill(creds.password);
+    const consents = page.waitForResponse(r => r.url().includes('/api/v1/consents/outstanding'));
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page, 'sign-in was refused').not.toHaveURL(/\/login/);
+    const res = await consents;
+    expect(res.ok(), 'consent check failed: the healer is sent to /legal-center').toBe(true);
+    expect(await res.json(), 'outstanding consents: the healer is sent to /legal-center').toEqual([]);
+  });
+
+  await test.step('open registration', async () => {
+    await page.goto('/patients');
+    await expect(page).toHaveURL(/\/patients$/);
+    await page.getByRole('link', { name: 'New Patient' }).click();
+    await expect(page).toHaveURL(/\/registration$/);
+  });
+
+  await test.step('submit registration', async () => {
+    await page.getByPlaceholder('Enter first name').fill(p.firstName);
+    await page.getByPlaceholder('Enter last name').fill(p.lastName);
+    await page.getByPlaceholder('DD/MM/YYYY').fill(p.dob);
+    await page.getByPlaceholder('+91 9876543210').fill(p.contact);
+    await page.getByPlaceholder('patient@email.com').fill(p.email);
+    await pick(page, 'Gender', p.gender);
+    await page.getByRole('button', { name: 'Save & Next' }).click();
+
+    await pick(page, 'General Health', p.generalHealth);
+    await pick(page, 'Diet', p.diet);
+    await pick(page, 'Exercise Frequency', p.exerciseFrequency);
+    await field(page, 'Exercise Type').getByRole('combobox').click();
+    await page.getByRole('option', { name: p.exercise, exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Save & Next' }).click();
+
+    for (const name of [/got the consent from the patient/, /not meant to replace conventional medicine/,
+      /release the person or organizations/, /testimonial/]) {
+      await page.getByRole('checkbox', { name }).check();
+    }
+    const registered = page.waitForResponse(r =>
+      r.url().includes('/api/v1/patients/register') && r.request().method() === 'POST');
+    await page.getByRole('button', { name: /^(Complete Registration|Sign & continue)$/ }).click();
+    expect((await registered).ok(), 'registration was refused').toBe(true);
+  });
+
+  await test.step('see patient in list', async () => {
+    await expect(page).toHaveURL(/\/patients$/);
+    await expect(page.getByRole('row').filter({ hasText: p.firstName }).filter({ hasText: p.lastName })).toBeVisible();
+  });
+});
