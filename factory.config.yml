@@ -32,11 +32,158 @@ gates:
     path: app/server/src/main/resources/db/migration
 docs:
   change_dir: docs/changes
-  flows: []
+  # Drafted by the docs baseline for the owner to review. Each flow lists the code that implements it; a change
+  # to a matched file must update that flow's doc. CaseService.java is mapped to healing-case only, although its
+  # PDF methods belong to pdf-generation: mapping the whole file to both would force two doc updates on every edit.
+  flows:
+    - name: auth-and-onboarding
+      doc: docs/flows/auth-and-onboarding.md
+      paths:
+        - app/auth/src/main/java/com/pranicdoc/cph/auth/controller/AuthController.java
+        - app/auth/src/main/java/com/pranicdoc/cph/auth/controller/AdminInviteController.java
+        - app/auth/src/main/java/com/pranicdoc/cph/auth/service/impl/AuthService.java
+        - app/auth/src/main/java/com/pranicdoc/cph/auth/service/impl/InviteService.java
+        - app/auth/src/main/java/com/pranicdoc/cph/auth/service/impl/PasswordResetService.java
+        - "app/auth/src/main/java/com/pranicdoc/cph/common/security/*.java"
+        - app/common/src/main/java/com/pranicdoc/cph/common/security/JwtService.java
+        - app/common/src/main/java/com/pranicdoc/cph/common/security/CookieUtil.java
+        - app/common/src/main/java/com/pranicdoc/cph/common/security/GoogleTokenVerifier.java
+        - ui/src/pages/Login.tsx
+        - ui/src/pages/AcceptInvite.tsx
+        - ui/src/pages/Signup.tsx
+        - ui/src/pages/ForgotPassword.tsx
+        - ui/src/pages/ResetPassword.tsx
+    - name: patient-registration
+      doc: docs/flows/patient-registration.md
+      paths:
+        - "app/patient/src/main/java/com/pranicdoc/cph/patient/controller/*.java"
+        - "app/patient/src/main/java/com/pranicdoc/cph/patient/service/*.java"
+        - app/domain/src/main/java/com/pranicdoc/cph/patient/model/RegistrationLink.java
+        - ui/src/pages/Registration.tsx
+        - ui/src/pages/Patients.tsx
+        - ui/src/pages/PatientEdit.tsx
+        - ui/src/pages/PatientHealthForm.tsx
+    - name: healing-case
+      doc: docs/flows/healing-case.md
+      paths:
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/controller/CaseController.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/controller/SessionController.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/controller/ScanController.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/controller/ProtocolController.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/CaseService.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/SessionService.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/ScanService.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/ProtocolService.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/HealerProtocolUnderstandingService.java
+        - app/domain/src/main/java/com/pranicdoc/cph/healing/model/HealingCase.java
+        - app/common/src/main/java/com/pranicdoc/cph/common/enums/CaseStatus.java
+        - ui/src/pages/Session.tsx
+        - ui/src/pages/CaseSummary.tsx
+        - ui/src/ui-new/pages/CloseCase.tsx
+    - name: patient-feedback
+      doc: docs/flows/patient-feedback.md
+      paths:
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/controller/FeedbackController.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/FeedbackService.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/NotificationServiceImpl.java
+        - "app/notification/src/main/java/com/pranicdoc/cph/notification/service/Outbox*.java"
+        - app/notification/src/main/java/com/pranicdoc/cph/notification/service/WhatsappSender.java
+        - app/notification/src/main/java/com/pranicdoc/cph/notification/channel/WhatsappChannel.java
+        - "app/notification/src/main/java/com/pranicdoc/cph/notification/controller/*.java"
+        - ui/src/pages/Feedback.tsx
+        - ui/src/pages/ManualFeedback.tsx
+    - name: pdf-generation
+      doc: docs/flows/pdf-generation.md
+      paths:
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/MessageService.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/PdfJobService.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/KafkaMessageServiceImpl.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/NoOpMessageServiceImpl.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/PdfJobServiceImpl.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/config/KafkaProducerConfig.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/mapper/CphCaseMapper.java
+        - app/review/src/main/java/com/pranicdoc/cph/review/controller/InternalPdfJobController.java
+        - app/review/src/main/java/com/pranicdoc/cph/review/service/PdfJobCaseResolver.java
+        - app/domain/src/main/java/com/pranicdoc/cph/healing/model/PdfJobEntity.java
+        - app/domain/src/main/java/com/pranicdoc/cph/healing/repository/PdfJobRepository.java
+        - app/common/src/main/java/com/pranicdoc/cph/common/security/InternalApiKeyFilter.java
+        - ui/src/pages/PdfList.tsx
+    - name: case-review
+      doc: docs/flows/case-review.md
+      paths:
+        - "app/review/src/main/java/com/pranicdoc/cph/review/service/Review*.java"
+        - "app/review/src/main/java/com/pranicdoc/cph/review/controller/*Review*.java"
+        - "app/review/src/main/java/com/pranicdoc/cph/review/event/*.java"
+        - "app/review/src/main/java/com/pranicdoc/cph/review/stream/*.java"
+        - "app/review/src/main/java/com/pranicdoc/cph/review/notify/*.java"
+        - app/common/src/main/java/com/pranicdoc/cph/common/feature/CaseReviewGateAspect.java
+        - "ui/src/pages/reviews/*.tsx"
+        - ui/src/hooks/useEventStream.ts
+        - ui/src/pages/admin/ReviewerAssignmentsPage.tsx
+        - ui/src/pages/admin/AllReviewsPage.tsx
+    - name: masterdata
+      doc: docs/flows/masterdata.md
+      paths:
+        - "app/masterdata/src/main/java/com/pranicdoc/cph/masterdata/controller/*.java"
+        - "app/masterdata/src/main/java/com/pranicdoc/cph/masterdata/service/*.java"
+        - app/rbac/src/main/java/com/pranicdoc/cph/masterdata/service/MasterDataElevationService.java
+        - "app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/ProtocolSync*.java"
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/ProtocolSelectionResolver.java
+        - app/healing/src/main/java/com/pranicdoc/cph/healing/controller/InternalProtocolSyncController.java
+        - ui/src/pages/admin/MasterDataPage.tsx
+        - ui/src/hooks/admin/useMasterData.ts
+    - name: credits-and-payments
+      doc: docs/flows/credits-and-payments.md
+      paths:
+        - "app/payments/src/main/java/com/pranicdoc/cph/payments/*.java"
+        - "app/payments/src/main/java/com/pranicdoc/cph/payments/service/**"
+        - "app/payments/src/main/java/com/pranicdoc/cph/payments/notify/*.java"
+        - "app/payments/src/main/java/com/pranicdoc/cph/payments/config/*.java"
+        - app/admin/src/main/java/com/pranicdoc/cph/admin/AdminCreditController.java
+        - app/admin/src/main/java/com/pranicdoc/cph/admin/AdminCouponController.java
+        - ui/src/pages/admin/PackagesPage.tsx
+        - ui/src/pages/admin/CouponsPage.tsx
+        - ui/src/pages/admin/AccountsPage.tsx
+        - ui/src/lib/razorpay.ts
+    - name: consent
+      doc: docs/flows/consent.md
+      paths:
+        - "app/consent/src/main/java/com/pranicdoc/cph/consent/controller/*.java"
+        - "app/consent/src/main/java/com/pranicdoc/cph/consent/service/*.java"
+        - ui/src/pages/LegalCenter.tsx
+        - ui/src/pages/admin/LegalDocumentsPage.tsx
+        - ui/src/hooks/legal/useOutstandingConsents.ts
+    - name: rbac
+      doc: docs/flows/rbac.md
+      paths:
+        - app/rbac/src/main/java/com/pranicdoc/cph/rbac/RbacAuthz.java
+        - "app/rbac/src/main/java/com/pranicdoc/cph/rbac/service/*.java"
+        - "app/rbac/src/main/java/com/pranicdoc/cph/rbac/controller/*.java"
+        - "app/rbac/src/main/java/com/pranicdoc/cph/rbac/baseline/*.java"
+        - app/domain/src/main/java/com/pranicdoc/cph/rbac/model/Resource.java
+        - app/domain/src/main/java/com/pranicdoc/cph/rbac/model/Operation.java
+        - "app/common/src/main/java/com/pranicdoc/cph/common/tenant/*.java"
+        - app/common/src/main/java/com/pranicdoc/cph/common/security/RecordAccess.java
+        - ui/src/pages/admin/RolesPage.tsx
+        - ui/src/pages/admin/RoleFormPage.tsx
+        - ui/src/lib/adminAccess.ts
+    - name: dashboard
+      doc: docs/flows/dashboard.md
+      paths:
+        - "app/analytics/src/main/java/com/pranicdoc/cph/analytics/controller/*.java"
+        - "app/analytics/src/main/java/com/pranicdoc/cph/analytics/service/**"
+        - "app/common/src/main/java/com/pranicdoc/cph/common/cache/*.java"
+        - app/server/src/main/java/com/pranicdoc/cph/admin/AdminCacheController.java
+        - ui/src/pages/Dashboard.tsx
+        - ui/src/ui-new/pages/NewDashboard.tsx
+        - ui/src/hooks/useDashboardSummary.ts
   architecture_paths:
     - app/settings.gradle
     - app/build.gradle
     - "app/*/build.gradle"
+    - app/README.md
+    - app/server/src/main/resources/application.yaml
+    - app/server/src/main/resources/application-prod.yml
     - ui/package.json
     - "deploy/**"
     - ".github/workflows/**"
