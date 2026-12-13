@@ -25,4 +25,14 @@ public record PatientCreateRequest(
         @Size(max = 255) String state,
         @Pattern(regexp = "^[0-9]{5,10}$") String zip,
         @jakarta.validation.Valid MedicalHistoryRequest medicalHistory
-) {}
+) {
+    /**
+     * Healers paste or autofill numbers such as "+91 98765 43210". Strip spaces, dashes and
+     * brackets before validation so a number the form accepts is not rejected at the last step.
+     */
+    public PatientCreateRequest {
+        if (contact != null) {
+            contact = contact.replaceAll("[\\s\\u00a0().-]", "");
+        }
+    }
+}
