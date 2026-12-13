@@ -22,15 +22,22 @@ async function fetchCaseStatuses(caseIds: string[]): Promise<Record<string, Case
 /**
  * Review status of the caller's own cases, keyed by case id. Under the case-statuses key, so a live
  * STATUS_CHANGED or pdf-ready event refetches it. `scope` separates callers that ask for the same
- * ids; `retry: false` is opt-in for a check that must not delay the page.
+ * ids; `retry: false` is opt-in for a check that must not delay the page. `seed` is status the server
+ * already sent with the list: it is shown at once and not asked for again until a live event refetches.
  */
-export function useCaseReviewStatuses(caseIds: string[], options?: { scope?: string; retry?: false }) {
+export function useCaseReviewStatuses(
+  caseIds: string[],
+  options?: { scope?: string; retry?: false; seed?: Record<string, CaseReviewStatusResponse> }
+) {
   const enabled = useCaseReviewEnabled();
   return useQuery({
     queryKey: options?.scope ? [...CASE_STATUSES_KEY, options.scope, caseIds] : [...CASE_STATUSES_KEY, caseIds],
     queryFn: () => fetchCaseStatuses(caseIds),
     enabled: enabled && caseIds.length > 0,
     placeholderData: keepPreviousData,
+    ...(options?.seed && Object.keys(options.seed).length > 0
+      ? { initialData: options.seed, staleTime: Infinity }
+      : {}),
     ...(options?.retry === false ? { retry: false } : {}),
   });
 }
