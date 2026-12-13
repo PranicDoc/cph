@@ -1,60 +1,67 @@
 # Diagrams
 
-No application flow changes (see `impact.md`). The pair below covers what does change: the checks a pull
-request to `main` gets, and how an environment is qualified before promotion. The third diagram shows the new
-journey against the live target.
+No application flow changes (see `impact.md`). The pair below covers what does change: what happens after a
+deploy. Pull requests are not shown in the "after" diagram because nothing changes for them: they still run only
+`CI / backend` and `CI / ui`. The third diagram shows the new journey against the live target.
 
-## Pull request checks and release: before
+## Deploy: before
 
 ```mermaid
 sequenceDiagram
-    participant Dev as Pull request (to main)
-    participant CI as CI workflow (ci.yml)
     participant Owner
     participant Deploy as Deploy workflow (deploy.yml)
+    participant Infra as Shared deploy workflows (PranicDoc/infra)
     participant Live as app.healingark.in (prod)
-    Dev->>CI: opened / new commit
-    CI->>CI: backend job: gradlew test (H2, Flyway off)
-    CI->>CI: ui job: npm ci, lint, vitest run (jsdom), build
-    CI-->>Dev: CI / backend, CI / ui checks
-    Note over Dev,CI: No browser, no deployed environment
-    Owner->>Deploy: run by hand (tag, target vm = prod)
-    Deploy->>Live: new images
-    Note over Owner,Live: Nothing tests the environment after the deploy
+    Owner->>Deploy: run by hand (tag, vm + prod, components)
+    Deploy->>Deploy: check, resolve (sha, version), build images
+    Deploy->>Infra: deploy_vm
+    Infra->>Owner: approval issue
+    Owner-->>Infra: "approve"
+    Infra->>Live: new images, wait for health checks
+    Infra-->>Deploy: success
+    Note over Owner,Live: Deploy run ends here. Nothing tests the environment after the deploy
 ```
 
-## Pull request checks and release: after
+## Deploy: after
 
 ```mermaid
 sequenceDiagram
-    participant Dev as Pull request (to main)
     participant Owner
-    participant CI as CI workflow (ci.yml, unchanged)
-    participant E2E as E2E workflow (e2e.yml, new)
+    participant Deploy as Deploy workflow (deploy.yml)
+    participant Infra as Shared deploy workflows (PranicDoc/infra)
+    participant E2E as E2E workflow (e2e.yml, new, workflow_call)
     participant PW as Playwright (Node 20, Chromium)
     participant Target as E2E_BASE_URL (app.healingark.in now, app-uat.healingark.in later)
-    Dev->>CI: opened / new commit
-    CI-->>Dev: CI / backend, CI / ui checks (as before)
-    alt pull request to main
-        Dev->>E2E: opened / new commit
-    else run by hand (for example after a deploy to UAT)
-        Owner->>E2E: workflow_dispatch
+    alt after a deploy
+        Owner->>Deploy: run by hand (tag, target, environment, components)
+        Deploy->>Deploy: check, resolve (sha, version), build images
+        Deploy->>Infra: deploy_vm or deploy_cloudrun (unchanged, approval and health checks)
+        Infra-->>Deploy: success
+        alt deploy failed or cancelled, or environment is not the target's
+            Deploy->>Deploy: e2e job skipped
+        else deployed to the target's environment
+            Deploy->>E2E: e2e job: ref = deployed sha, version, environment, 2 secrets by name
+        end
+    else run by hand
+        Owner->>E2E: workflow_dispatch (commit chosen in the Actions tab)
     end
     E2E->>E2E: check E2E_BASE_URL is one of the two allowed HTTPS addresses
     E2E->>E2E: check secrets E2E_USERNAME and E2E_PASSWORD are set
     Note right of E2E: either check fails: job fails, nothing sent
-    E2E->>E2E: print target, node --version (20), list e2e test files changed vs base
+    E2E->>E2E: checkout the deployed commit, check e2e/tests exists
+    E2E->>E2E: print target, version, node --version (20)
+    E2E->>E2E: feature files = e2e/tests changed since the release tag before the commit (none when by hand)
     E2E->>PW: playwright test (credentials as env of this step only)
     PW->>Target: journey over HTTPS (see below)
     PW-->>E2E: JSON report, exit code
     E2E->>E2E: summary.mjs: feature / regression tables, failed step
     alt any failure
         E2E->>E2E: upload masked screenshots (7 days)
-        E2E-->>Dev: E2E check failed
+        E2E-->>Deploy: e2e failed, Deploy run red (new version stays live)
     else all passed
-        E2E-->>Dev: E2E check passed
+        E2E-->>Deploy: e2e passed, Deploy run green
     end
-    Note over Owner,Target: Plan: deploy to UAT, run E2E there, promote to prod only when it passes
+    Note over Owner,Target: Plan: deploy to UAT, the tests run there, promote to prod only when they pass
 ```
 
 ## First journey against the live target: after (new)

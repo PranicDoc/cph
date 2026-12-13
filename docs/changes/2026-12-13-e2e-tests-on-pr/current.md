@@ -1,11 +1,12 @@
 # Current behaviour
 
 cph has no end-to-end tests, no browser test tool and no workflow that talks to a deployed environment after
-the deploy itself. This document covers what a pull request runs today, how environments are deployed, and the
+the deploy itself. This document covers what a pull request runs today, how releases are deployed, and the
 parts of the live app the first journey (sign in, register a patient, see the patient in the list) crosses.
-Graph used: `graphify update .` on the worktree (10,879 nodes), then `graphify explain` on
-`PatientTrashService` and `graphify query` on `PatientService`. The graph gave little beyond the class outlines,
-so every statement below was checked in the source.
+Graph used: `graphify update .` on the worktree (10,881 nodes), then `graphify explain` on
+`PatientTrashService` and `graphify query` on `PatientService` and on the deploy workflow. The graph does not
+index the workflow files and gave little beyond class outlines, so every statement below was checked in the
+source.
 
 ## Entry points
 
@@ -15,12 +16,20 @@ so every statement below was checked in the source.
     (`use_gpr_key: true`, `secrets: inherit`, `.github/workflows/ci.yml:20`). No browser and no deployed
     environment is used.
   - `ui` (`.github/workflows/ci.yml:23`): Node 20 `npm ci`, `lint`, `test`, `build` in `ui/`.
-- Deploys are started by hand (`.github/workflows/deploy.yml:8`). The target is `vm` or `cloudrun`
-  (`.github/workflows/deploy.yml:17`), described as "vm = prod, cloudrun = uat for now"
-  (`.github/workflows/deploy.yml:20`), and the UI can be deployed only to the VM
-  (`.github/workflows/deploy.yml:41`). So today the full app (UI and API) runs only in production, at
-  `app.healingark.in`; there is no UAT address that serves the UI yet. No workflow tests an environment after a
-  deploy.
+- Releases and deploys are two steps, both started by hand. Release tags `main`'s latest commit `vX.Y.Z`
+  (`.github/workflows/release.yml:3`). Deploy (`.github/workflows/deploy.yml:8`) takes a tag (empty = `main`'s
+  latest commit), a target `vm` or `cloudrun` (`.github/workflows/deploy.yml:17`), described as "vm = prod,
+  cloudrun = uat for now" (`.github/workflows/deploy.yml:20`), and the components (`both`, `backend`, `ui`,
+  `.github/workflows/deploy.yml:24`). The UI can be deployed only to the VM (`.github/workflows/deploy.yml:41`).
+  So today the full app (UI and API) runs only in production, at `app.healingark.in`; there is no UAT address that
+  serves the UI yet.
+- Deploy's jobs run in order: `check`, then `resolve`, which turns the tag into the commit `sha` and the
+  `version` to deploy (`.github/workflows/deploy.yml:48`), then the image builds, then `deploy_vm`
+  (`.github/workflows/deploy.yml:94`) or `deploy_cloudrun` (`.github/workflows/deploy.yml:113`). Both deploy jobs
+  call shared workflows in `PranicDoc/infra`: the VM one waits for an "approve" comment on production and for the
+  services' health checks, the Cloud Run one checks `/cph/actuator/health` (`.github/workflows/deploy.yml:126`).
+  `deploy_vm` and `deploy_cloudrun` are the last jobs: nothing tests the environment after them, and no workflow
+  reacts to a finished deploy.
 - The journey the new test drives, as a healer meets it in the browser:
   - the sign-in form posts `/api/v1/auth/login` and goes to `/` (`ui/src/pages/Login.tsx:37`,
     `ui/src/pages/Login.tsx:50`);
