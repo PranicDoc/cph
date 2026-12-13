@@ -109,7 +109,10 @@ export function TextField({
       type={type}
       value={value}
       onBlur={field.handleBlur}
-      onChange={(e) => field.handleChange(e.target.value)}
+      onChange={(e) =>
+        // Store what is shown: a pasted "+91 98765 43210" must not keep its spaces in form state.
+        field.handleChange(trimSpaces ? e.target.value.replace(/\s+/g, "") : e.target.value)
+      }
       disabled={disabled}
       maxLength={maxLength}
       aria-invalid={field.state.meta.errors.length > 0 || undefined}
