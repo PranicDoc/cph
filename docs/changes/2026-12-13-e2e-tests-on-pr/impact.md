@@ -1,38 +1,45 @@
 # Impact
 
-Graph: refreshed with `graphify update .` (10,850 nodes). The change touches no code symbol, so
-`graphify affected` has nothing to report. `graphify explain` was used on the symbols the journey crosses
-(`ProtectedRoute`, `outstandingConsents()`, `BaselineRoleSeeder`), and each answer was checked in the source.
+Graph: refreshed with `graphify update .` (10,879 nodes). The change touches no code symbol, so
+`graphify affected` has nothing to report. `graphify explain` on `PatientTrashService` and `graphify query` on
+`PatientService` gave only class outlines, so the callers and behaviours below were found and checked in the
+source.
 
 ## Impacted flows
 
 No flow impacted: no application code, setting or schema changes. The new test only drives two existing
 flows as they are, password sign-in in `docs/flows/auth-and-onboarding.md` and healer-entered registration
-in `docs/flows/patient-registration.md`. Neither flow's steps, data or failure paths change, so neither doc
-needs an edit
+in `docs/flows/patient-registration.md`, on the deployed target. Neither flow's steps, data or failure paths
+change, so neither doc needs an edit
 (`app/auth/src/main/java/com/pranicdoc/cph/auth/service/impl/AuthService.java#login`,
 `app/patient/src/main/java/com/pranicdoc/cph/patient/service/PatientService.java#register`).
 
 ## Callers and consumers
 
 - Pull requests to `main`: each one gets a new `E2E` check next to `CI / backend` and `CI / ui`
-  (`.github/workflows/ci.yml:15`, `.github/workflows/ci.yml:23`). The existing jobs stay as they are, and
-  the new workflow does not call or wait for them.
-- `deploy.yml` and `release.yml` are not changed. The e2e job builds images from the same Dockerfiles as
-  `.github/workflows/deploy.yml:66` and `.github/workflows/deploy.yml:83`, but it pushes nothing and tags
-  nothing for a registry.
-- `app/Dockerfile` and `ui/Dockerfile` get a new caller. From now on, a change that breaks either image build
-  fails the `E2E` check on the pull request, not only at deploy time (`app/Dockerfile:44`, `ui/Dockerfile:27`).
-- The journey relies on these behaviours. A later change to any of them shows up as a failing e2e step, not
-  as a code conflict:
-  - the consent gate stays open when no policy version is published
-    (`app/consent/src/main/java/com/pranicdoc/cph/consent/service/ConsentService.java:211`,
-    `ui/src/components/ProtectedRoute.tsx:60`);
-  - the `Practitioner` seed carries `PATIENT` CREATE and READ
+  (`.github/workflows/ci.yml:15`, `.github/workflows/ci.yml:23`). The existing jobs stay as they are, and the
+  new workflow does not call or wait for them.
+- **What the check means.** It tests whatever is deployed at the target, not the pull request's code. A pull
+  request that breaks the journey passes its own check; the break shows on the first run after a deploy. A pull
+  request that adds a test for a feature that is not yet deployed fails its own check until the feature is live
+  at the target. A red check can also come from the environment itself (an outage, an expired consent, a
+  Cloudflare challenge) rather than from the pull request. This is why the spec keeps the check optional until
+  UAT exists.
+- `deploy.yml` and `release.yml` are not changed, and nothing calls the new workflow from them
+  (`.github/workflows/deploy.yml:8`). After a deploy the owner starts `E2E` by hand to qualify the target.
+- The live app becomes a dependency of CI. The journey relies on these behaviours of the deployed version; a
+  change to any of them, once deployed, shows up as a failing e2e step, not as a code conflict:
+  - the sign-in form and its redirect (`ui/src/pages/Login.tsx:37`, `ui/src/pages/Login.tsx:50`);
+  - the consent gate lets a healer through only with every published policy accepted
+    (`ui/src/components/ProtectedRoute.tsx:60`,
+    `app/consent/src/main/java/com/pranicdoc/cph/consent/service/ConsentService.java:211`). Publishing a new
+    policy version in the target turns every run red at "sign in" until the test account accepts it;
+  - the `Practitioner` role carries `PATIENT` CREATE and READ
     (`app/rbac/src/main/java/com/pranicdoc/cph/rbac/baseline/BaselineRole.java:55`);
-  - the healer's signature is auto-filled (`ui/src/pages/Registration.tsx:235`);
-  - the patient is sent to `/patients` after registration (`ui/src/pages/Registration.tsx:207`);
-  - "New patient" opens `/registration` (`ui/src/ui-new/pages/NewDashboard.tsx:59`).
+  - the "New Patient" link on the patients list (`ui/src/pages/Patients.tsx:545`);
+  - the auto-filled signature and the redirect to `/patients` (`ui/src/pages/Registration.tsx:235`,
+    `ui/src/pages/Registration.tsx:207`);
+  - the newest-first default sort that puts the new patient at the top (`ui/src/pages/Patients.tsx:67`).
 - The code factory: `e2e/**` sits outside every `factory.config.yml` language root, so the coverage and
   unclaimed-source gates do not look at it. The `pr-size` gate does count it (400-line limit).
   `.github/workflows/e2e.yml` matches `architecture_paths`, so `docs/architecture.md` must be updated in the
@@ -40,15 +47,24 @@ needs an edit
 
 ## Data and migration
 
-- No schema or data change in any shared environment. No Flyway script is added.
-- In the throwaway database only: Flyway applies V1 to V70 (or whatever is latest at the time,
-  `app/server/src/main/resources/db/migration/V70__registration_link_registered_patient.sql:1`), the API seeds
-  the `Practitioner` role (`app/rbac/src/main/java/com/pranicdoc/cph/rbac/baseline/BaselineRoleSeeder.java:29`),
-  the global setup inserts one `healer` row and one `user_role` row, and the journey writes one patient and
-  one `LOCKED` case. Everything is discarded with the runner.
-- This is the first time CI applies the real Flyway chain to PostgreSQL. Backend tests use H2 with Flyway
-  off (`app/server/src/test/resources/application-test.yaml:23`). A migration that is broken on PostgreSQL
-  now fails this check before it reaches production.
+- No schema change and no Flyway script.
+- **Production data is written.** While the target is `app.healingark.in`, every run (each push to a pull
+  request, and each run by hand) adds to the test healer in production: one `patient`, its
+  `patient_medical_history`, one `healing_case` in `LOCKED` state, its `declaration` and
+  `case_medical_snapshot`, and `audit_log` rows
+  (`app/patient/src/main/java/com/pranicdoc/cph/patient/service/PatientService.java:146`,
+  `app/patient/src/main/java/com/pranicdoc/cph/patient/service/PatientService.java:153`). Several pushes a day
+  mean several patients a day.
+- Nothing removes them: the test healer cannot delete patients
+  (`app/patient/src/main/java/com/pranicdoc/cph/patient/controller/PatientController.java:69`). A super admin can
+  delete them; they then sit in the trash for 45 days before the nightly erase
+  (`app/patient/src/main/java/com/pranicdoc/cph/patient/service/PatientTrashService.java:33`).
+- Platform-wide counts that include every healer's patients or cases (for example super admin views) include the
+  test patients.
+- Each run's patient has a unique last name, so the unique constraint on clinic, name and phone is never hit
+  (`app/server/src/main/resources/db/migration/V11__add_contact_hash_for_unique_patient_check.sql:10`).
+- Once the variable points at `app-uat.healingark.in`, all of this happens in UAT instead, and production gets no
+  more test data.
 
 ## API and DTO compatibility
 
@@ -56,57 +72,69 @@ No API, DTO or `common-dtos` contract changes. Nothing for pdfWorker, creditServ
 
 ## Security
 
-- The repository is public. The workflow uses `on: pull_request`, never `pull_request_target`, with
-  `permissions: contents: read`, so fork code never runs with secrets or a write token.
-- The only secret used is `GPR_KEY`, which gives read access to GitHub Packages. It is passed to the API image
-  build as a build argument, as deploy does (`app/Dockerfile:5`). The image is never pushed and is gone when
-  the runner ends. No container gets a database, Redis, mail, WhatsApp, Razorpay, creditService, R2 or FME
-  credential.
-- The API runs with no Spring profile, so the production datasource and PgBouncer settings
-  (`app/server/src/main/resources/application-prod.yml:11`) are never loaded. Every host in the Compose file
-  is a Compose service or `localhost`.
-- Postgres and the gateway publish ports on the runner's `127.0.0.1` only. The global setup reaches Postgres
-  there, and Playwright reaches the gateway there.
-- Made-up data only (`example.com` addresses, invented names and phone numbers, and a password that lives in
-  the repository). The secret values in the Compose file (DB password, JWT secret, encryption key) are
-  throwaway literals with no use outside the run. Screenshots, traces and container logs are public run
-  artifacts and contain only this data.
-- Authorisation is not weakened. The seeded healer is a plain `HEALER` with the same `Practitioner` grants as
-  any onboarded healer, so the journey goes through the real `@rbacAuthz` checks
-  (`app/patient/src/main/java/com/pranicdoc/cph/patient/controller/PatientController.java:39`) and the real
-  consent gate.
+- **Live credentials in a public repository's CI.** The repository is public. The workflow uses
+  `on: pull_request`, never `pull_request_target`, with `permissions: contents: read`, so code from a fork never
+  runs with the secrets. Code from a branch of this repository does: anyone who can push a branch here could read
+  `E2E_USERNAME` and `E2E_PASSWORD` from a workflow they change. That is the same people who can already change
+  the deploy workflows, but it is why the account must be a dedicated test healer with the plain `Practitioner`
+  role, no admin role and no real patients, and why its password must not be reused anywhere.
+- Secrets are passed by name to the one Playwright step, never `secrets: inherit` or job-wide. GitHub masks both
+  values in the log. The test never prints them, and they are not in the JSON report or the summary.
+- **Artifacts are public.** Screenshots are taken only on failure, with the email field masked. Playwright's
+  trace (which records request bodies, including the sign-in password) and video are off. A failure screenshot of
+  the patients list or the header shows the test account's name and its patients, which is why the account must
+  have a made-up name and only the tests' made-up patients.
+- **Where the credentials can go.** The target URL is a repository variable, which only repository admins can
+  change. The workflow accepts only `https://app.healingark.in` and `https://app-uat.healingark.in`, so a mistyped
+  value fails the run instead of sending the credentials elsewhere.
+- **Personal data.** The patient is made up: invented name with the run id, `example.com` email, phone
+  `+910000000000`. Registration sends no email or WhatsApp
+  (`app/patient/src/main/java/com/pranicdoc/cph/patient/service/PatientService.java#register`), and the number
+  cannot reach a person if a later feature messages it.
+- Authorisation is not weakened. The test account is a plain healer, so the journey goes through the real
+  `@rbacAuthz` checks (`app/patient/src/main/java/com/pranicdoc/cph/patient/controller/PatientController.java:39`)
+  and the real consent gate.
+- Sign-in is limited to 10 tries a minute per email
+  (`app/common/src/main/java/com/pranicdoc/cph/common/ratelimit/RateLimitFilter.java:117`), with no account
+  lockout. Many pull requests pushed in the same minute could hit that limit and fail at "sign in"; real healers
+  are not affected, because the bucket is per email.
 
 ## Performance
 
-- The application's runtime is not affected.
-- CI cost: each pull request gets one extra job, which runs in parallel with `CI`. Expected time is about
-  10-15 minutes **[inferred, not measured]**: the Gradle build inside Docker without a cache, the UI build,
-  the Chromium download and one short test. Public repositories run GitHub-hosted runners for free. The spec
-  sets no time limit, and the job uses the default timeout.
+- The application's code is not changed. Each run adds one sign-in, one registration and two or three list loads
+  to the target's traffic. That is far below real use.
+- CI cost: one extra job per pull request push, in parallel with `CI`. Expected time is about 3-5 minutes
+  **[inferred, not measured]**: `npm ci`, the Chromium download and one short test against a site whose writes
+  take a few seconds. The job stops at 15 minutes. Public repositories run GitHub-hosted runners for free.
 - If the check is made required, pull requests wait for it before merging.
 
 ## Rollout and rollback
 
-- Rollout: merging adds the workflow. It runs from the next pull request to `main`. This card's own pull
-  request is the first run, with an empty regression set. Making `E2E` a required status is a separate
-  branch-protection change by the owner.
-- Rollback: disable the workflow in the Actions tab, or revert the pull request. Nothing is deployed, no data
-  is written outside the runner, and no other workflow depends on it.
+- Rollout: the owner first creates the test healer in production (made-up name, `Practitioner` role, consents
+  accepted), then adds the variable `E2E_BASE_URL=https://app.healingark.in` and the secrets `E2E_USERNAME` and
+  `E2E_PASSWORD`. Merging adds the workflow; this card's own pull request is the first run, with an empty
+  regression set. Until the settings exist, the check fails with a message naming what is missing.
+- Switching to UAT: create the same kind of account in UAT, update the two secrets if they differ, and set
+  `E2E_BASE_URL=https://app-uat.healingark.in`. No code change.
+- Rollback: disable the workflow in the Actions tab, or revert the pull request. Nothing is deployed. Test
+  patients already written to the target stay until a super admin deletes them.
 
 ## Test strategy
 
-- The new journey test is itself the main test. It must pass on this card's own pull request, with the
-  summary showing it under **feature** and an empty **regression** set (AC2, AC5).
-- The job log is the evidence for AC1 (the stack starting, and the Flyway version matching the latest
-  script), AC7 and AC10.
-- AC3 and AC4 (a red check, the named step and a screenshot): these are shown only by a failing run. A
-  reviewer can push a temporary commit to the pull request branch that changes the expected patient name,
-  check that the check fails, that the summary names "see patient in list" and that the screenshot artifact
-  is there, then revert the commit. The builder cannot push, so this is left to the owner or the review
-  station, as is the "later pull request lists it under regression" part of AC5.
-- AC6 and AC8 are checked by reading `e2e/docker-compose.yml`, `.github/workflows/e2e.yml` and
-  `e2e/fixtures/test-data.ts`.
-- AC9: `npm --prefix ui test` runs the same 129 files as before, and `ui/package.json` stays unchanged. The
+- The new journey test is itself the main test. It must pass on this card's own pull request against
+  `app.healingark.in`, with the summary showing it under **feature** and an empty **regression** set (AC4, AC7).
+- The job log is the evidence for AC1 (target printed, real Chromium), AC2 and AC3 (the check step) and AC12.
+- AC5 and AC6 (a red check, the named step and a masked screenshot) show only on a failing run. A reviewer can
+  push a temporary commit to the pull request branch that changes the expected patient name in the list step,
+  check that the check fails, that the summary names "see patient in list" and that the screenshot artifact is
+  there with the email masked, then revert the commit. AC2's refusal can be shown the same way by running by hand
+  with the variable briefly set to another address, and AC3's by a fork pull request. The builder cannot push or
+  change repository settings, so these are left to the owner or the review station, as is the "run by hand shows
+  everything under regression" part of AC7.
+- AC8, AC9 and AC10 are checked by reading `.github/workflows/e2e.yml`, `e2e/playwright.config.ts` and
+  `e2e/fixtures/test-data.ts`, and by searching `e2e/` for any host other than the two allowed addresses.
+- AC11: `npm --prefix ui test` runs the same 129 files as before, and `ui/package.json` stays unchanged. The
   factory's `unit_test` command shows this locally (`ui/package.json:12`).
-- Nothing can be run locally: there is no Docker on the developer machine. Only the pull request's CI run can
-  confirm the stack and the journey.
+- Locally, the builder can type-check and list the tests (`npx playwright test --list`) without the secrets.
+  Running the journey needs the secrets and writes to the live site, so it is confirmed only by the pull
+  request's CI run.
