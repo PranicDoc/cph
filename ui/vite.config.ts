@@ -56,6 +56,7 @@ export default defineConfig(({mode}) => {
       // Used only with --coverage; the code factory reads the lcov file. Every source file is listed,
       // so a changed file that no test imports still counts as uncovered.
       coverage: {
+        provider: 'v8',
         include: ['src/**/*.{ts,tsx,js,jsx}'],
         exclude: ['src/**/*.{test,spec}.{ts,tsx}', 'src/test/**'],
         reporter: ['lcov', 'text-summary'],
