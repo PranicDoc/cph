@@ -4,6 +4,11 @@ Run: 2026-12-13-e2e-tests-on-pr. Plans revision 3 of the approved change docs: e
 job of the Deploy workflow, after a successful deploy to the target's environment, and by hand. Never on pull
 requests. No owner note was given.
 
+Revised after the plan check (`plan-check.md`, commit `753c880`): the failure artifact now holds only `.png` files
+(Task 6, steps 9, 11 and 12), `PLAYWRIGHT_NO_COPY_PROMPT=1` is set on the test run, a local failing run checks the
+artifact's contents for AC3 and AC6, the AC9/AC10 grep names the `patient@email.com` placeholder as an expected
+hit, and the AC5 dry run covers the "no end-to-end tests" step.
+
 Ground rules for the builder:
 
 - Touch only the files listed below. No change under `app/`, `ui/`, `.github/workflows/ci.yml`,
@@ -193,7 +198,7 @@ Wires the package into the Deploy workflow and documents the decision. Needs sli
 
 - Criteria: AC1, AC2, AC3, AC5, AC6, AC7, AC8, AC12
 - Files: `.github/workflows/e2e.yml` (new)
-- Steps: about 90 lines.
+- Steps: about 100 lines.
   - `name: E2E`. `on:` has exactly two keys: `workflow_call` (inputs `ref`, `version`, `environment`, all
     `type: string`, `required: false`, `default: ""`; secrets `E2E_USERNAME` and `E2E_PASSWORD`, both
     `required: false`) and `workflow_dispatch` (no inputs). No `pull_request`, `pull_request_target`, `push` or
@@ -228,12 +233,25 @@ Wires the package into the Deploy workflow and documents the decision. Needs sli
     7. `npm ci`, `working-directory: e2e`.
     8. `npx playwright install --with-deps chromium`, `working-directory: e2e`.
     9. `Run end-to-end tests`: `npx playwright test`, `working-directory: e2e`, env `E2E_BASE_URL`
-       (from `vars`), `E2E_USERNAME`, `E2E_PASSWORD` (from `secrets`). Only steps 1 and 9 get the secrets.
+       (from `vars`), `E2E_USERNAME`, `E2E_PASSWORD` (from `secrets`) and `PLAYWRIGHT_NO_COPY_PROMPT: "1"` (stops
+       Playwright writing the unmasked page snapshot, which holds the filled sign-in fields, into
+       `error-context.md`). Only steps 1 and 9 get the secrets.
     10. `Summary`: `if: always() && steps.feature.outcome == 'success'`, `node scripts/summary.mjs`,
         `working-directory: e2e`, env `E2E_FEATURE_FILES: ${{ runner.temp }}/feature-files.txt`.
-    11. `actions/upload-artifact@v4`: `if: failure() && steps.feature.outcome == 'success'`,
-        `name: e2e-failure-screenshots`, `path: e2e/test-results/`, `retention-days: 7`,
-        `if-no-files-found: ignore`. Do not upload `playwright-report/`.
+    11. `Keep only screenshots`: `if: failure() && steps.feature.outcome == 'success'`. Playwright writes
+        `error-context.md` (error, call log, test source, possibly the filled fields) and `.last-run.json` into
+        `test-results/` whatever the `use` settings say, and the repository is public, so delete everything but
+        the masked `.png` files before the upload. The `run:` block, exactly:
+        ```bash
+        [ -d e2e/test-results ] || exit 0
+        find e2e/test-results -type f ! -name '*.png' -delete
+        echo "Files kept for the artifact:"
+        find e2e/test-results -type f
+        ```
+    12. `actions/upload-artifact@v4`: `if: failure() && steps.feature.outcome == 'success'`,
+        `name: e2e-failure-screenshots`, `path: e2e/test-results/**/*.png` (only screenshots, even if step 11
+        missed a file), `retention-days: 7`, `if-no-files-found: ignore`. Do not upload `playwright-report/`
+        (its `results.json` holds the full error text).
 
 ### Task 7: the e2e job at the end of Deploy
 
@@ -300,16 +318,54 @@ builder cannot push, run workflows or set repository settings); the approved tes
 | AC1, AC4 | `cd e2e && npx playwright test --list` (no secrets set) | Lists exactly `register-patient.spec.ts › healer registers a patient and sees them in the list`; config and test compile |
 | AC2 | Dry run of the `Check target and credentials` step: copy its `run:` block to a scratch file outside the repo and run it in Git Bash with `E2E_BASE_URL` unset, `=https://example.org`, `=https://app.healingark.in` (credentials set to dummy values); delete the scratch file | Unset and wrong targets exit 1 with the named message; the allowed target passes |
 | AC3 | Same dry run with `E2E_USERNAME` unset, then `E2E_PASSWORD` unset; `git grep -n "secrets: inherit"` shows no line in the `e2e` job or `e2e.yml` | Missing secret fails before any test with its name; only the two secrets are passed, by name |
+| AC3, AC6 | Local failing run, artifact contents (see "Artifact check" below): the real spec against a stub login page with sentinel dummy credentials, then step 11's `run:` block and step 12's `*.png` selection | The artifact would hold only `.png` files, at least one `failure.png`, no selected file contains either sentinel value, and the screenshot shows the email field blacked out. Fails if `error-context.md`, `.last-run.json` or anything but the masked screenshot would be uploaded |
 | AC4 | `e2e/tests/register-patient.spec.ts#healer registers a patient and sees them in the list` (O1: owner runs E2E by hand on `main` against `https://app.healingark.in`) | Sign in, register, patient row visible, job green |
 | AC5 | `e2e/scripts/summary.test.mjs#fails when the report is missing or lists no tests`, `#fails and names the failed step`; `git grep -n continue-on-error -- .github/workflows/e2e.yml` empty; config has `retries: 0`, `forbidOnly: true` | No result, no tests or a failure gives a non-zero exit; nothing swallows a failure |
-| AC6 | `e2e/scripts/summary.test.mjs#fails and names the failed step`; O3: owner runs by hand on a branch with the expected last name changed: summary names `see patient in list`, artifact `e2e-failure-screenshots` holds `failure.png` with the email blacked out | Failed test, step and assertion are named; masked screenshot is attached |
+| AC5 | Dry run of the `Check the version has end-to-end tests` step (Task 6, step 3): copy its `run:` block to a scratch file outside the repo; run it in Git Bash from an empty scratch folder (expect exit 1 and `::error::the deployed version has no end-to-end tests`), then from the repo root (expect exit 0); delete the scratch file and folder | Deploying a version without `e2e/tests` fails the `e2e` job instead of passing with nothing run |
+| AC6 | `e2e/scripts/summary.test.mjs#fails and names the failed step`; the AC3/AC6 artifact check above (masked `failure.png`, nothing else); O3: owner runs by hand on a branch with the expected last name changed: summary names `see patient in list`, artifact `e2e-failure-screenshots` holds `failure.png` with the email blacked out | Failed test, step and assertion are named; masked screenshot is attached |
 | AC7 | `e2e/scripts/summary.test.mjs#splits tests into feature and regression by file`, `#shows none for an empty set` | Feature/regression split by changed file, `none` for an empty set |
 | AC7 | Run step 6's commands locally: `git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^` gives `v0.3.36`, and `git diff --name-only --diff-filter=AMR v0.3.36 HEAD -- e2e/tests` lists `e2e/tests/register-patient.spec.ts` | The first deploy containing this card shows the test under feature and an empty regression set |
 | AC8 | `git grep -nE "https?://" -- e2e ':!e2e/package-lock.json' .github/workflows/e2e.yml` shows only the two allowed hosts; `git grep -ni -e jdbc -e postgres -e redis -e kafka -e smtp -e whatsapp -e razorpay -e cloudflare -- e2e ':!e2e/package-lock.json' .github/workflows/e2e.yml` is empty | Only the target URL, through the browser; no other service address or credential |
-| AC9, AC10 | `git grep -n -e example.com -e +910000000000 -- e2e/fixtures/test-data.ts` shows both; `git grep -nE "@[a-z0-9.-]+[.][a-z]+" -- e2e ':!e2e/package-lock.json'` shows only `example.com` addresses (and the `@playwright/test` package name) | Made-up patient defined in the repository; reserved email domain; unreachable phone |
+| AC9, AC10 | `git grep -n -e example.com -e +910000000000 -- e2e/fixtures/test-data.ts` shows both; `git grep -nE "@[a-z0-9.-]+[.][a-z]+" -- e2e ':!e2e/package-lock.json'` shows only `example.com` addresses and two expected hits that are not addresses of anyone: the `@playwright/test` package name, and the `patient@email.com` placeholder that Task 4 uses to find the email field in `e2e/tests/register-patient.spec.ts` (it is the UI's placeholder text, never typed or sent) | Made-up patient defined in the repository; reserved email domain; unreachable phone |
 | AC11 | `npm --prefix ui ci && npm --prefix ui test -- --maxWorkers=4 --minWorkers=1` passes with the same test file count as at `<base>`; `git diff --exit-code <base> -- ui/` | The UI unit run picks up no e2e file and still passes |
 | AC12 | Read check: `e2e.yml` uses `actions/setup-node@v4` with `node-version: 20` and prints `node --version` before `npm ci` | Node 20, as CI and `ui/Dockerfile` |
 | AC1, AC2, AC5 | O2: owner's next production Deploy shows `e2e` after `deploy_vm` with target and version in its log; a Cloud Run `uat` deploy shows `e2e` skipped | Deploy wiring and environment match on real runs |
+
+### Artifact check (AC3, AC6)
+
+Run after Task 6, in Git Bash, before committing slice 2. Nothing here reaches the live site; the local address
+appears only on the command line, never in a file. `<scratch>` is a folder outside the repository (for example
+the session scratchpad).
+
+1. Write `<scratch>/stub.mjs`, a stub login page served for every path:
+   ```js
+   import http from 'node:http';
+   const html = '<!doctype html><title>stub</title><p><span>fakeuser-SENTINEL@example.com</span></p>'
+     + '<input placeholder="Enter your email"><input type="password" placeholder="Enter your password">'
+     + '<button>Sign in</button>';
+   http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(html); })
+     .listen(4179, '127.0.0.1');
+   ```
+   Start it in the background with `node "<scratch>/stub.mjs"` and note its process id.
+2. `cd e2e && npx playwright install chromium` (downloads the browser into the user's cache, outside the repo).
+   If the download is impossible, report it; do not change `playwright.config.ts` to use another browser.
+3. From `e2e/`: `E2E_BASE_URL=http://127.0.0.1:4179 E2E_USERNAME=fakeuser-SENTINEL@example.com
+   E2E_PASSWORD=fakepass-SENTINEL PLAYWRIGHT_NO_COPY_PROMPT=1 npx playwright test`. Expect exit code 1, failing in
+   step `sign in` (`sign-in was refused`, since the stub never leaves `/login`).
+4. From the repo root, record what Playwright left before the selection: `find e2e/test-results -type f` and
+   `grep -r -a -l -e SENTINEL e2e/test-results`. Write both down in the commit message or builder notes; they
+   show what an unfiltered upload would have published (expect `error-context.md` and `.last-run.json` among them).
+5. Copy step 11's `run:` block from `.github/workflows/e2e.yml` to `<scratch>/keep-png.sh` and run
+   `bash "<scratch>/keep-png.sh"` from the repo root. Then all of these must hold (step 12's `**/*.png` path
+   selects the same files):
+   - `find e2e/test-results -type f ! -name '*.png'` prints nothing;
+   - `find e2e/test-results -type f -name failure.png` prints at least one path;
+   - `grep -r -a -l -e SENTINEL e2e/test-results` prints nothing (exit code 1);
+   - open each `failure.png` (the Read tool shows images): the email field and the `fakeuser-SENTINEL@example.com`
+     text are solid black boxes, and the password field shows only dots.
+   If any fails, fix `e2e.yml` step 11 or the `afterEach` hook in Task 4, not the check.
+6. Stop the stub server by its process id. Delete `e2e/test-results/`, `e2e/playwright-report/` and the scratch
+   files. `git status --porcelain --untracked-files=all` must show only the planned files.
 
 ## Living docs to update
 
@@ -326,7 +382,7 @@ is not a test path for the gate, so the tests count too):
 
 | File | Budget |
 |---|---|
-| `.github/workflows/e2e.yml` | 90 |
+| `.github/workflows/e2e.yml` | 100 |
 | `.github/workflows/deploy.yml` (added lines) | 20 |
 | `e2e/package.json` | 15 |
 | `e2e/.gitignore` | 3 |
@@ -335,7 +391,7 @@ is not a test path for the gate, so the tests count too):
 | `e2e/tests/register-patient.spec.ts` | 75 |
 | `e2e/scripts/summary.mjs` | 65 |
 | `e2e/scripts/summary.test.mjs` | 45 |
-| Total | about 368 / 400 |
+| Total | about 378 / 400 |
 
-Slice 1 is about 258 lines, slice 2 about 110. If a file runs over its budget, shorten comments first; do not
+Slice 1 is about 258 lines, slice 2 about 120. If a file runs over its budget, shorten comments first; do not
 drop a step or a check to fit.
