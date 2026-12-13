@@ -125,3 +125,22 @@ jobs:
       image_tag: ${{ needs.resolve.outputs.version }}
       health_path: /cph/actuator/health
       env_vars: ${{ inputs.env_vars }}
+
+  # Last: the end-to-end tests of the deployed commit, against E2E_BASE_URL, after a successful deploy to
+  # that URL's environment (app-uat = uat, otherwise prod). A failure turns this run red; the deploy stays live.
+  e2e:
+    needs: [resolve, deploy_vm, deploy_cloudrun]
+    if: >-
+      always() && needs.resolve.result == 'success'
+      && (needs.deploy_vm.result == 'success' || needs.deploy_cloudrun.result == 'success')
+      && inputs.environment == (vars.E2E_BASE_URL == 'https://app-uat.healingark.in' && 'uat' || 'prod')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/e2e.yml
+    with:
+      ref: ${{ needs.resolve.outputs.sha }}
+      version: ${{ needs.resolve.outputs.version }}
+      environment: ${{ inputs.environment }}
+    secrets:
+      E2E_USERNAME: ${{ secrets.E2E_USERNAME }}
+      E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}

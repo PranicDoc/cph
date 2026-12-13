@@ -1,0 +1,116 @@
+name: E2E
+
+# Playwright journeys in e2e/ against the live site: called by Deploy after a successful deploy, or started by hand.
+on:
+  workflow_call:
+    inputs:
+      ref: {type: string, required: false, default: ""}
+      version: {type: string, required: false, default: ""}
+      environment: {type: string, required: false, default: ""}
+    secrets:
+      E2E_USERNAME: {required: false}
+      E2E_PASSWORD: {required: false}
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: e2e-${{ vars.E2E_BASE_URL }}
+    steps:
+      - name: Check target and credentials
+        env:
+          E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
+          E2E_USERNAME: ${{ secrets.E2E_USERNAME }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+        run: |
+          case "$E2E_BASE_URL" in
+            https://app.healingark.in|https://app-uat.healingark.in) ;;
+            "") echo "::error::repository variable E2E_BASE_URL is not set"; exit 1 ;;
+            *) echo "::error::E2E_BASE_URL must be https://app.healingark.in or https://app-uat.healingark.in"; exit 1 ;;
+          esac
+          [ -n "$E2E_USERNAME" ] || { echo "::error::secret E2E_USERNAME is not set"; exit 1; }
+          [ -n "$E2E_PASSWORD" ] || { echo "::error::secret E2E_PASSWORD is not set"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Check the version has end-to-end tests
+        run: |
+          [ -d e2e/tests ] || { echo "::error::the deployed version has no end-to-end tests"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Show target and version
+        env:
+          E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
+          IN_REF: ${{ inputs.ref }}
+          IN_VERSION: ${{ inputs.version }}
+          IN_ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          echo "Target: $E2E_BASE_URL"
+          if [ -n "$IN_REF" ]; then
+            echo "Deployed version: $IN_VERSION ($IN_ENVIRONMENT, commit $IN_REF)"
+          else
+            echo "Run by hand at commit $GITHUB_SHA"
+          fi
+          node --version
+      - name: List feature test files
+        id: feature
+        env:
+          IN_REF: ${{ inputs.ref }}
+        run: |
+          out="$RUNNER_TEMP/feature-files.txt"
+          : > "$out"
+          if [ -n "$IN_REF" ]; then
+            if prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$IN_REF^" 2>/dev/null); then
+              echo "Compared against release $prev"
+              git diff --name-only --diff-filter=AMR "$prev" "$IN_REF" -- e2e/tests > "$out"
+            else
+              echo "no earlier release"
+              git ls-files e2e/tests > "$out"
+            fi
+          else
+            echo "run by hand"
+          fi
+          echo "Feature test files:"
+          cat "$out"
+      - run: npm ci
+        working-directory: e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - name: Run end-to-end tests
+        working-directory: e2e
+        env:
+          E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
+          E2E_USERNAME: ${{ secrets.E2E_USERNAME }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          PLAYWRIGHT_NO_COPY_PROMPT: "1"
+        run: npx playwright test
+      - name: Summary
+        if: always() && steps.feature.outcome == 'success'
+        working-directory: e2e
+        env:
+          E2E_FEATURE_FILES: ${{ runner.temp }}/feature-files.txt
+        run: node scripts/summary.mjs
+      - name: Keep only screenshots
+        if: failure() && steps.feature.outcome == 'success'
+        run: |
+          [ -d e2e/test-results ] || exit 0
+          find e2e/test-results -type f ! -name '*.png' -delete
+          echo "Files kept for the artifact:"
+          find e2e/test-results -type f
+      - name: Upload failure screenshots
+        if: failure() && steps.feature.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-screenshots
+          path: e2e/test-results/**/*.png
+          retention-days: 7
+          if-no-files-found: ignore
