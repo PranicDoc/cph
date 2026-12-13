@@ -120,6 +120,15 @@ class ReviewSubmissionServiceTest {
         return j;
     }
 
+    private static com.pranicdoc.cph.healing.repository.PdfJobStatusView view(PdfJobEntity j) {
+        return new com.pranicdoc.cph.healing.repository.PdfJobStatusView() {
+            public UUID getHealingCaseId() { return j.getHealingCaseId(); }
+            public JobStatus getStatus() { return j.getStatus(); }
+            public String getFileUrl() { return j.getFileUrl(); }
+            public java.time.Instant getCreatedAt() { return j.getCreatedAt(); }
+        };
+    }
+
     private ReviewSubmission existing(ReviewStatus status) {
         ReviewSubmission s = ReviewSubmission.builder().caseId(caseId).healerId(healerId).reviewerId(reviewerId)
                 .stage(ReviewStage.REVIEWER).status(status).submittedVia(SubmittedVia.MANUAL).build();
@@ -419,8 +428,8 @@ class ReviewSubmissionServiceTest {
         UUID foreign = UUID.randomUUID();
         when(cases.findAllById(List.of(caseId, other, foreign))).thenReturn(List.of(
                 ownedCase(caseId, healerId), ownedCase(other, healerId), ownedCase(foreign, UUID.randomUUID())));
-        when(pdfJobs.findByHealingCaseIdIn(any()))
-                .thenReturn(List.of(job(JobStatus.COMPLETED)));
+        when(pdfJobs.findStatusViewsByHealingCaseIdIn(any()))
+                .thenReturn(List.of(view(job(JobStatus.COMPLETED))));
         ReviewSubmission sub = existing(ReviewStatus.CHANGES_REQUESTED);
         when(submissions.findByCaseIdInAndStage(any(), eq(ReviewStage.REVIEWER))).thenReturn(List.of(sub));
         when(revisions.findBySubmissionIdIn(any())).thenReturn(List.of(
@@ -441,7 +450,7 @@ class ReviewSubmissionServiceTest {
     void statusesFor_withoutReviewerReportsNoReviewer() {
         when(assignments.reviewerFor(healerId)).thenReturn(Optional.empty());
         when(cases.findAllById(List.of(caseId))).thenReturn(List.of(ownedCase(caseId, healerId)));
-        when(pdfJobs.findByHealingCaseIdIn(any())).thenReturn(List.of());
+        when(pdfJobs.findStatusViewsByHealingCaseIdIn(any())).thenReturn(List.of());
         when(submissions.findByCaseIdInAndStage(any(), any())).thenReturn(List.of());
 
         assertThat(service.statusesFor(List.of(caseId)).get(caseId).status())
@@ -455,7 +464,7 @@ class ReviewSubmissionServiceTest {
         PdfJobEntity latest = job(JobStatus.PROCESSING);
         latest.setCreatedAt(java.time.Instant.parse("2026-02-01T00:00:00Z"));
         when(cases.findAllById(List.of(caseId))).thenReturn(List.of(ownedCase(caseId, healerId)));
-        when(pdfJobs.findByHealingCaseIdIn(any())).thenReturn(List.of(older, latest));
+        when(pdfJobs.findStatusViewsByHealingCaseIdIn(any())).thenReturn(List.of(view(older), view(latest)));
         when(pdfJobs.findTopByHealingCaseIdOrderByCreatedAtDesc(caseId)).thenReturn(Optional.of(latest));
         when(submissions.findByCaseIdInAndStage(any(), any())).thenReturn(List.of());
 
@@ -468,7 +477,7 @@ class ReviewSubmissionServiceTest {
         PdfJobEntity noFile = job(JobStatus.COMPLETED);
         noFile.setFileUrl(null);
         when(cases.findAllById(List.of(caseId))).thenReturn(List.of(ownedCase(caseId, healerId)));
-        when(pdfJobs.findByHealingCaseIdIn(any())).thenReturn(List.of(noFile));
+        when(pdfJobs.findStatusViewsByHealingCaseIdIn(any())).thenReturn(List.of(view(noFile)));
         when(submissions.findByCaseIdInAndStage(any(), any())).thenReturn(List.of());
 
         assertThat(service.statusesFor(List.of(caseId)).get(caseId).eligible()).isFalse();

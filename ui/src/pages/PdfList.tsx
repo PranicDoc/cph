@@ -14,6 +14,7 @@ import { useEventStream } from "../hooks/useEventStream";
 import { useCaseReviewStatuses } from "../hooks/useCaseReviewStatuses";
 import { ReviewStatusBadge } from "./reviews/ReviewStatusBadge";
 import { SubmitForReviewButton } from "./reviews/SubmitForReviewButton";
+import type { CaseReviewStatusResponse } from "../types/review";
 
 type PDFJob = ComputedPatient & {
   healingCaseId: string;
@@ -24,7 +25,7 @@ type PDFJob = ComputedPatient & {
 export function PdfList() {
   const { isNewView } = useUiVersion();
   const [pdfJobs, setPdfJobs] = useState<
-    { healingCaseId: string; fileUrl: string; completedAt: string }[]
+    { healingCaseId: string; fileUrl: string; completedAt: string; review?: CaseReviewStatusResponse | null }[]
   >([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const { patients } = usePatient();
@@ -210,7 +211,13 @@ export function PdfList() {
 
   // Empty (and nothing is asked for) while case review is off.
   const caseIds = useMemo(() => pdfJobs.map((job) => job.healingCaseId), [pdfJobs]);
-  const { data: reviewStatuses } = useCaseReviewStatuses(caseIds, { scope: "pdf-list" });
+  // The list response already carries each case's review state, so the buttons come with the rows.
+  const seed = useMemo(() => {
+    const out: Record<string, CaseReviewStatusResponse> = {};
+    for (const job of pdfJobs) if (job.review) out[job.healingCaseId] = job.review;
+    return out;
+  }, [pdfJobs]);
+  const { data: reviewStatuses } = useCaseReviewStatuses(caseIds, { scope: "pdf-list", seed });
 
   // --- Table Configuration ---
 

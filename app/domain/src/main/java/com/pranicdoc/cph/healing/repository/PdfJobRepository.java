@@ -22,6 +22,8 @@ public interface PdfJobRepository extends JpaRepository<PdfJobEntity, UUID> {
     Optional<PdfJobEntity> findFirstByJobIdOrderByCreatedAtDesc(String jobId);
     Optional<PdfJobEntity> findFirstByFileUrl(String fileUrl);
     List<PdfJobEntity> findByHealingCaseIdIn(java.util.Collection<UUID> healingCaseIds);
+    /** Same jobs as {@link #findByHealingCaseIdIn}, without the case snapshot column. */
+    List<PdfJobStatusView> findStatusViewsByHealingCaseIdIn(java.util.Collection<UUID> healingCaseIds);
 
     Window<PdfJobEntity> findByStatusAndHealingCaseIdIn(
             JobStatus status,

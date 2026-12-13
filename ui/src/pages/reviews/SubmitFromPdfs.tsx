@@ -8,10 +8,12 @@ import { usePatient } from "../../context/PatientContext";
 import { useCaseReviewStatuses } from "../../hooks/useCaseReviewStatuses";
 import { ReviewStatusBadge } from "./ReviewStatusBadge";
 import { SubmitForReviewButton } from "./SubmitForReviewButton";
+import type { CaseReviewStatusResponse } from "../../types/review";
 
 interface CasePdf {
   healingCaseId: string;
   completedAt: string;
+  review?: CaseReviewStatusResponse | null;
 }
 
 interface PdfPage {
@@ -38,7 +40,9 @@ function SubmittablePdfList() {
     staleTime: 0,
   });
   const jobs = pdfs.data?.pages.flatMap((p) => p.content ?? []) ?? [];
-  const statuses = useCaseReviewStatuses(jobs.map((j) => j.healingCaseId), { scope: "submit-from-pdfs" });
+  const seed: Record<string, CaseReviewStatusResponse> = {};
+  for (const job of jobs) if (job.review) seed[job.healingCaseId] = job.review;
+  const statuses = useCaseReviewStatuses(jobs.map((j) => j.healingCaseId), { scope: "submit-from-pdfs", seed });
   const ready = jobs.flatMap((job) => {
     const review = statuses.data?.[job.healingCaseId];
     return review?.eligible && review.status !== "APPROVED" ? [{ job, review }] : [];

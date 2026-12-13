@@ -11,6 +11,7 @@ import com.pranicdoc.cph.healing.model.HealingCase;
 import com.pranicdoc.cph.healing.model.PdfJobEntity;
 import com.pranicdoc.cph.healing.repository.CaseRepository;
 import com.pranicdoc.cph.healing.repository.PdfJobRepository;
+import com.pranicdoc.cph.healing.repository.PdfJobStatusView;
 import com.pranicdoc.cph.review.dto.CaseReviewStatusResponse;
 import com.pranicdoc.cph.review.dto.SubmissionOutcome;
 import com.pranicdoc.cph.review.dto.SubmissionResponse;
@@ -250,11 +251,11 @@ public class ReviewSubmissionService {
             return result;
         }
         boolean hasReviewer = assignments.reviewerFor(healerId).isPresent();
-        Set<UUID> eligible = pdfJobs.findByHealingCaseIdIn(owned).stream()
-                .collect(Collectors.toMap(PdfJobEntity::getHealingCaseId, Function.identity(),
+        Set<UUID> eligible = pdfJobs.findStatusViewsByHealingCaseIdIn(owned).stream()
+                .collect(Collectors.toMap(PdfJobStatusView::getHealingCaseId, Function.identity(),
                         ReviewSubmissionService::newerJob))
                 .values().stream().filter(ReviewSubmissionService::isSubmittable)
-                .map(PdfJobEntity::getHealingCaseId).collect(Collectors.toSet());
+                .map(PdfJobStatusView::getHealingCaseId).collect(Collectors.toSet());
 
         Map<UUID, ReviewSubmission> latestByCase = submissions.findByCaseIdInAndStage(owned, ReviewStage.REVIEWER)
                 .stream().collect(Collectors.toMap(ReviewSubmission::getCaseId, Function.identity(),
@@ -340,8 +341,12 @@ public class ReviewSubmissionService {
         return job.getStatus() == JobStatus.COMPLETED && job.getFileUrl() != null;
     }
 
-    private static PdfJobEntity newerJob(PdfJobEntity a, PdfJobEntity b) {
-        Comparator<PdfJobEntity> byCreated = Comparator.comparing(PdfJobEntity::getCreatedAt,
+    private static boolean isSubmittable(PdfJobStatusView job) {
+        return job.getStatus() == JobStatus.COMPLETED && job.getFileUrl() != null;
+    }
+
+    private static PdfJobStatusView newerJob(PdfJobStatusView a, PdfJobStatusView b) {
+        Comparator<PdfJobStatusView> byCreated = Comparator.comparing(PdfJobStatusView::getCreatedAt,
                 Comparator.nullsFirst(Comparator.naturalOrder()));
         return byCreated.compare(a, b) >= 0 ? a : b;
     }

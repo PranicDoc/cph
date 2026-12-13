@@ -52,6 +52,9 @@ import com.pranicdoc.cph.patient.model.RegistrationLink;
 import com.pranicdoc.cph.patient.repository.PatientRepository;
 import com.pranicdoc.cph.patient.service.PatientService;
 import com.pranicdoc.cph.review.service.ReviewDismissalService;
+import com.pranicdoc.cph.review.service.ReviewSubmissionService;
+import com.pranicdoc.cph.review.dto.CaseReviewStatusResponse;
+import com.pranicdoc.cph.common.feature.FeatureFlags;
 import lombok.extern.slf4j.Slf4j;
 import com.pranicdoc.storage.service.StorageService;
 import jakarta.persistence.EntityManager;
@@ -112,6 +115,8 @@ public class CaseService {
     private final SymptomFeedbackRepository symptomFeedbackRepository;
     // Every write below that changes an existing case's data dismisses its approved review.
     private final ReviewDismissalService reviewDismissalService;
+    private final ReviewSubmissionService reviewSubmissionService;
+    private final FeatureFlags featureFlags;
     private final StorageObjectReader storageObjectReader;
     private final TransactionService transactionService;
 
@@ -804,10 +809,17 @@ public class CaseService {
                 Limit.of(limitSize),
                 sort
         );
-        return jobWindow.map(job -> {
-//            String signedUrl = storageService.generatePresignedDownloadUrl(job.getFileUrl()).toString();
-            return new PdfJobDTO(job.getHealingCaseId(), job.getFileUrl(), job.getUpdatedAt());
-        });
+        // The review state rides along so the list shows each Submit button with the rows, not after
+        // a second request. Left out entirely while case review is off for this healer.
+        Map<UUID, CaseReviewStatusResponse> reviews = Map.of();
+        if (featureFlags.caseReviewEnabled() && !jobWindow.isEmpty()) {
+            reviews = reviewSubmissionService.statusesFor(
+                    jobWindow.getContent().stream().map(PdfJobEntity::getHealingCaseId).distinct().toList());
+        }
+        Map<UUID, CaseReviewStatusResponse> reviewByCase = reviews;
+        return jobWindow.map(job ->
+                new PdfJobDTO(job.getHealingCaseId(), job.getFileUrl(), job.getUpdatedAt(),
+                        reviewByCase.get(job.getHealingCaseId())));
     }
 
     @Auditable(action = "DOWNLOAD_PDF_FILE")

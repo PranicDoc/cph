@@ -74,6 +74,8 @@ class CaseServiceTest {
     @Mock private NotificationService notificationService;
     @Spy  private ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
     @Mock private CreditGateService creditGateService;
+    @Mock private com.pranicdoc.cph.common.feature.FeatureFlags featureFlags;
+    @Mock private com.pranicdoc.cph.review.service.ReviewSubmissionService reviewSubmissionService;
     // D-18: CaseService self-injects its own Spring proxy via ObjectProvider
     // (see CaseService's `self` field javadoc) so postMessageToGeneratePdf's
     // delegated calls cross the @Transactional AOP proxy instead of silently
@@ -687,6 +689,45 @@ class CaseServiceTest {
                         org.springframework.data.domain.Sort.Order.desc("updatedAt"),
                         org.springframework.data.domain.Sort.Order.desc("id")),
                 sort.getValue());
+    }
+
+    @Test
+    void completedPdfs_carryEachCasesReviewStatus_whenReviewIsOn() {
+        UUID healerId = UUID.randomUUID();
+        UUID caseId = UUID.randomUUID();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(caseRepository.findAllHealingCaseIdsByHealerId(healerId)).thenReturn(List.of(caseId));
+        com.pranicdoc.cph.healing.model.PdfJobEntity job = com.pranicdoc.cph.healing.model.PdfJobEntity.builder()
+                .healingCaseId(caseId).fileUrl("pdf/a.pdf").build();
+        when(pdfJobRepository.findByStatusAndHealingCaseIdIn(any(), any(), any(), any(), any()))
+                .thenReturn(org.springframework.data.domain.Window.from(List.of(job),
+                        i -> org.springframework.data.domain.ScrollPosition.keyset()));
+        when(featureFlags.caseReviewEnabled()).thenReturn(true);
+        var status = new com.pranicdoc.cph.review.dto.CaseReviewStatusResponse(caseId, "NOT_SUBMITTED", true, null);
+        when(reviewSubmissionService.statusesFor(List.of(caseId))).thenReturn(java.util.Map.of(caseId, status));
+
+        var window = caseService.getCompletedPdfJobs(null, 10);
+
+        assertEquals(status, window.getContent().get(0).review());
+    }
+
+    @Test
+    void completedPdfs_haveNoReviewStatus_whenReviewIsOff() {
+        UUID healerId = UUID.randomUUID();
+        UUID caseId = UUID.randomUUID();
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(caseRepository.findAllHealingCaseIdsByHealerId(healerId)).thenReturn(List.of(caseId));
+        com.pranicdoc.cph.healing.model.PdfJobEntity job = com.pranicdoc.cph.healing.model.PdfJobEntity.builder()
+                .healingCaseId(caseId).fileUrl("pdf/a.pdf").build();
+        when(pdfJobRepository.findByStatusAndHealingCaseIdIn(any(), any(), any(), any(), any()))
+                .thenReturn(org.springframework.data.domain.Window.from(List.of(job),
+                        i -> org.springframework.data.domain.ScrollPosition.keyset()));
+        when(featureFlags.caseReviewEnabled()).thenReturn(false);
+
+        var window = caseService.getCompletedPdfJobs(null, 10);
+
+        assertNull(window.getContent().get(0).review());
+        verify(reviewSubmissionService, never()).statusesFor(any());
     }
 
     // --- closeCase (V31: CaseStatus.CONTINUED) ---
