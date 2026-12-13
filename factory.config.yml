@@ -1,0 +1,33 @@
+version: 1
+stack: java-gradle
+# The Gradle build is in app/, the React app in ui/. The commands run from the repo root and
+# must work in both cmd.exe and bash.
+# The UI workers are capped: at the default count, tests time out under load on the dev machine.
+commands:
+  build: '"app/gradlew" -p app build -x test'
+  test: '"app/gradlew" -p app test && npm --prefix ui ci && npm --prefix ui test -- --maxWorkers=4 --minWorkers=1'
+  unit_test: '"app/gradlew" -p app test jacocoTestReport && npm --prefix ui ci && npm --prefix ui test -- --maxWorkers=4 --minWorkers=1'
+paths:
+  main: ["**/src/main/**", "ui/src/**"]
+  test: ["**/src/test/**", "ui/src/**/*.test.ts", "ui/src/**/*.test.tsx"]
+  # Setting exclude replaces the default list, so the last three stay.
+  exclude: ["docs/**", "**/generated/**", "**/*.lock", "**/package-lock.json"]
+reports:
+  junit_dir: "app/*/build/test-results/test"
+  coverage_xml: "app/*/build/reports/jacoco/test/jacocoTestReport.xml"
+gates:
+  migrations:
+    tool: flyway
+    path: app/server/src/main/resources/db/migration
+docs:
+  change_dir: docs/changes
+  flows: []
+  architecture_paths:
+    - app/settings.gradle
+    - app/build.gradle
+    - "app/*/build.gradle"
+    - ui/package.json
+    - "deploy/**"
+    - ".github/workflows/**"
+line:
+  default_branch: main

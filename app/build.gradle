@@ -7,6 +7,7 @@ plugins {
 subprojects {
 	apply plugin: 'java-library'
 	apply plugin: 'io.spring.dependency-management'
+	apply plugin: 'jacoco'
 
 	group = 'com.pranicdoc'
 	version = '0.0.1-SNAPSHOT'
@@ -93,6 +94,13 @@ subprojects {
 		useJUnitPlatform()
 		maxHeapSize = "512m"
 		maxParallelForks = 1
+	}
+
+	// server's tests exercise the other modules, so each module's report reads every module's test run.
+	tasks.named('jacocoTestReport') {
+		dependsOn rootProject.subprojects.collect { "${it.path}:test" }
+		executionData.setFrom(rootProject.fileTree('.') { include '*/build/jacoco/test.exec' })
+		reports { xml.required = true }
 	}
 
 	afterEvaluate {

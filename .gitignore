@@ -30,3 +30,7 @@ ui/.design-sync/.cache/
 ui/.design-sync/learnings/
 ui/.design-sync/node_modules
 ui/.design-sync/compiled-tailwind.css
+
+# Code Factory
+.factory/
+graphify-out/
