@@ -92,7 +92,7 @@ subprojects {
 
 	tasks.withType(Test).configureEach {
 		useJUnitPlatform()
-		maxHeapSize = "512m"
+		maxHeapSize = "1g"
 		maxParallelForks = 1
 	}
 

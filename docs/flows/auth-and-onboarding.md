@@ -52,10 +52,19 @@ Invite or self-signup, then activation:
    Practitioner role (`BaselineRoleAssigner`, fail-soft), sets the auth cookies and queues a welcome email for after
    commit.
 
+End-to-end cleanup token (machine only, not used by the UI):
+
+10. `POST /api/v1/internal/e2e/token`, with the `accessToken` cookie of the one configured test healer, returns a
+    JWT of type `E2E_CLEANUP` that lives 5 minutes. It is sent as `Authorization: Bearer` to the end-to-end delete
+    and opens nothing else (`JwtAuthFilter` reads cookies only and ignores the type). Its own filter chain on
+    `/api/v1/internal/e2e/**` admits only these two calls and answers everything else, including every call when
+    `app.e2e.test-healer-id` is empty, with an empty 404
+    (`app/auth/src/main/java/com/pranicdoc/cph/common/security/E2eCleanupAuthFilter.java#doFilterInternal`).
+
 ## Components
 
 - auth: `AuthController`, `AuthService`, `InviteService`, `PasswordResetService`, `SecurityConfig`,
-  `JwtAuthFilter`, `OAuth2AuthenticationSuccessHandler`.
+  `JwtAuthFilter`, `OAuth2AuthenticationSuccessHandler`, `E2eCleanupSecurityConfig`, `E2eCleanupAuthFilter`.
 - common: `JwtService`, `CookieUtil`, `TenantInterceptor`, `RateLimitFilter` (in front of `JwtAuthFilter` for
   public endpoints).
 - payments: `CreditService.createAccount` (account provisioning).

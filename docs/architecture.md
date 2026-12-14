@@ -47,6 +47,9 @@ repository's code and need the owner's check.
   authenticated only by the `X-Internal-Key` header in a separate filter chain
   (`app/common/src/main/java/com/pranicdoc/cph/common/security/InternalApiKeyFilter.java#doFilterInternal`).
   With no key configured they answer 404.
+- The end-to-end cleanup (`/api/v1/internal/e2e/**`) has its own chain, ordered first, which the internal key does
+  not open: the configured test healer (`app.e2e.test-healer-id`) gets a 5-minute token and uses it to erase their
+  own `E2E Patient-...` patients; every other call is an empty 404 (`docs/adr/0002-e2e-test-data-delete-endpoint.md`).
 - Row ownership: `TenantInterceptor` enables the Hibernate `tenantFilter` for the signed-in healer
   (`app/common/src/main/java/com/pranicdoc/cph/common/tenant/TenantInterceptor.java#preHandle`), and services
   also check ownership explicitly (`RecordAccess.requireOwner`).

@@ -53,9 +53,20 @@ Trash and purge:
     their audit rows, then deletes the stored PDF and review files after commit
     (`app/patient/src/main/java/com/pranicdoc/cph/patient/service/RecordPurger.java#purgePatient`).
 
+End-to-end test cleanup (hidden from the API documentation, not used by the UI):
+
+11. `DELETE /api/v1/internal/e2e/patients/{patientIdOrPatientCode}` skips the trash and erases the patient through
+    the same `RecordPurger.purgePatient`, only when the patient belongs to the configured test healer
+    (`app.e2e.test-healer-id`) and is named `E2E Patient-...`
+    (`app/patient/src/main/java/com/pranicdoc/cph/patient/service/E2eTestDataService.java#delete`). A UUID is read
+    as a patient id, anything else as a patient code. It answers 204, or an empty 404 for every refusal. The
+    end-to-end run calls it after a pass; the owner calls it by hand for a patient a failed run kept. Who may call
+    it: `docs/flows/auth-and-onboarding.md`.
+
 ## Components
 
-- patient: `PatientController`, `PatientService`, `PatientTrashService`, `PatientPurgeScheduler`, `RecordPurger`.
+- patient: `PatientController`, `PatientService`, `PatientTrashService`, `PatientPurgeScheduler`, `RecordPurger`,
+  `E2eTestDataController`, `E2eTestDataService`.
 - auth: `AuthService.initSessionForSelfReg` (patient session cookie).
 - healing: `CaseService.create` (first case and declaration).
 - common: `TenantEntityListener` (sets `healerId` on save), `TenantInterceptor`.
