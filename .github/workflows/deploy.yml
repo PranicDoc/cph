@@ -144,3 +144,8 @@ jobs:
     secrets:
       E2E_USERNAME: ${{ secrets.E2E_USERNAME }}
       E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+      E2E_MAIL_TO: ${{ secrets.E2E_MAIL_TO }}
+      E2E_SMTP_HOST: ${{ secrets.E2E_SMTP_HOST }}
+      E2E_SMTP_PORT: ${{ secrets.E2E_SMTP_PORT }}
+      E2E_SMTP_USER: ${{ secrets.E2E_SMTP_USER }}
+      E2E_SMTP_PASSWORD: ${{ secrets.E2E_SMTP_PASSWORD }}

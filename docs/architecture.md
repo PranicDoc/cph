@@ -88,7 +88,7 @@ repository's code and need the owner's check.
 - Harness FME: feature flags (`case-review`, `razorpay-checkout`, offer and auto-renew flags). No SDK key: every
   flag takes its configured default.
 - GitHub Packages: build-time `common-dtos` (the PDF snapshot contract shared with pdfWorker) and `storage-sdk`.
-- Deployed environment under test (`E2E_BASE_URL`: `https://app.healingark.in` now, `https://app-uat.healingark.in` once UAT exists): after each successful deploy to it, the Deploy run's `e2e` job signs in as a dedicated test healer (secrets `E2E_USERNAME`, `E2E_PASSWORD`), registers a made-up patient and checks the patients list. Down, blocked or journey broken: the `e2e` job and the Deploy run fail; the deployed version stays live.
+- Deployed environment under test (`E2E_BASE_URL`: `https://app.healingark.in` now, `https://app-uat.healingark.in` once UAT exists): after each successful deploy to it, the Deploy run's `e2e` job signs in as a dedicated test healer (secrets `E2E_USERNAME`, `E2E_PASSWORD`), registers a made-up patient and checks the patients list. After a pass the run erases that patient (`e2e/reporters/cleanup.mjs`, `docs/adr/0002-e2e-test-data-delete-endpoint.md`). Down, blocked, journey broken or cleanup failed: the `e2e` job and the Deploy run fail, the patient is kept and a mail with the failed step and screenshot goes to `E2E_MAIL_TO` through the `E2E_SMTP_*` server (`.github/scripts/e2e_failure_mail.py`); the deployed version stays live.
 
 ## Flows
 
