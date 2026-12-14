@@ -12,11 +12,12 @@ import {
   consentDeclarationSchema,
 } from "./schemas/RegistrationSchemas";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { usePatient } from "../context/PatientContext";
 import { Button } from "@/components/ui/button";
 import { serializeExercise } from "../lib/exercise";
 import { numberOrNull } from "../lib/patientUpdate";
 import { buildDeclaration, todayAsDate } from "../lib/declaration";
+import { healthFormData, type HealthValues } from "../lib/patientHealth";
+import PatientHealthStep from "./PatientHealthStep";
 import { useUiVersion } from "../ui-version";
 
 /** The medical history as the API takes it: exercise as one string, height and weight as numbers or null. */
@@ -32,10 +33,27 @@ const historyPayload = (value: {
   weightKg: numberOrNull(value.weightKg),
 });
 
+type StepName = "details" | "history" | "health" | "consent" | "done";
+
+const STEP_TITLES: Record<StepName, string> = {
+  details: "Personal details",
+  history: "Medical history",
+  health: "Health details",
+  consent: "Consent",
+  done: "Complete",
+};
+
+/** A healer records the health details later, on the case sheet; a patient gives them before signing. */
+const HEALER_STEPS: StepName[] = ["details", "history", "consent", "done"];
+const SELF_REGISTER_STEPS: StepName[] = ["details", "history", "health", "consent", "done"];
+
 export default function Registration() {
   const { isNewView } = useUiVersion();
-  const [step, setStep] = useState(1);
-  const [patientId, setPatientId] = useState<string | null>(null);
+  const [step, setStep] = useState<StepName>("details");
+  // Self-registration: the health details wait here until the declaration is signed.
+  const [health, setHealth] = useState<HealthValues | null>(null);
+  // Set once the case exists, so that a retry only sends the health details.
+  const [createdCaseId, setCreatedCaseId] = useState<string | null>(null);
   const [patientFullName, setPatientFullName] = useState<string>("");
   const [pendingHistory, setPendingHistory] = useState<Record<
     string,
@@ -43,7 +61,6 @@ export default function Registration() {
   > | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { healerId, uuid } = useParams();
-  const { selectPatient } = usePatient();
   const location = useLocation();
   const hasCalled = useRef(false);
   const [isSelfRegister, setIsSelfRegister] = useState(false);
@@ -97,22 +114,7 @@ export default function Registration() {
       state: null,
       zip: null,
     },
-    onSubmit: async () => {
-      setIsSubmitting(true);
-      try {
-        setStep(2);
-      } catch (error) {
-        console.error(
-          "Failed to save patient. Using mock ID for UI flow.",
-          error
-        );
-        // Fallback for UI demonstration if backend is not ready
-        setPatientId("mock-uuid-1234-5678");
-        setStep(2);
-      } finally {
-        setIsSubmitting(false);
-      }
-    },
+    onSubmit: async () => setStep("history"),
   });
 
   // --- Step 2: Patient Medical History Form ---
@@ -138,39 +140,17 @@ export default function Registration() {
       psychosocialHistory: null,
     },
     onSubmit: async ({ value }) => {
-      setIsSubmitting(true);
-      try {
-        if (isSelfRegister) {
-          const payload = {
-            ...patientForm.state.values,
-            firstName: patientForm.state.values.firstName.trim(),
-            lastName: patientForm.state.values.lastName.trim(),
-            medicalHistory: historyPayload(value),
-          };
-          const res = await api.post("/api/v1/patients/self-register", payload);
-          setPatientId(res.data.id);
-          toast.success("Patient registered");
-        } else {
-          setPendingHistory(historyPayload(value));
-        }
-        setPatientFullName(
-          patientForm.state.values.firstName.trim() +
-            " " +
-            patientForm.state.values.lastName.trim()
-        );
-        setStep(3);
-      } catch (error) {
-        toast.error(
-          extractDetail(error) || "Registration failed — please try again",
-          { duration: 5000 }
-        );
-      } finally {
-        setIsSubmitting(false);
-      }
+      setPendingHistory(historyPayload(value));
+      setPatientFullName(
+        patientForm.state.values.firstName.trim() +
+          " " +
+          patientForm.state.values.lastName.trim()
+      );
+      setStep(isSelfRegister ? "health" : "consent");
     },
   });
 
-  // --- Step 3: Consent Declaration Form ---
+  // --- Last step: Consent Declaration Form ---
   const consentForm = useForm({
     defaultValues: {
       consent1: false,
@@ -185,15 +165,7 @@ export default function Registration() {
       try {
         const declaration = buildDeclaration(value, !isSelfRegister);
         if (isSelfRegister) {
-          const res = await api.post(`/api/v1/cases`, {
-            patientId,
-            declaration,
-          });
-          selectPatient(patientId);
-          const caseId = res.data?.id;
-          sessionStorage.setItem("caseId", caseId);
-          toast.success("Registration complete");
-          navigate(`/patient-health/${caseId}`);
+          await submitSelfRegistration(declaration);
         } else {
           await api.post("/api/v1/patients/register", {
             patient: {
@@ -207,38 +179,52 @@ export default function Registration() {
           navigate("/patients");
         }
       } catch (error) {
-        if (isSelfRegister && (error as { response?: unknown })?.response) {
-          // The server discards the half-registered patient when the declaration fails, so the
-          // saved patientId is gone: start the form again rather than retrying against it.
-          setPatientId(null);
-          setStep(1);
-          toast.error(
-            extractDetail(error) ||
-              "We couldn't complete your registration. Please fill in your details again.",
-            { duration: 6000 }
-          );
-        } else {
-          toast.error(
-            extractDetail(error) ||
-              "Failed to save declaration — please try again",
-            { duration: 5000 }
-          );
-        }
+        toast.error(
+          extractDetail(error) ||
+            (isSelfRegister
+              ? "We couldn't complete your registration — please try again"
+              : "Failed to save declaration — please try again"),
+          { duration: 6000 }
+        );
       } finally {
         setIsSubmitting(false);
       }
     },
   });
 
+  // The patient, the case with its declaration and the health details are saved together, once signed.
+  // A failed case step discards the patient on the server, so until the case exists a retry starts over.
+  const submitSelfRegistration = async (declaration: ReturnType<typeof buildDeclaration>) => {
+    let caseId = createdCaseId;
+    if (!caseId) {
+      const patient = await api.post("/api/v1/patients/self-register", {
+        ...patientForm.state.values,
+        firstName: patientForm.state.values.firstName.trim(),
+        lastName: patientForm.state.values.lastName.trim(),
+        medicalHistory: pendingHistory,
+      });
+      const res = await api.post("/api/v1/cases", { patientId: patient.data.id, declaration });
+      caseId = res.data.id as string;
+      setCreatedCaseId(caseId);
+    }
+    await api.patch("/api/v1/cases/self-service", healthFormData(health!, caseId), {
+      headers: { "Content-Type": undefined },
+    });
+    // Everything is saved by now; a session that fails to clear just expires.
+    await api.post("/api/v1/auth/clear-patient-session").catch(() => {});
+    setStep("done");
+  };
+
   // A healer registering the patient: the signature is the patient's name, filled in automatically.
   useEffect(() => {
-    if (step === 3 && !isSelfRegister && patientFullName) {
+    if (step === "consent" && !isSelfRegister && patientFullName) {
       consentForm.setFieldValue("patientSignature", patientFullName);
     }
   }, [step, isSelfRegister, patientFullName]);
 
-  const stepTitle =
-    step === 1 ? "Personal details" : step === 2 ? "Medical history" : step === 3 ? "Consent" : "Complete";
+  const steps = isSelfRegister ? SELF_REGISTER_STEPS : HEALER_STEPS;
+  const stepNumber = steps.indexOf(step) + 1;
+  const stepTitle = STEP_TITLES[step];
 
   return (
     <div className={isNewView ? "hlx" : "max-w-4xl mx-auto space-y-6"}>
@@ -248,18 +234,18 @@ export default function Registration() {
             <div>
               <h1>New patient registration</h1>
               <p className="muted" style={{ marginTop: 6 }}>
-                Step {step} of 4: {stepTitle.toLowerCase()}.
+                Step {stepNumber} of {steps.length}: {stepTitle.toLowerCase()}.
               </p>
             </div>
           </div>
           <div className="surface" style={{ padding: "16px 20px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
-              <strong>Step {step} of 4</strong>
+              <strong>Step {stepNumber} of {steps.length}</strong>
               <span className="small muted">{stepTitle}</span>
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              {[1, 2, 3, 4].map((n) => (
-                <div key={n} style={{ height: 6, flex: 1, borderRadius: 99, background: step >= n ? "var(--primary)" : "var(--hair-strong)" }} />
+              {steps.map((name, i) => (
+                <div key={name} style={{ height: 6, flex: 1, borderRadius: 99, background: stepNumber > i ? "var(--primary)" : "var(--hair-strong)" }} />
               ))}
             </div>
           </div>
@@ -271,46 +257,22 @@ export default function Registration() {
           👤 New Patient Registration
         </h1>
         <span className="text-sm font-medium bg-white/20 px-3 py-1 rounded-lg">
-          Step {step} of 4 —{" "}
-          {step === 1
-            ? "Personal Details"
-            : step === 2
-            ? "Medical History"
-            : step === 3
-            ? "Consent"
-            : "Complete"}
+          Step {stepNumber} of {steps.length} — {stepTitle}
         </span>
       </div>
 
       {/* Progress Bar */}
       <div className="flex gap-2">
-        <div
-          className={`h-1.5 flex-1 rounded-full ${
-            step >= 1 ? "bg-primary" : "bg-border"
-          }`}
-        ></div>
-        <div
-          className={`h-1.5 flex-1 rounded-full ${
-            step >= 2 ? "bg-primary" : "bg-border"
-          }`}
-        ></div>
-        <div
-          className={`h-1.5 flex-1 rounded-full ${
-            step >= 3 ? "bg-primary" : "bg-border"
-          }`}
-        ></div>
-        <div
-          className={`h-1.5 flex-1 rounded-full ${
-            step >= 4 ? "bg-primary" : "bg-border"
-          }`}
-        ></div>
+        {steps.map((name, i) => (
+          <div key={name} className={`h-1.5 flex-1 rounded-full ${stepNumber > i ? "bg-primary" : "bg-border"}`}></div>
+        ))}
       </div>
 
         </>
       )}
 
       <div className="bg-card border border-border rounded-xl p-6 shadow-sm space-y-6">
-        {step === 1 && (
+        {step === "details" && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -351,7 +313,7 @@ export default function Registration() {
           </form>
         )}
 
-        {step === 2 && (
+        {step === "history" && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -369,7 +331,7 @@ export default function Registration() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setStep(1)}
+                onClick={() => setStep("details")}
                 className="px-6 py-2.5 h-auto border-2 text-text"
               >
                 Back
@@ -390,7 +352,20 @@ export default function Registration() {
           </form>
         )}
 
-        {step === 3 && (
+        {isSelfRegister && (
+          <div hidden={step !== "health"}>
+            <PatientHealthStep
+              // Once the case exists, the earlier answers are saved with it and can no longer change.
+              onBack={createdCaseId ? undefined : () => setStep("history")}
+              onContinue={(value) => {
+                setHealth(value);
+                setStep("consent");
+              }}
+            />
+          </div>
+        )}
+
+        {step === "consent" && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -408,7 +383,7 @@ export default function Registration() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setStep(2)}
+                onClick={() => setStep(isSelfRegister ? "health" : "history")}
                 className="px-6 py-2.5 h-auto border-2 text-text"
               >
                 Back
@@ -433,7 +408,7 @@ export default function Registration() {
           </form>
         )}
 
-        {step === 4 && (
+        {step === "done" && (
           <div className="text-center py-12 space-y-4">
             <div className="w-20 h-20 bg-success/10 rounded-full flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-10 h-10 text-success" />
@@ -443,7 +418,7 @@ export default function Registration() {
             </h2>
             <p className="text-text-light max-w-md mx-auto">
               {isSelfRegister
-                ? "Thank you for registering with us. You can now proceed to the session."
+                ? "Thank you for registering with us. Your healer will review your health details before the session."
                 : "The patient demographics, medical history, and consent declaration have been successfully saved."}
             </p>
             <div className="pt-6">
@@ -453,8 +428,7 @@ export default function Registration() {
                     patientForm.reset();
                     historyForm.reset();
                     consentForm.reset();
-                    setPatientId(null);
-                    setStep(1);
+                    setStep("details");
                   }}
                   className="px-6 py-2.5 h-auto"
                 >

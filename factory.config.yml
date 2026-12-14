@@ -62,7 +62,7 @@ docs:
         - ui/src/pages/Registration.tsx
         - ui/src/pages/Patients.tsx
         - ui/src/pages/PatientEdit.tsx
-        - ui/src/pages/PatientHealthForm.tsx
+        - ui/src/pages/PatientHealthStep.tsx
     - name: healing-case
       doc: docs/flows/healing-case.md
       paths:

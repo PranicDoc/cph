@@ -5,7 +5,9 @@
 - A healer adds a patient (`POST /api/v1/patients`) or registers a patient together with a first case and signed
   declaration (`POST /api/v1/patients/register`).
 - A healer makes a self-registration link (`GET /api/v1/patients/generate-link`); the patient opens it, the UI calls
-  `POST /api/v1/auth/init-session`, then `POST /api/v1/patients/self-register` and `POST /api/v1/cases`.
+  `POST /api/v1/auth/init-session`. The patient fills in personal details, medical history, health details and, last,
+  the declaration. Only on signing it does the UI call `POST /api/v1/patients/self-register`, `POST /api/v1/cases`,
+  `PATCH /api/v1/cases/self-service` and `POST /api/v1/auth/clear-patient-session`, in that order.
 - A healer moves a patient to trash (`DELETE /api/v1/patients/{id}`) or restores one; a nightly job erases
   patients whose trash retention has passed.
 
@@ -36,9 +38,9 @@ Self-registration through a link:
    patient-case cookie. On a failed declaration step it removes the half-registered patient in its own
    transaction (`app/healing/src/main/java/com/pranicdoc/cph/healing/service/impl/CaseService.java#create`,
    `app/patient/src/main/java/com/pranicdoc/cph/patient/service/PatientService.java#discardUnclaimedSelfRegistered`).
-7. While the case is `LOCKED`, the patient may fill in their own health form through
-   `/api/v1/cases/self-service`; healers cannot use the case until they unlock it (see
-   `docs/flows/healing-case.md`).
+7. The UI then sends the health details to the still `LOCKED` case through `/api/v1/cases/self-service`; if that
+   call fails it is retried on its own, without creating another patient or case. Healers cannot use the case until
+   they unlock it (see `docs/flows/healing-case.md`).
 
 Trash and purge:
 
@@ -71,7 +73,7 @@ End-to-end test cleanup (hidden from the API documentation, not used by the UI):
 - healing: `CaseService.create` (first case and declaration).
 - common: `TenantEntityListener` (sets `healerId` on save), `TenantInterceptor`.
 - ui: `ui/src/pages/Registration.tsx`, `ui/src/pages/Patients.tsx`, `ui/src/pages/PatientEdit.tsx`,
-  `ui/src/pages/PatientHealthForm.tsx`.
+  `ui/src/pages/PatientHealthStep.tsx`.
 
 ## Data
 
@@ -103,9 +105,12 @@ sequenceDiagram
     API-->>Healer: link
     Patient->>API: POST /auth/init-session (uuid, healerId)
     API-->>Patient: selfRegToken cookie
+    Note over Patient: details, history, health details, then the declaration
     Patient->>API: POST /patients/self-register
     API->>DB: insert patient, record it on the link
     Patient->>API: POST /cases (declaration)
     API->>DB: insert healing_case (LOCKED) + declaration
-    API-->>Patient: case
+    API-->>Patient: case + patient-case cookie
+    Patient->>API: PATCH /cases/self-service (health details)
+    Patient->>API: POST /auth/clear-patient-session
 ```

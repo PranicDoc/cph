@@ -60,7 +60,6 @@ const router = createBrowserRouter(
           lazy={page(() => import("./pages/Registration"))}
         />
         <Route path="/feedback" lazy={page(() => import("./pages/Feedback"))} />
-        <Route path="/patient-health/:caseId" lazy={page(() => import("./pages/PatientHealthForm"))} />
         <Route path="/accept-invite" lazy={page(() => import("./pages/AcceptInvite"))} />
         <Route path="/signup" lazy={page(() => import("./pages/Signup"))} />
         <Route path="/forgot-password" lazy={page(() => import("./pages/ForgotPassword"))} />
