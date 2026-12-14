@@ -1,0 +1,52 @@
+name: E2E on pull requests
+
+# The Playwright journeys in e2e/ against a throwaway copy of the whole app, with cph and the UI built
+# from this commit (PranicDoc/infra: uat/ and the e2e-stack action). Nothing live is touched.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    # Forks get no secrets, so the build could not fetch the private dependencies.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # No build cache: this repo is public and the key is in the build stage's history.
+      - name: Build cph and the UI
+        env:
+          DOCKER_BUILDKIT: "1"
+          GPR_KEY: ${{ secrets.GPR_KEY }}
+        run: |
+          [ -n "$GPR_KEY" ] || { echo "::error::secret GPR_KEY is not set"; exit 1; }
+          docker build -t uat-cph:ci --build-arg GPR_USER="$GITHUB_ACTOR" --build-arg GPR_KEY app
+          docker build -t uat-ui:ci ui
+      - uses: PranicDoc/infra/.github/actions/e2e-stack@feature/new-env-script
+        with:
+          cph_image: uat-cph:ci
+          ui_image: uat-ui:ci
+          tests_dir: ${{ github.workspace }}/e2e
+          registry_token: ${{ github.token }}
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-screenshots
+          path: e2e/test-results/**/*.png
+          retention-days: 7
+          if-no-files-found: ignore
