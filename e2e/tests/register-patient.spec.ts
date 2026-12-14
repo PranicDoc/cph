@@ -19,8 +19,12 @@ test.afterEach(async ({ page }, testInfo) => {
   await testInfo.attach('failure screenshot', { path, contentType: 'image/png' });
 });
 
-test('healer registers a patient and sees them in the list', async ({ page }) => {
+test('healer registers a patient and sees them in the list', async ({ page }, testInfo) => {
   const p = makePatient();
+  // Read by reporters/cleanup.mjs: erased after a pass, named as kept after a failure.
+  const record = (id?: string) => testInfo.attach('e2e-patient',
+    { body: JSON.stringify({ name: `${p.firstName} ${p.lastName}`, id }), contentType: 'application/json' });
+  await record();
 
   await test.step('sign in', async () => {
     const creds = credentials();
@@ -66,7 +70,9 @@ test('healer registers a patient and sees them in the list', async ({ page }) =>
     const registered = page.waitForResponse(r =>
       r.url().includes('/api/v1/patients/register') && r.request().method() === 'POST');
     await page.getByRole('button', { name: /^(Complete Registration|Sign & continue)$/ }).click();
-    expect((await registered).ok(), 'registration was refused').toBe(true);
+    const response = await registered;
+    expect(response.ok(), 'registration was refused').toBe(true);
+    await record((await response.json()).patientId);
   });
 
   await test.step('see patient in list', async () => {
