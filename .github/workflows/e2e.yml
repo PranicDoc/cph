@@ -16,6 +16,11 @@ on:
       E2E_SMTP_USER: {required: false}
       E2E_SMTP_PASSWORD: {required: false}
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to test (empty or prod = the live site; anything else, e.g. uat, that server)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -24,8 +29,10 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Only when new-env.sh was told to keep this environment's values in a GitHub environment.
+    environment: ${{ vars[format('VM_USE_ENVIRONMENT_{0}', inputs.environment)] == 'true' && inputs.environment || '' }}
     concurrency:
-      group: e2e-${{ vars.E2E_BASE_URL }}
+      group: e2e-${{ (inputs.environment == '' || inputs.environment == 'prod') && vars.E2E_BASE_URL || vars[format('E2E_BASE_URL_{0}', inputs.environment)] }}
     steps:
       # First, and from this workflow's own commit, so a failure in any later step can still be mailed.
       - uses: actions/checkout@v4
@@ -39,20 +46,17 @@ jobs:
       - name: Check target and credentials
         id: check
         env:
-          E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
-          E2E_USERNAME: ${{ secrets.E2E_USERNAME }}
-          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_BASE_URL: ${{ (inputs.environment == '' || inputs.environment == 'prod') && vars.E2E_BASE_URL || vars[format('E2E_BASE_URL_{0}', inputs.environment)] }}
+          E2E_USERNAME: ${{ (inputs.environment == '' || inputs.environment == 'prod') && secrets.E2E_USERNAME || secrets[format('E2E_USERNAME_{0}', inputs.environment)] }}
+          E2E_PASSWORD: ${{ (inputs.environment == '' || inputs.environment == 'prod') && secrets.E2E_PASSWORD || secrets[format('E2E_PASSWORD_{0}', inputs.environment)] }}
           E2E_MAIL_TO: ${{ secrets.E2E_MAIL_TO }}
           E2E_SMTP_HOST: ${{ secrets.E2E_SMTP_HOST }}
           E2E_SMTP_PORT: ${{ secrets.E2E_SMTP_PORT }}
           E2E_SMTP_USER: ${{ secrets.E2E_SMTP_USER }}
           E2E_SMTP_PASSWORD: ${{ secrets.E2E_SMTP_PASSWORD }}
         run: |
-          case "$E2E_BASE_URL" in
-            https://app.healingark.in|https://app-uat.healingark.in) ;;
-            "") echo "::error::repository variable E2E_BASE_URL is not set"; exit 1 ;;
-            *) echo "::error::E2E_BASE_URL must be https://app.healingark.in or https://app-uat.healingark.in"; exit 1 ;;
-          esac
+          [ -n "$E2E_BASE_URL" ] || { echo "::error::variable E2E_BASE_URL (E2E_BASE_URL_<ENV> for a server environment) is not set"; exit 1; }
+          [[ "$E2E_BASE_URL" =~ ^https://[a-z0-9-]+\.healingark\.in$ ]] || { echo "::error::the target must be a https://<name>.healingark.in address"; exit 1; }
           [ -n "$E2E_USERNAME" ] || { echo "::error::secret E2E_USERNAME is not set"; exit 1; }
           [ -n "$E2E_PASSWORD" ] || { echo "::error::secret E2E_PASSWORD is not set"; exit 1; }
           for name in E2E_MAIL_TO E2E_SMTP_HOST E2E_SMTP_PORT E2E_SMTP_USER E2E_SMTP_PASSWORD; do
@@ -75,7 +79,7 @@ jobs:
           node-version: 20
       - name: Show target and version
         env:
-          E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
+          E2E_BASE_URL: ${{ (inputs.environment == '' || inputs.environment == 'prod') && vars.E2E_BASE_URL || vars[format('E2E_BASE_URL_{0}', inputs.environment)] }}
           IN_REF: ${{ inputs.ref }}
           IN_VERSION: ${{ inputs.version }}
           IN_ENVIRONMENT: ${{ inputs.environment }}
@@ -119,9 +123,9 @@ jobs:
         timeout-minutes: 10
         working-directory: e2e
         env:
-          E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
-          E2E_USERNAME: ${{ secrets.E2E_USERNAME }}
-          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_BASE_URL: ${{ (inputs.environment == '' || inputs.environment == 'prod') && vars.E2E_BASE_URL || vars[format('E2E_BASE_URL_{0}', inputs.environment)] }}
+          E2E_USERNAME: ${{ (inputs.environment == '' || inputs.environment == 'prod') && secrets.E2E_USERNAME || secrets[format('E2E_USERNAME_{0}', inputs.environment)] }}
+          E2E_PASSWORD: ${{ (inputs.environment == '' || inputs.environment == 'prod') && secrets.E2E_PASSWORD || secrets[format('E2E_PASSWORD_{0}', inputs.environment)] }}
           PLAYWRIGHT_NO_COPY_PROMPT: "1"
           E2E_STATE_FILE: ${{ runner.temp }}/e2e-run.json
         run: npx playwright test
@@ -149,15 +153,15 @@ jobs:
       - name: Mail the failure
         if: failure()
         env:
-          E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
+          E2E_BASE_URL: ${{ (inputs.environment == '' || inputs.environment == 'prod') && vars.E2E_BASE_URL || vars[format('E2E_BASE_URL_{0}', inputs.environment)] }}
           E2E_VERSION: ${{ inputs.version }}
           E2E_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           E2E_STEPS: ${{ toJSON(steps) }}
           E2E_REPORT: e2e/playwright-report/results.json
           E2E_SCREENSHOTS: e2e/test-results
           E2E_STATE_FILE: ${{ runner.temp }}/e2e-run.json
-          E2E_USERNAME: ${{ secrets.E2E_USERNAME }}
-          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_USERNAME: ${{ (inputs.environment == '' || inputs.environment == 'prod') && secrets.E2E_USERNAME || secrets[format('E2E_USERNAME_{0}', inputs.environment)] }}
+          E2E_PASSWORD: ${{ (inputs.environment == '' || inputs.environment == 'prod') && secrets.E2E_PASSWORD || secrets[format('E2E_PASSWORD_{0}', inputs.environment)] }}
           E2E_MAIL_TO: ${{ secrets.E2E_MAIL_TO }}
           E2E_SMTP_HOST: ${{ secrets.E2E_SMTP_HOST }}
           E2E_SMTP_PORT: ${{ secrets.E2E_SMTP_PORT }}
