@@ -173,9 +173,9 @@ app:
     # Guards /api/v1/internal/**. Empty = those endpoints answer 404.
     api-key: ${INTERNAL_API_KEY:}
   # The end-to-end run's own cleanup (/api/v1/internal/e2e/**): only this healer may delete, and only their
-  # own "E2E Patient-..." test patients. Empty = those endpoints answer 404.
+  # own "E2E Patient-..." test patients. E2E_TEST_HEALER_ID set but empty = those endpoints answer 404.
   e2e:
-    test-healer-id: ${E2E_TEST_HEALER_ID:}
+    test-healer-id: ${E2E_TEST_HEALER_ID:01a26fd9-3d44-7d49-a15f-885cc5c4c333}
     token-ttl: ${E2E_TOKEN_TTL:PT5M}
 
 storage:
