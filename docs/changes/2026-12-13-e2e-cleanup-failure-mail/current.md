@@ -78,6 +78,11 @@ Removing a patient today:
   `e2e/fixtures/test-data.ts:19`).
 - Native queries on `patient` that ignore the tenant filter and soft delete already exist for the erase path
   (`app/domain/src/main/java/com/pranicdoc/cph/patient/repository/PatientRepository.java:115`).
+- Every patient has a `patient_code` (`PT-` and six characters), unique and never changed, given at registration
+  (`app/domain/src/main/java/com/pranicdoc/cph/patient/model/Patient.java:36`,
+  `app/domain/src/main/java/com/pranicdoc/cph/patient/model/PatientCodes.java#next`,
+  `app/server/src/main/resources/db/migration/V50__patient_trash_and_code.sql:19`). Healers see it in the
+  patients list (`ui/src/pages/Patients.tsx:258`).
 
 ## APIs and DTOs
 
@@ -88,7 +93,18 @@ Removing a patient today:
   `InternalApiKeyFilter` answers 404 when no key is configured and 401 for a missing or wrong key, comparing in
   constant time (`app/common/src/main/java/com/pranicdoc/cph/common/security/InternalApiKeyFilter.java#doFilterInternal`).
   The browser chain never sees these paths (`app/auth/src/main/java/com/pranicdoc/cph/common/security/SecurityConfig.java:85`).
-- No endpoint hard deletes a single patient on request; there is no notion of "the test healer" in the app.
+- Sign-in (`POST /api/v1/auth/login`, email and password) sets the access and refresh JWTs as cookies
+  (`app/auth/src/main/java/com/pranicdoc/cph/auth/service/impl/AuthService.java:103`). All JWTs are signed with the
+  one `app.jwt.secret` (`app/common/src/main/java/com/pranicdoc/cph/common/security/JwtService.java:39`).
+  `JwtAuthFilter` reads a token only from the `accessToken` or `selfRegToken` cookie, never from a header
+  (`app/auth/src/main/java/com/pranicdoc/cph/common/security/JwtAuthFilter.java:47`), rejects a healer that is
+  inactive or whose sign-in predates the last password change
+  (`app/auth/src/main/java/com/pranicdoc/cph/common/security/JwtAuthFilter.java:94`), and authenticates no token
+  of an unknown type (`app/auth/src/main/java/com/pranicdoc/cph/common/security/JwtAuthFilter.java:122`).
+- The OpenAPI document and Swagger UI are switched off in production only
+  (`app/server/src/main/resources/application-prod.yml:69`); no controller is marked hidden from them.
+- No endpoint hard deletes a single patient on request; there is no notion of "the test healer" in the app, and
+  no short-lived token for a single purpose.
 
 ## Existing tests
 

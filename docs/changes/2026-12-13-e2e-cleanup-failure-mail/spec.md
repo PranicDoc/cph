@@ -2,6 +2,10 @@
 
 Run: 2026-12-13-e2e-cleanup-failure-mail
 
+Revision 2 (owner's review of PR 228): the delete is reached by a patient id or a patient code, also by hand
+(AC12); it uses a short-lived token instead of a stored key (AC5, AC9); it stays strict to the one test healer id
+the owner supplies to the server as a secret (AC4, AC9); and it is not exposed anywhere (AC13).
+
 ## Problem
 
 The end-to-end run that follows each deploy (`.github/workflows/e2e.yml`, called from `deploy.yml`) signs in as the
@@ -62,8 +66,8 @@ of the end-to-end job.
 ### AC4: The delete can never remove a real healer's or patient's data
 
 - Given a patient that belongs to any healer other than the dedicated test healer of the target environment
-- When the delete is asked to remove that patient (by its id, or by a matching name), with whatever credentials
-  the end-to-end job holds
+- When the delete is asked to remove that patient (by its id, by its patient code, or by a matching name), with
+  whatever credentials the end-to-end job or the owner holds
 - Then the request is refused and the patient, their cases and every related row are unchanged
 - And given a patient of the test healer whose name is not of the end-to-end form `E2E Patient-<...>`, the same
   request is refused and nothing is deleted
@@ -71,12 +75,17 @@ of the end-to-end job.
 
 ### AC5: The delete is refused to callers without the right to it
 
-- Given a request to the delete without the credential the end-to-end job uses for it (no credential, a wrong one,
-  or the signed-in session of an ordinary healer, including the test healer's own session)
+- Given a request to the delete without a valid short-lived delete token (no token, a wrong, altered or expired
+  one, any other kind of token the app issues, or the signed-in session of any healer, including the test
+  healer's own session)
 - When it is made against the target environment
 - Then it is refused and nothing is deleted
-- And where the delete is reached over HTTP, an unauthenticated or wrongly authenticated call gets the same
-  refusal the app gives other protected or internal endpoints (no detail that confirms the patient exists)
+- And a delete token is issued only to the signed-in test healer (the one healer id the owner configured on the
+  server, AC9), expires a few minutes after it is issued, and is never written to the job's logs, summary,
+  artifacts or email
+- And a request for a delete token from any other healer, or with no sign-in, is refused
+- And every refused call, for the token or for the delete, gets the same empty 404 a path that does not exist
+  gets, so it confirms neither the endpoint nor the patient (AC13)
 
 ### AC6: A failed delete after a passing run is not silent
 
@@ -107,16 +116,19 @@ of the end-to-end job.
 - When the run finishes
 - Then no email is sent
 
-### AC9: The recipient address and the mail and delete credentials never appear in the code, logs or artifacts
+### AC9: The recipient address, the mail credentials, the test healer id and the delete token never appear in the code, logs or artifacts
 
-- Given the recipient address, the mail settings (server, account, password or key) and any credential the delete
-  uses, stored by the owner as GitHub Actions secrets
+- Given the recipient address and the mail settings (server, account, password or key), stored by the owner as
+  GitHub Actions secrets, and the test healer's id, supplied by the owner to the server's configuration as a secret
 - When the repository, the job logs, the run summary, the uploaded artifacts and the email body are read
-- Then none of those values appears in the repository or in any of them (the email's own recipient header aside)
+- Then none of those values appears in the repository or in any of them (the email's own recipient header aside):
+  the test healer id is not hard coded in code, in a committed configuration file, in `e2e/` or in a workflow
+- And no delete token appears in any of them either
 - And neither the test healer's username nor password appears in the email body or its attachments
 - And a run in which the recipient address or a mail setting is missing fails before any test with a message
   naming the missing secret (not its value), like the existing check for `E2E_USERNAME` and `E2E_PASSWORD`
-- And a run in which a credential the delete needs is missing fails before any test, with a message naming it
+- And the delete needs no GitHub secret beyond `E2E_USERNAME` and `E2E_PASSWORD`, which are already checked
+- And a server without the test healer id configured refuses every delete and token request (AC5)
 
 ### AC10: A mail that cannot be sent does not hide the failure
 
@@ -133,11 +145,31 @@ of the end-to-end job.
 - Then everything in `docs/changes/2026-12-13-e2e-tests-on-pr/spec.md` still holds (the trigger after a successful
   deploy to the target environment, the target check, the journey, the step names, the screenshot artifact kept 7
   days, the feature and regression summary, Node 20, the UI unit tests not picking up end-to-end tests), except
-  that the job now also receives the mail and delete secrets this card adds (AC9) and also contacts the mail server
+  that the job now also receives the mail secrets this card adds (AC9) and also contacts the mail server
+
+### AC12: The owner can delete a kept test patient by hand, by its patient code
+
+- Given a test patient kept by a failed run (AC2), whose patient code (`PT-...`) the owner reads in the test
+  healer's patients list
+- When the owner, holding a delete token obtained with the test healer's sign-in (AC5), calls the same delete
+  with that patient code instead of an id
+- Then that patient and its records are deleted exactly as in AC1
+- And one endpoint serves both: the same address accepts a patient id or a patient code, and the guards of AC4
+  and AC5 apply to both alike (a code of another healer's patient, or of a test healer patient whose name is not of
+  the end-to-end form, is refused and nothing is deleted)
+
+### AC13: The delete is not exposed anywhere
+
+- Given the delete and its token request are in place
+- When the app's API documentation (in any environment where it is switched on), the UI and its code, and the
+  responses to refused calls are examined
+- Then neither endpoint is listed in the API documentation, nothing in the UI calls or links to them, and every
+  refused call answers like a path that does not exist (AC5)
+- And the job's log, summary and email name the patient and the outcome, never the endpoint's address or a token
 
 ## Non-goals
 
-- A screen or tool for deleting a failed run's records: the owner deletes them by hand for now.
+- A screen for deleting a failed run's records: the owner calls the delete by hand with the patient code (AC12).
 - Deleting test patients that earlier runs (before this card) left in the test account.
 - Slack or WhatsApp notifications, automatic rollback of a failed deploy.
 - More journeys.
@@ -147,8 +179,8 @@ of the end-to-end job.
 ## Risk class
 
 high: it adds a hard delete that can run against production on every deploy, in a public repository, so it must be
-shown never to reach a real healer's or patient's data and never to leak the recipient or the mail and delete
-credentials; and it changes the Deploy workflow's last job.
+shown never to reach a real healer's or patient's data and never to leak the recipient, the mail credentials, the
+test healer id or a delete token; and it changes the Deploy workflow's last job.
 
 ## Migration needed
 
@@ -159,15 +191,12 @@ station must say so; the next free version is V71 (latest is V70, `docs/architec
 
 ## Open questions for the owner
 
-- **How the delete reaches the data.** The test healer (`Practitioner`) cannot delete patients, and the earlier card
-  kept the end-to-end job away from the database (its AC8: only the target URL, no database credential).
-  Assumption: the delete goes through the target app, not a direct database connection, using a separate secret
-  credential that only the end-to-end job holds, so the job still connects to no database. The design picks the
-  exact mechanism.
-- **What marks data as "made by the test runs".** Assumption: a patient is test data only if it belongs to the
-  dedicated test healer of that environment and its name has the end-to-end form `E2E Patient-<...>`; both are
-  checked by the code that deletes (AC4). How the app knows which healer is the test healer (for example a setting
-  holding its id) is for the design, and is kept out of the code if the owner considers it sensitive.
+- **How the delete reaches the data.** Decided by the owner (PR 228): through the target app, never a database
+  connection, at `/api/v1/internal/e2e/patients/{patientIdOrPatientCode}`, with a short-lived token the app issues
+  to the signed-in test healer; no stored delete key.
+- **What marks data as "made by the test runs".** Decided by the owner (PR 228): the patient belongs to the one
+  test healer id the owner puts in the server's configuration as a secret (never committed), and its name has the
+  end-to-end form `E2E Patient-<...>`; both are checked by the code that deletes (AC4).
 - **Records kept on purpose.** The existing erase keeps the action-level `audit_log` rows (sign-in, register
   patient) as legal evidence; they can carry the patient's id and made-up name. Assumption: the same here, so
   "gone from the database" means the patient tables and their `_aud` history, not `audit_log`, sign-in sessions or
