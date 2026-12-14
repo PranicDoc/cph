@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.time.Duration;
 import java.util.Date;
 import java.util.UUID;
 
@@ -126,6 +127,24 @@ public class JwtService {
      */
     public String generateRefreshToken(UUID healerId, String role) {
         return buildToken(healerId, null, role, "REFRESH", refreshTokenExpirationMs);
+    }
+
+    /** Type of the token that opens only the end-to-end test data delete ({@code E2eCleanupAuthFilter}). */
+    public static final String E2E_CLEANUP_TYPE = "E2E_CLEANUP";
+
+    /**
+     * Short-lived token the signed-in test healer uses to delete an end-to-end run's patient. It carries no
+     * role, and {@code JwtAuthFilter} ignores its type, so it signs nobody in.
+     */
+    public String generateE2eCleanupToken(UUID testHealerId, Duration ttl) {
+        Date now = new Date();
+        return Jwts.builder()
+                .subject(testHealerId.toString())
+                .claim("type", E2E_CLEANUP_TYPE)
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + ttl.toMillis()))
+                .signWith(signingKey)
+                .compact();
     }
 
     /**

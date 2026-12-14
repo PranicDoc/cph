@@ -194,6 +194,11 @@ class LegacyEndpointCutoverSweepTest {
                         + "the raw body and X-Razorpay-Signature to creditService, which verifies the "
                         + "HMAC; a capability gate would reject every real delivery. Pinned by "
                         + "RazorpayWebhookProxyControllerTest");
+        m.put("com.pranicdoc.cph.patient.controller.E2eTestDataController",
+                "machine-only end-to-end cleanup (/api/v1/internal/e2e/**), served by "
+                        + "E2eCleanupSecurityConfig's own filter chain: E2eCleanupAuthFilter admits only the "
+                        + "configured test healer's sign-in (token) or cleanup token (delete), pinned in "
+                        + "E2eCleanupAuthFilterTest and E2eTestDataHttpTest");
         m.put(com.pranicdoc.cph.healing.controller.InternalProtocolSyncController.class.getName(),
                 "machine-to-machine protocol sync sweep trigger, no user in play; served by "
                         + "InternalApiSecurityConfig's filter chain, where InternalApiKeyFilter checks "

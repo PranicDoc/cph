@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -112,6 +113,23 @@ public interface PatientRepository extends JpaRepository<Patient, UUID> {
 
     // --- erase / purge (native: must also see soft-deleted rows and the _aud shadow tables) ---
     // Ids are selected as text and converted to UUID: a native UUID column comes back as byte[] on H2.
+
+    /** What the end-to-end cleanup checks before it erases a patient. */
+    interface ErasableRow {
+        String getId();
+        String getHealerId();
+        String getFirstName();
+        String getLastName();
+    }
+
+    String ERASABLE_ROW = "SELECT CAST(id AS VARCHAR(36)) AS \"id\", CAST(healer_id AS VARCHAR(36)) AS \"healerId\", "
+            + "first_name AS \"firstName\", last_name AS \"lastName\" FROM patient WHERE ";
+
+    @Query(value = ERASABLE_ROW + "id = :id", nativeQuery = true)
+    Optional<ErasableRow> findErasableById(@Param("id") UUID id);
+
+    @Query(value = ERASABLE_ROW + "patient_code = :code", nativeQuery = true)
+    Optional<ErasableRow> findErasableByCode(@Param("code") String code);
 
     @Query(value = "SELECT CAST(id AS VARCHAR(36)) FROM patient WHERE healer_id = :healerId", nativeQuery = true)
     List<UUID> findIdsByHealerId(@Param("healerId") UUID healerId);
