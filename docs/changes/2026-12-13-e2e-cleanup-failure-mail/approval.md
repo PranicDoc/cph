@@ -1,0 +1,8 @@
+```factory-approval
+revision: 2
+spec.md: 7ef7c0e8666a88876d74fd9c14909c6de703c385348f3ba5f818c9391cbdb46f
+current.md: d986aa7ddae8e13f610a077cf003957dc337c39af56c3ddf18cef364d6fbb76c
+change.md: da2a9df35a6a3a0c550e07ca323f8ec45001bf6c245a20c5b74f043ac2ed4886
+impact.md: 328087ef1fc515eb26ea81de4c4cd55a66f2ab8cd2a9ccefd57ccec3369dc8bb
+diagrams.md: fc5791b675d76cdb528243f11b49b5befe714d9f42f5dd1d18ece4386a8f19bb
+```
