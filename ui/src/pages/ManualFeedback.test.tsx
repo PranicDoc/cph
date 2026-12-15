@@ -182,7 +182,7 @@ describe("ManualFeedback page", () => {
   it("explains when feedback for that healing is already recorded, and stays on the page", async () => {
     sessions = twoSessions();
     mPost.mockRejectedValue({
-      response: { data: { type: "https://pranicdoc.com/errors/feedback-already-submitted" } },
+      response: { data: { type: "https://healingark.in/errors/feedback-already-submitted" } },
     });
     const user = userEvent.setup();
     const { router } = renderPage();

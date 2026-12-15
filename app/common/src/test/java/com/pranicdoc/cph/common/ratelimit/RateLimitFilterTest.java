@@ -155,7 +155,7 @@ class RateLimitFilterTest {
         ProblemDetail pd = globalExceptionHandler.handleRateLimitExceeded(
                 (RateLimitExceededException) exCaptor.getValue());
         assertEquals(HttpStatus.TOO_MANY_REQUESTS.value(), pd.getStatus());
-        assertEquals("https://pranicdoc.com/errors/rate-limit-exceeded", pd.getType().toString());
+        assertEquals("https://healingark.in/errors/rate-limit-exceeded", pd.getType().toString());
     }
 
     // --- Behavior 3: per-email limiting triggers independently of per-IP ---------------
