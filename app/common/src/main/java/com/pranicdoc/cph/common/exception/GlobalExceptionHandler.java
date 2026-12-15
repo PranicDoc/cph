@@ -59,6 +59,15 @@ public class GlobalExceptionHandler {
         return pd;
     }
 
+    @ExceptionHandler(PdfAlreadyInProgressException.class)
+    public ProblemDetail handlePdfAlreadyInProgress(PdfAlreadyInProgressException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        pd.setTitle("PDF In Progress");
+        pd.setType(URI.create("https://healingark.in/errors/pdf-in-progress"));
+        pd.setProperty("timestamp", Instant.now());
+        return pd;
+    }
+
     @ExceptionHandler(SessionIncompleteException.class)
     public ProblemDetail handleSessionIncomplete(SessionIncompleteException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());

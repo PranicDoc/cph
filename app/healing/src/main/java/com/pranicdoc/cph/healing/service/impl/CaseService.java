@@ -955,7 +955,7 @@ public class CaseService {
             PdfJobEntity existingJob = existingJobOpt.get();
             JobStatus currentStatus = existingJob.getStatus();
             if (JobStatus.STARTED.equals(currentStatus) || JobStatus.PROCESSING.equals(currentStatus)) {
-                throw new IllegalStateException("PDF generation is already in process for this case.");
+                throw new com.pranicdoc.cph.common.exception.PdfAlreadyInProgressException();
             }
             if (JobStatus.COMPLETED.equals(currentStatus)) {
                 // Always regenerate, even when the case data is unchanged: the PDF also depends on

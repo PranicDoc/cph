@@ -255,6 +255,38 @@ class CaseServiceTest {
     }
 
     @Test
+    void generatePdf_whileThePreviousPdfIsStillBeingMade_refusesWith409AndQueuesNothing() {
+        UUID caseId = UUID.randomUUID();
+        HealingCase healingCase = HealingCase.builder()
+                .patientId(UUID.randomUUID())
+                .status(CaseStatus.CLOSED)
+                .sessions(new ArrayList<>())
+                .symptoms(new ArrayList<>())
+                .medications(new ArrayList<>())
+                .build();
+        healingCase.setHealerId(UUID.randomUUID());
+        healingCase.setDeclaration(declaration(healingCase));
+        doNothing().when(creditGateService).checkAndDeduct(any(), any(), any());
+        when(caseRepository.existsById(caseId)).thenReturn(true);
+        when(caseRepository.findById(caseId)).thenReturn(Optional.of(healingCase));
+        when(caseRepository.findWithSessionsById(caseId)).thenReturn(Optional.of(healingCase));
+        when(patientRepository.findById(healingCase.getPatientId()))
+                .thenReturn(Optional.of(org.mockito.Mockito.mock(Patient.class)));
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(UUID.randomUUID());
+
+        for (JobStatus busy : List.of(JobStatus.PROCESSING, JobStatus.STARTED)) {
+            PdfJobEntity running = new PdfJobEntity();
+            running.setStatus(busy);
+            when(pdfJobRepository.findTopByHealingCaseIdOrderByCreatedAtDesc(caseId)).thenReturn(Optional.of(running));
+
+            assertThrows(com.pranicdoc.cph.common.exception.PdfAlreadyInProgressException.class,
+                    () -> caseService.postMessageToGeneratePdf(caseId), "status " + busy);
+            assertEquals(busy, running.getStatus(), "the running job is left as it is");
+        }
+        verify(pdfJobRepository, never()).save(any());
+    }
+
+    @Test
     void generatePdfAgain_withUnchangedData_requeuesInsteadOfReturningTheOldPdf() {
         UUID caseId = UUID.randomUUID();
         UUID patientId = UUID.randomUUID();
