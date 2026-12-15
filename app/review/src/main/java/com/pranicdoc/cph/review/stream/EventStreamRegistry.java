@@ -2,6 +2,7 @@ package com.pranicdoc.cph.review.stream;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pranicdoc.cph.review.event.PdfFailedEvent;
 import com.pranicdoc.cph.review.event.PdfReadyEvent;
 import com.pranicdoc.cph.review.event.ReviewEvent;
 import com.pranicdoc.cph.review.event.ReviewEventType;
@@ -34,6 +35,7 @@ public class EventStreamRegistry {
     static final long EMITTER_TIMEOUT_MS = 30L * 60 * 1000;
     static final String REVIEW_EVENT_NAME = "review";
     static final String PDF_READY_EVENT_NAME = "pdf-ready";
+    static final String PDF_FAILED_EVENT_NAME = "pdf-failed";
     /** Tabs per user; opening one more closes the oldest, so one account cannot hold unbounded connections. */
     static final int MAX_STREAMS_PER_USER = 5;
 
@@ -93,6 +95,9 @@ public class EventStreamRegistry {
             } else if (event instanceof PdfReadyEvent pdf) {
                 name = PDF_READY_EVENT_NAME;
                 data = json.writeValueAsString(new PdfReadyPayload(pdf.caseId(), pdf.jobId()));
+            } else if (event instanceof PdfFailedEvent failed) {
+                name = PDF_FAILED_EVENT_NAME;
+                data = json.writeValueAsString(new PdfReadyPayload(failed.caseId(), failed.jobId()));
             } else {
                 return;
             }

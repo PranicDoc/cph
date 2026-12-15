@@ -11,7 +11,13 @@ vi.mock("../lib/axios", () => ({
 }));
 
 const toastSuccess = vi.fn();
-vi.mock("sonner", () => ({ toast: { success: (...args: unknown[]) => toastSuccess(...args) } }));
+const toastError = vi.fn();
+vi.mock("sonner", () => ({
+  toast: {
+    success: (...args: unknown[]) => toastSuccess(...args),
+    error: (...args: unknown[]) => toastError(...args),
+  },
+}));
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -52,6 +58,7 @@ describe("EventStreamProvider", () => {
   beforeEach(() => {
     FakeEventSource.instances = [];
     toastSuccess.mockReset();
+    toastError.mockReset();
     vi.stubGlobal("EventSource", FakeEventSource);
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -67,6 +74,18 @@ describe("EventStreamProvider", () => {
 
     act(() => source.emit("pdf-ready", { caseId: "case-2", jobId: "job-2" }));
     expect(toastSuccess).toHaveBeenCalledTimes(2);
+  });
+
+  it("pdfFailedEvent_showsOneErrorToastPerJob_andNoSuccessToast", () => {
+    renderProvider();
+    const source = FakeEventSource.instances[0];
+
+    act(() => source.emit("pdf-failed", { caseId: "case-1", jobId: "job-1" }));
+    act(() => source.emit("pdf-failed", { caseId: "case-1", jobId: "job-1" }));
+
+    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(toastError.mock.calls[0][0]).toBe("PDF could not be generated");
+    expect(toastSuccess).not.toHaveBeenCalled();
   });
 
   it("the toast action opens the PDFs page", () => {

@@ -16,6 +16,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.kafka:spring-kafka'
+	implementation 'io.github.resilience4j:resilience4j-spring-boot3'
 	annotationProcessor 'org.mapstruct:mapstruct-processor'
 	// Lombok + MapStruct binding (ensures Lombok runs before MapStruct)
 	annotationProcessor 'org.projectlombok:lombok-mapstruct-binding'

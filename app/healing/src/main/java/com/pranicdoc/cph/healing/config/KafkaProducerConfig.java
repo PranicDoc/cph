@@ -16,10 +16,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Configuration
-@ConditionalOnProperty(
-        name = "app.enable.kafka",
-        havingValue = "true"
-)
+@ConditionalOnProperty(name = "app.pdf-jobs.transport", havingValue = "kafka")
 public class KafkaProducerConfig {
     @Bean
     public ProducerFactory<String, PdfJob> producerFactory(KafkaProperties properties) {

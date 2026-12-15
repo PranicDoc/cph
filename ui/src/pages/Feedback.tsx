@@ -160,7 +160,7 @@ export default function PatientFeedback() {
     } catch (err) {
       if (
         err?.response?.data?.type ===
-        "https://pranicdoc.com/errors/feedback-already-submitted"
+        "https://healingark.in/errors/feedback-already-submitted"
       ) {
         setIsSubmitted(true);
         return;

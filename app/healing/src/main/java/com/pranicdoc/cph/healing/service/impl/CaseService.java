@@ -119,6 +119,10 @@ public class CaseService {
     private final FeatureFlags featureFlags;
     private final StorageObjectReader storageObjectReader;
     private final TransactionService transactionService;
+    // transport rest only (app.pdf-jobs.transport): send the saved job to pdfWorker, and limit
+    // generate-PDF requests per healer. Absent under db and kafka, where pdfWorker picks jobs up itself.
+    private final ObjectProvider<com.pranicdoc.cph.healing.pdfjob.PdfJobDispatcher> pdfJobDispatcher;
+    private final ObjectProvider<com.pranicdoc.cph.healing.pdfjob.PdfJobRateLimiter> pdfJobRateLimiter;
 
     /**
      * Create case → auto-snapshot PatientMedicalHistory → CaseMedicalSnapshot.
@@ -865,13 +869,32 @@ public class CaseService {
     public JobAckResponse postMessageToGeneratePdf(UUID healingCaseId) {
         self.getObject().validateCaseExists(healingCaseId);
         HealingCase healingCase = findOrThrow(healingCaseId);
+        // transport rest: refuse before anything is charged or saved when the healer is over the
+        // per-minute limit (429) or pdfWorker's circuit breaker is open (503).
+        com.pranicdoc.cph.healing.pdfjob.PdfJobRateLimiter rateLimiter =
+                pdfJobRateLimiter == null ? null : pdfJobRateLimiter.getIfAvailable();
+        com.pranicdoc.cph.healing.pdfjob.PdfJobDispatcher dispatcher =
+                pdfJobDispatcher == null ? null : pdfJobDispatcher.getIfAvailable();
+        if (rateLimiter != null) {
+            rateLimiter.check(healingCase.getHealerId());
+        }
+        if (dispatcher != null) {
+            dispatcher.requireAvailable();
+        }
         // A case paid for when it was unlocked gets its PDFs free. Cases from before unlocking
         // existed still pay once, on their first PDF.
         if (healingCase.getCreditChargedAt() == null) {
             creditGateService.checkAndDeduct(securityContextUtil.getCurrentHealerId(),
                     healingCase.getHealerId(), healingCaseId);
         }
-        return self.getObject().buildAndEnqueuePdfJob(healingCaseId);
+        JobAckResponse ack = self.getObject().buildAndEnqueuePdfJob(healingCaseId);
+        // transport rest: the job is committed as DRAFT; send it now, outside any transaction. Retries
+        // happen inside; when they run out (or pdfWorker refuses the job) the job is marked FAILED and
+        // this throws a 503, so the user sees the error and can ask again.
+        if (dispatcher != null && ack != null) {
+            dispatcher.dispatch(ack.jobId());
+        }
+        return ack;
     }
 
     /**
@@ -932,7 +955,7 @@ public class CaseService {
             PdfJobEntity existingJob = existingJobOpt.get();
             JobStatus currentStatus = existingJob.getStatus();
             if (JobStatus.STARTED.equals(currentStatus) || JobStatus.PROCESSING.equals(currentStatus)) {
-                throw new IllegalStateException("PDF generation is already in process for this case.");
+                throw new com.pranicdoc.cph.common.exception.PdfAlreadyInProgressException();
             }
             if (JobStatus.COMPLETED.equals(currentStatus)) {
                 // Always regenerate, even when the case data is unchanged: the PDF also depends on

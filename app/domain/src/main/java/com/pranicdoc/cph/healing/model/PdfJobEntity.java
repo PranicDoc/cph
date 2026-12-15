@@ -31,6 +31,15 @@ public class PdfJobEntity extends BaseEntity {
     private String fileUrl;
     /** The flow that asked for this PDF; pdfWorker logs under it whichever way it picks the job up. */
     private String correlationId;
+    /**
+     * transport rest: how many times cph has sent this job to pdfWorker. The result names the attempt it
+     * belongs to, so a late result from an attempt cph already gave up on is ignored.
+     */
+    private int dispatchAttempt;
+    /** transport rest: when the latest attempt was sent; the stuck-job sweep goes by it. */
+    private java.time.Instant dispatchedAt;
+    /** Why the job FAILED, when it did (pdfWorker's reason, or cph's when pdfWorker could not be reached). */
+    private String lastError;
 
     public static PdfJobEntity create(String jobId, UUID healingCaseId, String healingCaseData) {
         PdfJobEntity pdfJobEntity = new PdfJobEntity();

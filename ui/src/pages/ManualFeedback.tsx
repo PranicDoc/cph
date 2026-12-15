@@ -36,7 +36,7 @@ interface RecordedFeedback {
   finalFeedbackDate?: string | null;
 }
 
-const ALREADY_SUBMITTED = "https://pranicdoc.com/errors/feedback-already-submitted";
+const ALREADY_SUBMITTED = "https://healingark.in/errors/feedback-already-submitted";
 
 /**
  * The healer records or edits a patient's feedback by hand, as an alternative to the WhatsApp link:

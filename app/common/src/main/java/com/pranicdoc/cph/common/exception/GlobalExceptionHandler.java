@@ -36,7 +36,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleNotFound(ResourceNotFoundException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
         pd.setTitle("Resource Not Found");
-        pd.setType(URI.create("https://pranicdoc.com/errors/not-found"));
+        pd.setType(URI.create("https://healingark.in/errors/not-found"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -45,7 +45,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleConsentRequired(ConsentRequiredException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
         pd.setTitle("Consent Required");
-        pd.setType(URI.create("https://pranicdoc.com/errors/consent-required"));
+        pd.setType(URI.create("https://healingark.in/errors/consent-required"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -54,7 +54,16 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleCaseLocked(CaseLockedException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.LOCKED, ex.getMessage());
         pd.setTitle("Case Locked");
-        pd.setType(URI.create("https://pranicdoc.com/errors/case-locked"));
+        pd.setType(URI.create("https://healingark.in/errors/case-locked"));
+        pd.setProperty("timestamp", Instant.now());
+        return pd;
+    }
+
+    @ExceptionHandler(PdfAlreadyInProgressException.class)
+    public ProblemDetail handlePdfAlreadyInProgress(PdfAlreadyInProgressException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        pd.setTitle("PDF In Progress");
+        pd.setType(URI.create("https://healingark.in/errors/pdf-in-progress"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -63,7 +72,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleSessionIncomplete(SessionIncompleteException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
         pd.setTitle("Session Incomplete");
-        pd.setType(URI.create("https://pranicdoc.com/errors/session-incomplete"));
+        pd.setType(URI.create("https://healingark.in/errors/session-incomplete"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -76,7 +85,7 @@ public class GlobalExceptionHandler {
         }
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Validation failed");
         pd.setTitle("Validation Error");
-        pd.setType(URI.create("https://pranicdoc.com/errors/validation"));
+        pd.setType(URI.create("https://healingark.in/errors/validation"));
         pd.setProperty("timestamp", Instant.now());
         pd.setProperty("errors", fieldErrors);
         return pd;
@@ -86,7 +95,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Access denied");
         pd.setTitle("Forbidden");
-        pd.setType(URI.create("https://pranicdoc.com/errors/forbidden"));
+        pd.setType(URI.create("https://healingark.in/errors/forbidden"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -101,7 +110,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleMissingServletRequestParameter(MissingServletRequestParameterException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
         pd.setTitle("Bad Request");
-        pd.setType(URI.create("https://pranicdoc.com/errors/bad-request"));
+        pd.setType(URI.create("https://healingark.in/errors/bad-request"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -124,7 +133,7 @@ public class GlobalExceptionHandler {
         }
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         pd.setTitle("Bad Request");
-        pd.setType(URI.create("https://pranicdoc.com/errors/bad-request"));
+        pd.setType(URI.create("https://healingark.in/errors/bad-request"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -133,7 +142,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
         pd.setTitle("Bad Request");
-        pd.setType(URI.create("https://pranicdoc.com/errors/bad-request"));
+        pd.setType(URI.create("https://healingark.in/errors/bad-request"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -142,7 +151,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleTokenExpired(TokenExpiredException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
         pd.setTitle("Token Used or Expired");
-        pd.setType(URI.create("https://pranicdoc.com/errors/token-expired"));
+        pd.setType(URI.create("https://healingark.in/errors/token-expired"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -151,7 +160,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleFeedbackAlreadySubmitted(FeedbackAlreadySubmittedException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         pd.setTitle("Feedback Already Submitted");
-        pd.setType(URI.create("https://pranicdoc.com/errors/feedback-already-submitted"));
+        pd.setType(URI.create("https://healingark.in/errors/feedback-already-submitted"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -172,7 +181,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleSelfLockout(SelfLockoutException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         pd.setTitle("Role Management Lockout Prevented");
-        pd.setType(URI.create("https://pranicdoc.com/errors/self-lockout"));
+        pd.setType(URI.create("https://healingark.in/errors/self-lockout"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -186,7 +195,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleReviewRefused(ReviewRefusedException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         pd.setTitle("Review Action Refused");
-        pd.setType(URI.create("https://pranicdoc.com/errors/review-refused"));
+        pd.setType(URI.create("https://healingark.in/errors/review-refused"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -195,7 +204,16 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleInsufficientCredits(InsufficientCreditsException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.PAYMENT_REQUIRED, ex.getMessage());
         pd.setTitle("Insufficient Credits");
-        pd.setType(URI.create("https://pranicdoc.com/errors/insufficient-credits"));
+        pd.setType(URI.create("https://healingark.in/errors/insufficient-credits"));
+        pd.setProperty("timestamp", Instant.now());
+        return pd;
+    }
+
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ProblemDetail handleServiceUnavailable(ServiceUnavailableException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+        pd.setTitle("Service Unavailable");
+        pd.setType(URI.create("https://healingark.in/errors/service-unavailable"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -204,7 +222,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleRateLimitExceeded(RateLimitExceededException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
         pd.setTitle("Rate Limit Exceeded");
-        pd.setType(URI.create("https://pranicdoc.com/errors/rate-limit-exceeded"));
+        pd.setType(URI.create("https://healingark.in/errors/rate-limit-exceeded"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -224,7 +242,7 @@ public class GlobalExceptionHandler {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND,
                 "No endpoint " + ex.getHttpMethod() + " " + ex.getRequestURL());
         pd.setTitle("Not Found");
-        pd.setType(URI.create("https://pranicdoc.com/errors/not-found"));
+        pd.setType(URI.create("https://healingark.in/errors/not-found"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -242,7 +260,7 @@ public class GlobalExceptionHandler {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "The requested change conflicts with existing data. It may have been modified concurrently — reload and retry.");
         pd.setTitle("Conflict");
-        pd.setType(URI.create("https://pranicdoc.com/errors/conflict"));
+        pd.setType(URI.create("https://healingark.in/errors/conflict"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -261,7 +279,7 @@ public class GlobalExceptionHandler {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "This record was changed by someone else. Reload it and try again.");
         pd.setTitle("Concurrent Modification");
-        pd.setType(URI.create("https://pranicdoc.com/errors/concurrent-modification"));
+        pd.setType(URI.create("https://healingark.in/errors/concurrent-modification"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -277,7 +295,7 @@ public class GlobalExceptionHandler {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE,
                 "The uploaded file is too large.");
         pd.setTitle("Payload Too Large");
-        pd.setType(URI.create("https://pranicdoc.com/errors/payload-too-large"));
+        pd.setType(URI.create("https://healingark.in/errors/payload-too-large"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -297,7 +315,7 @@ public class GlobalExceptionHandler {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(ex.getStatusCode(),
                 ex.getReason() != null ? ex.getReason() : title);
         pd.setTitle(title);
-        pd.setType(URI.create("https://pranicdoc.com/errors/upstream"));
+        pd.setType(URI.create("https://healingark.in/errors/upstream"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }
@@ -308,7 +326,7 @@ public class GlobalExceptionHandler {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
         pd.setTitle("Internal Server Error");
-        pd.setType(URI.create("https://pranicdoc.com/errors/internal"));
+        pd.setType(URI.create("https://healingark.in/errors/internal"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }

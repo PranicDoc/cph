@@ -14,9 +14,10 @@ import java.util.UUID;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind", defaultImpl = ReviewEvent.class)
 @JsonSubTypes({
         @JsonSubTypes.Type(value = ReviewEvent.class, name = "review"),
-        @JsonSubTypes.Type(value = PdfReadyEvent.class, name = "pdf-ready")
+        @JsonSubTypes.Type(value = PdfReadyEvent.class, name = "pdf-ready"),
+        @JsonSubTypes.Type(value = PdfFailedEvent.class, name = "pdf-failed")
 })
-public sealed interface UserEvent permits ReviewEvent, PdfReadyEvent {
+public sealed interface UserEvent permits ReviewEvent, PdfReadyEvent, PdfFailedEvent {
 
     /** The users whose open streams receive this event, and no one else. Nulls are skipped. */
     @JsonIgnore
