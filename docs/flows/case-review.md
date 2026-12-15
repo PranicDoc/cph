@@ -78,7 +78,8 @@ evaluated per healer.
 - Webhook: any failure in event publishing or auto-submit is logged and the webhook still answers 204.
 - Review flag off: the review controllers (`@RequiresCaseReview`) answer 404
   (`app/common/src/main/java/com/pranicdoc/cph/common/feature/CaseReviewGateAspect.java#gate`); off for the
-  case's healer: events are not sent; flag off globally: no dismissal.
+  case's healer: review events are not sent; flag off globally: no dismissal. The event stream itself stays open
+  whatever the flag, because "PDF ready" and "PDF failed" go to every healer.
 
 ## Diagram
 

@@ -17,10 +17,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@ConditionalOnProperty(
-        name = "app.enable.kafka",
-        havingValue = "true"
-)
+@ConditionalOnProperty(name = "app.pdf-jobs.transport", havingValue = "kafka")
 public class KafkaMessageServiceImpl implements MessageService {
 
     private final KafkaTemplate<String, PdfJob> kafkaTemplate;

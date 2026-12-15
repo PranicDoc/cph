@@ -2,6 +2,7 @@ package com.pranicdoc.cph.common.feature;
 
 import com.pranicdoc.cph.auth.controller.AuthController;
 import com.pranicdoc.cph.review.controller.InternalPdfJobController;
+import com.pranicdoc.cph.review.stream.EventStreamController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
@@ -28,6 +29,11 @@ class CaseReviewGateCoverageTest {
             found.add(type.getSimpleName());
             // InternalPdfJobController answers 204 itself instead of 404 (it is not user-facing).
             if (type == InternalPdfJobController.class) {
+                continue;
+            }
+            // The event stream also carries "PDF ready" and "PDF failed", which every healer gets, so it
+            // stays open with the flag off; review events on it are still held back per healer.
+            if (type == EventStreamController.class) {
                 continue;
             }
             if (!type.isAnnotationPresent(RequiresCaseReview.class)) {

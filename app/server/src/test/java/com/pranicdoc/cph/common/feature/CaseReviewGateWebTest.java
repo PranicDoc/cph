@@ -37,6 +37,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -118,15 +119,16 @@ class CaseReviewGateWebTest {
                 .andExpect(status().is2xxSuccessful());
     }
 
+    /** PDF-ready and PDF-failed events reach every healer, so the stream is open with the flag off too. */
     @Test
-    void flagOffHidesTheEventStreamBehindA404() throws Exception {
+    void flagOffStillOpensTheEventStream() throws Exception {
         authenticate(false);
         when(featureFlags.caseReviewEnabled()).thenReturn(false);
         when(registry.open(CALLER)).thenReturn(new SseEmitter(1000L));
 
         mockMvc.perform(get(STREAM).accept(MediaType.TEXT_EVENT_STREAM)
                         .cookie(new Cookie("accessToken", TOKEN)))
-                .andExpect(status().isNotFound());
-        verifyNoInteractions(registry);
+                .andExpect(status().is2xxSuccessful());
+        verify(registry).open(CALLER);
     }
 }

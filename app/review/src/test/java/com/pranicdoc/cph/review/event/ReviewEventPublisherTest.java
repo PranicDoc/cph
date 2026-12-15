@@ -239,15 +239,17 @@ class ReviewEventPublisherTest {
     }
 
     @Test
-    void sendsNothingWhenOff() {
+    void reviewEventsStopWhenOff_butPdfEventsStillGoOut() {
         var notifier = mock(com.pranicdoc.cph.review.notify.ReviewNotifier.class);
         ReviewEventPublisher publisher = new ReviewEventPublisher(registry, mapper, redis, true, notifier,
                 new TransactionService(), flags(false));
 
         publisher.publish(event);
         publisher.publishPdfReady(new PdfReadyEvent(UUID.randomUUID(), UUID.randomUUID(), "job-1"));
+        publisher.publishPdfFailed(new PdfFailedEvent(UUID.randomUUID(), UUID.randomUUID(), "job-2"));
 
-        verifyNoInteractions(notifier, registry, redis);
+        verifyNoInteractions(notifier, registry);
+        verify(redis, org.mockito.Mockito.times(2)).convertAndSend(eq(ReviewEventPublisher.CHANNEL), anyString());
     }
 
     @Test
@@ -277,8 +279,11 @@ class ReviewEventPublisherTest {
                 new TransactionService(), perHealer);
 
         publisher.publish(event);
-        publisher.publishPdfReady(new PdfReadyEvent(event.healerId(), UUID.randomUUID(), "job-1"));
 
         verifyNoInteractions(notifier, registry, redis);
+
+        publisher.publishPdfReady(new PdfReadyEvent(event.healerId(), UUID.randomUUID(), "job-1"));
+
+        verify(redis).convertAndSend(eq(ReviewEventPublisher.CHANNEL), anyString());
     }
 }

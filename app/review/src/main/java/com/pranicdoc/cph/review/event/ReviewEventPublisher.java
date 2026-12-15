@@ -84,14 +84,20 @@ public class ReviewEventPublisher {
     }
 
     /**
-     * Tells the healer a PDF for one of their cases is ready. Called from the pdfWorker webhook, which
-     * has no transaction to wait for, so it goes out at once. No email. Same Redis fan-out as review events.
+     * Tells the healer a PDF for one of their cases is ready. Called from the pdfWorker webhook once the job
+     * row is saved, so it goes out at once. Every healer gets it, case review on or off. No email. Same Redis
+     * fan-out as review events.
      */
     public void publishPdfReady(PdfReadyEvent event) {
-        if (!flags.caseReviewEnabledFor(event.healerId())) {
-            return;
-        }
         send(event);
+    }
+
+    /**
+     * Tells the healer a PDF job for one of their cases failed for good, so the page can say so and offer
+     * to try again. Every healer gets it. Sent after the current transaction commits, or at once.
+     */
+    public void publishPdfFailed(PdfFailedEvent event) {
+        transactionService.runAfterCommitOrNow(() -> send(event));
     }
 
     /** Best effort: a live update is a convenience, so a failure here never reaches the caller. */
@@ -118,6 +124,9 @@ public class ReviewEventPublisher {
         }
         if (event instanceof PdfReadyEvent pdf) {
             return "PDF-ready event for job " + pdf.jobId();
+        }
+        if (event instanceof PdfFailedEvent failed) {
+            return "PDF-failed event for job " + failed.jobId();
         }
         return "Event";
     }

@@ -21,6 +21,27 @@ public interface PdfJobRepository extends JpaRepository<PdfJobEntity, UUID> {
     Optional<PdfJobEntity> findTopByHealingCaseIdOrderByCreatedAtDesc(UUID healingCaseId);
     Optional<PdfJobEntity> findFirstByJobIdOrderByCreatedAtDesc(String jobId);
     Optional<PdfJobEntity> findFirstByFileUrl(String fileUrl);
+
+    /** The job row, locked until the transaction ends, so a dispatch and a result never update it at once. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM PdfJobEntity p WHERE p.jobId = :jobId")
+    Optional<PdfJobEntity> lockByJobId(@Param("jobId") String jobId);
+
+    /**
+     * transport rest, stuck-job sweep: jobs waiting to be sent (DRAFT) or sent with no result yet (PROCESSING)
+     * since before {@code cutoff}, oldest first, locked. SKIP LOCKED: two cph instances sweeping at once each
+     * take different rows.
+     */
+    @Query(value = """
+        SELECT * FROM pdf_job
+        WHERE is_deleted = false
+          AND status IN ('DRAFT', 'PROCESSING')
+          AND COALESCE(dispatched_at, updated_at) < :cutoff
+        ORDER BY COALESCE(dispatched_at, updated_at)
+        LIMIT :limit
+        FOR UPDATE SKIP LOCKED
+        """, nativeQuery = true)
+    List<PdfJobEntity> lockStaleForDispatch(@Param("cutoff") Instant cutoff, @Param("limit") int limit);
     List<PdfJobEntity> findByHealingCaseIdIn(java.util.Collection<UUID> healingCaseIds);
     /** Same jobs as {@link #findByHealingCaseIdIn}, without the case snapshot column. */
     List<PdfJobStatusView> findStatusViewsByHealingCaseIdIn(java.util.Collection<UUID> healingCaseIds);

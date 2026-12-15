@@ -24,6 +24,12 @@ export interface PdfReadyStreamEvent {
   jobId: string;
 }
 
+/**
+ * The `data` of one `event: pdf-failed` message: a PDF job for one of the healer's cases could not be made
+ * (pdfWorker failed it, or it got no result after every retry). The user can ask for it again.
+ */
+export type PdfFailedStreamEvent = PdfReadyStreamEvent;
+
 /** The `data` of one `event: review` message. */
 export interface ReviewStreamEvent {
   submissionId: string;
@@ -37,7 +43,8 @@ const MAX_RECONNECTS_WITHOUT_OPEN = 3;
 /**
  * The event stream itself: opens one EventSource (when `enabled`). Each review event refetches the review data it
  * touches; a `pdf-ready` event refetches the case statuses (a finished PDF can make a case submittable) and is
- * handed to `onPdfReady` (the PDF list refreshes itself from it; the provider shows the toast). Nothing here polls. Every reopen after the first open (the browser's own reconnect after a
+ * handed to `onPdfReady` (the PDF list refreshes itself from it; the provider shows the toast). A `pdf-failed`
+ * event does the same through `onPdfFailed`. Nothing here polls. Every reopen after the first open (the browser's own reconnect after a
  * server-side close or a network blip, or ours after a refresh) refetches the review queries once
  * to catch up on anything missed. When the stream is closed for good (the access token expired
  * and the browser's reconnect got a 401), the session is refreshed and the stream reopened.
@@ -50,7 +57,8 @@ const MAX_RECONNECTS_WITHOUT_OPEN = 3;
 export function useEventStreamConnection(
   onEvent?: (e: ReviewStreamEvent) => void,
   enabled = true,
-  onPdfReady?: (e: PdfReadyStreamEvent) => void
+  onPdfReady?: (e: PdfReadyStreamEvent) => void,
+  onPdfFailed?: (e: PdfFailedStreamEvent) => void
 ) {
   const queryClient = useQueryClient();
   const [unreadCount, setUnreadCount] = useState(0);
@@ -58,6 +66,8 @@ export function useEventStreamConnection(
   onEventRef.current = onEvent;
   const onPdfReadyRef = useRef(onPdfReady);
   onPdfReadyRef.current = onPdfReady;
+  const onPdfFailedRef = useRef(onPdfFailed);
+  onPdfFailedRef.current = onPdfFailed;
 
   useEffect(() => {
     if (!enabled) return;
@@ -99,11 +109,23 @@ export function useEventStreamConnection(
       onPdfReadyRef.current?.(event);
     };
 
+    const onPdfFailedMessage = (message: MessageEvent) => {
+      let event: PdfFailedStreamEvent;
+      try {
+        event = JSON.parse(message.data) as PdfFailedStreamEvent;
+      } catch {
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: CASE_STATUSES_KEY });
+      onPdfFailedRef.current?.(event);
+    };
+
     const connect = () => {
       const es = new EventSource(EVENT_STREAM_URL, { withCredentials: true });
       source = es;
       es.addEventListener("review", onReview as EventListener);
       es.addEventListener("pdf-ready", onPdfReadyMessage as EventListener);
+      es.addEventListener("pdf-failed", onPdfFailedMessage as EventListener);
       es.onopen = () => {
         reconnectsWithoutOpen = 0;
         // The first open needs no catch-up (the page just fetched); every later one does.

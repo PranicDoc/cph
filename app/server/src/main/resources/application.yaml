@@ -138,8 +138,29 @@ app:
   jwt:
     access-token-expiration-ms: 3600000
     refresh-token-expiration-ms: 604800000
-  enable:
-    kafka: false
+  pdf-jobs:
+    # How PDF jobs reach pdfWorker. Set the same value in pdfWorker.
+    #   db    (default) pdfWorker polls pdf_job, as before
+    #   kafka publish the job id on topic pdf-jobs (pdfWorker also polls); the old app.enable.kafka=true
+    #   rest  send each job to pdfWorker over HTTP after it is saved; pdfWorker reports back through
+    #         /api/v1/internal/pdf-jobs/{jobId}/completed and never reads pdf_job
+    transport: ${PDF_JOB_TRANSPORT:db}
+    rest:
+      # pdfWorker's base URL, e.g. http://pdfworker:8080. Jobs go to {base-url}/internal/v1/pdf-jobs with
+      # X-Internal-Key = app.internal.api-key (the same INTERNAL_API_KEY in both apps).
+      worker-url: ${PDF_WORKER_URL:}
+      connect-timeout: 2s
+      read-timeout: 3s
+      # Generate-PDF requests per healer per minute (needs Redis; with app.ratelimit.enabled=false there is no limit).
+      per-healer-per-minute: ${PDF_JOB_RATE_PER_MINUTE:10}
+    # transport rest only: re-sends jobs that never got a result (pdfWorker restarted, or its report was lost),
+    # and fails those that used up max-attempts.
+    sweep:
+      enabled: ${PDF_JOB_SWEEP_ENABLED:true}
+      cron: "${PDF_JOB_SWEEP_CRON:0 */2 * * * *}"
+      stale-after: ${PDF_JOB_SWEEP_STALE_AFTER:3m}
+      batch-size: 20
+      max-attempts: ${PDF_JOB_MAX_ATTEMPTS:3}
   feedback:
     token-expiry-hours: 48
   mail:
@@ -211,8 +232,36 @@ razorpay:
   webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
 
 resilience4j:
+  # transport rest: each send to pdfWorker is retried (only network errors, 5xx and 429), and the retries run
+  # through the pdfWorker circuit breaker. Other 4xx fail at once. When the breaker is open, generate-PDF
+  # answers 503 before any credit is charged.
+  retry:
+    instances:
+      pdfWorker:
+        maxAttempts: 3
+        waitDuration: 500ms
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+        retryExceptions:
+          - com.pranicdoc.cph.healing.pdfjob.RetryableDispatchException
+        ignoreExceptions:
+          - com.pranicdoc.cph.healing.pdfjob.NonRetryableDispatchException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
   circuitbreaker:
     instances:
+      pdfWorker:
+        registerHealthIndicator: true
+        # An open breaker shows in health details but never marks cph itself DOWN.
+        allowHealthIndicatorToFail: false
+        slidingWindowSize: 10
+        slidingWindowType: COUNT_BASED
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 30s
+        permittedNumberOfCallsInHalfOpenState: 2
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        recordExceptions:
+          - com.pranicdoc.cph.healing.pdfjob.RetryableDispatchException
       creditService:
         registerHealthIndicator: true
         slidingWindowSize: 10

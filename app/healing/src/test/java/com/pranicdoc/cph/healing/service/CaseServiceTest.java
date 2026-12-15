@@ -351,6 +351,90 @@ class CaseServiceTest {
         verify(pdfJobRepository, never()).save(any());
     }
 
+    // --- transport rest: limit, breaker check, charge, save, then send ---
+
+    @SuppressWarnings("unchecked")
+    private <T> void restTransport(T dispatcher, Object rateLimiter) {
+        var dispatcherProvider = org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
+        lenient().when(dispatcherProvider.getIfAvailable()).thenReturn(dispatcher);
+        var limiterProvider = org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
+        lenient().when(limiterProvider.getIfAvailable()).thenReturn(rateLimiter);
+        ReflectionTestUtils.setField(caseService, "pdfJobDispatcher", dispatcherProvider);
+        ReflectionTestUtils.setField(caseService, "pdfJobRateLimiter", limiterProvider);
+    }
+
+    private HealingCase uncharged(UUID caseId) {
+        HealingCase healingCase = HealingCase.builder()
+                .patientId(UUID.randomUUID())
+                .status(CaseStatus.DRAFT)
+                .sessions(new ArrayList<>())
+                .symptoms(new ArrayList<>())
+                .medications(new ArrayList<>())
+                .build();
+        healingCase.setHealerId(UUID.randomUUID());
+        healingCase.setDeclaration(declaration(healingCase));
+        when(caseRepository.existsById(caseId)).thenReturn(true);
+        when(caseRepository.findById(caseId)).thenReturn(Optional.of(healingCase));
+        return healingCase;
+    }
+
+    @Test
+    void rest_sendsTheJobOnlyAfterItIsChargedAndSaved() {
+        var dispatcher = org.mockito.Mockito.mock(com.pranicdoc.cph.healing.pdfjob.PdfJobDispatcher.class);
+        var limiter = org.mockito.Mockito.mock(com.pranicdoc.cph.healing.pdfjob.PdfJobRateLimiter.class);
+        restTransport(dispatcher, limiter);
+        UUID caseId = UUID.randomUUID();
+        HealingCase healingCase = uncharged(caseId);
+        when(caseRepository.findWithSessionsById(caseId)).thenReturn(Optional.of(healingCase));
+        when(patientRepository.findById(healingCase.getPatientId()))
+                .thenReturn(Optional.of(org.mockito.Mockito.mock(Patient.class)));
+        when(pdfJobRepository.findTopByHealingCaseIdOrderByCreatedAtDesc(caseId)).thenReturn(Optional.empty());
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(UUID.randomUUID());
+        when(pdfJobRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        JobAckResponse ack = caseService.postMessageToGeneratePdf(caseId);
+
+        var order = org.mockito.Mockito.inOrder(limiter, dispatcher, creditGateService, pdfJobRepository);
+        order.verify(limiter).check(healingCase.getHealerId());
+        order.verify(dispatcher).requireAvailable();
+        order.verify(creditGateService).checkAndDeduct(any(), any(), any());
+        order.verify(pdfJobRepository).save(any());
+        order.verify(dispatcher).dispatch(ack.jobId());
+    }
+
+    @Test
+    void rest_pdfWorkerUnavailable_failsFastBeforeAnyChargeOrSave() {
+        var dispatcher = org.mockito.Mockito.mock(com.pranicdoc.cph.healing.pdfjob.PdfJobDispatcher.class);
+        restTransport(dispatcher, null);
+        UUID caseId = UUID.randomUUID();
+        uncharged(caseId);
+        doThrow(new com.pranicdoc.cph.common.exception.ServiceUnavailableException("down"))
+                .when(dispatcher).requireAvailable();
+
+        assertThrows(com.pranicdoc.cph.common.exception.ServiceUnavailableException.class,
+                () -> caseService.postMessageToGeneratePdf(caseId));
+
+        verifyNoInteractions(creditGateService);
+        verify(pdfJobRepository, never()).save(any());
+        verify(dispatcher, never()).dispatch(any());
+    }
+
+    @Test
+    void rest_overTheRateLimit_isRefusedBeforeAnyCharge() {
+        var limiter = org.mockito.Mockito.mock(com.pranicdoc.cph.healing.pdfjob.PdfJobRateLimiter.class);
+        restTransport(null, limiter);
+        UUID caseId = UUID.randomUUID();
+        uncharged(caseId);
+        doThrow(new com.pranicdoc.cph.common.exception.RateLimitExceededException("slow down"))
+                .when(limiter).check(any());
+
+        assertThrows(com.pranicdoc.cph.common.exception.RateLimitExceededException.class,
+                () -> caseService.postMessageToGeneratePdf(caseId));
+
+        verifyNoInteractions(creditGateService);
+        verify(pdfJobRepository, never()).save(any());
+    }
+
     // --- updateCaseDetails: lab findings merge + medications clear (lab-findings-draft-edit fix round 1) ---
 
     /**
