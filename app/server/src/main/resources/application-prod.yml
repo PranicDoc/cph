@@ -59,7 +59,10 @@ app:
     key: ${ENCRYPTION_KEY}
   cookies:
     secure: true
-    same-site: None
+    # The UI calls the API on its own origin (/cph), so the sign-in cookies never need to go
+    # with requests that other sites start. Lax still sends them on top-level navigations,
+    # including the return from Google sign-in. Checked by ProdCookieSettingsTest.
+    same-site: Lax
   feedback:
     url: ${APP_FEEDBACK_URL}
   invite:
