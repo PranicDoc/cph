@@ -12,13 +12,11 @@ import {
   Route,
 } from "react-router-dom";
 import { Toaster } from "sonner";
-import Layout from "./components/Layout";
 import PublicShell from "./components/PublicShell";
-import Login from "./pages/LoginRoute";
+import { RevampScreens } from "./revamp/screens";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/admin/AdminRoute";
-import AdminLayout from "./components/admin/AdminLayout";
 import { PatientProvider } from "./context/PatientContext";
 import { CaseReviewRoute } from "./components/CaseReviewRoute";
 import { RazorpayCheckoutRoute } from "./components/RazorpayCheckoutRoute";
@@ -35,8 +33,9 @@ const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({
 
 // Each shell has a classic and a new-view version; the profile menu switches between them.
 // Same routes either way, only the chrome differs (see docs/superpowers/plans/2026-10-21-new-view-dual-ui.md).
-const HealerLayout = versioned(Layout, () => import("./ui-new/shell/HealerShell"));
-const AdminLayoutRoute = versioned(AdminLayout, () => import("./ui-new/shell/AdminShell"));
+// The healer and admin shells also have a revamped version, picked by the switch in src/revamp.
+const HealerLayout = RevampScreens.HealerLayout;
+const AdminLayoutRoute = RevampScreens.AdminLayout;
 const PublicLayout = versioned(PublicShell, () => import("./ui-new/shell/NewPublicShell"));
 
 // react-router v7 data router. The route tree below is the exact same JSX
@@ -47,7 +46,7 @@ const PublicLayout = versioned(PublicShell, () => import("./ui-new/shell/NewPubl
 const router = createBrowserRouter(
   createRoutesFromElements(
     <>
-      <Route path="/login" element={<Login />} />
+      <Route path="/login" Component={RevampScreens.Login} />
       <Route path="/unauthorized" element={<Unauthorized />} />
       <Route path="/forbidden" element={<Forbidden />} />
       <Route path="/oauth2/success" element={<OAuth2Success />} />
@@ -70,11 +69,11 @@ const router = createBrowserRouter(
       <Route element={<ProtectedRoute />}>
         <Route element={<EventStreamRoute />}>
           <Route path="/" element={<HealerLayout />}>
-            <Route index lazy={page(() => import("./pages/Dashboard"))} />
-            <Route path="patients" lazy={page(() => import("./pages/PatientsRoute"))} />
+            <Route index Component={RevampScreens.Dashboard} />
+            <Route path="patients" Component={RevampScreens.Patients} />
             <Route path="patients/:id/edit" lazy={page(() => import("./pages/PatientEdit"))} />
             <Route path="registration" lazy={page(() => import("./pages/Registration"))} />
-            <Route path="pdf-list" lazy={page(() => import("./pages/PdfListRoute"))} />
+            <Route path="pdf-list" Component={RevampScreens.PdfList} />
             <Route path="session/:healingCaseId" lazy={page(() => import("./pages/Session"))} />
             <Route path="cases/:healingCaseId/summary" lazy={page(() => import("./pages/CaseSummary"))} />
             <Route path="cases/:healingCaseId/feedback" lazy={page(() => import("./pages/ManualFeedback"))} />
