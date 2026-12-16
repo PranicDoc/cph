@@ -3,7 +3,7 @@ import { Eye, Info } from "lucide-react";
 import { useUiVersion } from "../../ui-version";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DEFAULT_SCAN_ENTRY_MODE, type ScanEntryMode } from "@/config/scanEntryConfig";
+import { DEFAULT_SCAN_ENTRY_MODE, VOICE_ENGINE, type ScanEntryMode } from "@/config/scanEntryConfig";
 
 import { ScanPreviewDialog } from "./ScanPreviewDialog";
 
@@ -14,6 +14,7 @@ import type {
 import { ChakraManualEntry } from "../ChakraScan/ChakraManualEntry";
 import { ScanPreviewTable } from "./ScanPreviewTable";
 import { VoiceRecorder } from "./VoiceRecorder";
+import { TranscriptionRecorder } from "./TranscriptionRecorder";
 import { parseChakraTranscript } from "@/lib/chakraNlp";
 
 interface ScanStepProps {
@@ -40,6 +41,18 @@ export function ScanStep({
     const updated = parseChakraTranscript(transcript, availableChakras, value);
     onChange(updated);
   }
+
+  const voiceInput =
+    VOICE_ENGINE === "browser" ? (
+      <VoiceRecorder onTranscript={handleTranscript} />
+    ) : (
+      <TranscriptionRecorder
+        engine={VOICE_ENGINE}
+        availableChakras={availableChakras}
+        currentEntries={value}
+        onEntriesResolved={onChange}
+      />
+    );
 
   const preview = (
     <ScanPreviewDialog
@@ -83,7 +96,7 @@ export function ScanStep({
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "24px 0" }}>
-              <VoiceRecorder onTranscript={handleTranscript} />
+              {voiceInput}
               <button type="button" className="btn btn-secondary" onClick={() => setPreviewOpen(true)}>
                 <Eye className="ico" aria-hidden="true" />
                 Preview
@@ -159,7 +172,7 @@ export function ScanStep({
           />
         ) : (
           <div className="flex justify-center">
-            <VoiceRecorder onTranscript={handleTranscript} />
+            {voiceInput}
           </div>
         )}
       </div>
