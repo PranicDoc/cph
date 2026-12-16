@@ -13,6 +13,7 @@ export { Page, PageHeader, Section } from "./layout/Page";
 export { Toolbar } from "./layout/Toolbar";
 export { AuthLayout } from "./layout/AuthLayout";
 export { Divider } from "./layout/Divider";
+export { PublicFrame } from "./layout/PublicFrame";
 
 export { Heading } from "./typography/Heading";
 export { Text, Numeral, type TextProps } from "./typography/Text";
@@ -36,6 +37,7 @@ export { List, ListRow } from "./data/ListRow";
 export { ResponsiveTable, type TableColumn } from "./data/ResponsiveTable";
 export { Pagination } from "./data/Pagination";
 export { LoadMoreTrigger } from "./data/LoadMoreTrigger";
+export { StepProgress } from "./data/StepProgress";
 
 export { Banner } from "./feedback/Banner";
 

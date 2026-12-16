@@ -43,6 +43,7 @@ export const RevampScreens = {
   // Healer app
   Dashboard: withRevamp(() => import("@/pages/Dashboard"), () => import("@/ui-new/screens/healer/Dashboard")),
   Patients: withRevamp(() => import("@/pages/Patients"), () => import("@/ui-new/screens/healer/patients/PatientsScreen")),
+  Registration: withRevamp(() => import("@/pages/Registration"), () => import("@/ui-new/screens/healer/registration/RegistrationScreen")),
   PatientEdit: withRevamp(() => import("@/pages/PatientEdit"), () => import("@/ui-new/screens/healer/patients/PatientEditScreen")),
   Profile: withRevamp(
     () => import("@/pages/Profile"),

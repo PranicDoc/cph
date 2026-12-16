@@ -49,10 +49,10 @@ const router = createBrowserRouter(
 
       {/* Public pages — minimal branded shell, no nav */}
       <Route element={<PublicLayout />}>
-        <Route path="/self-register" lazy={page(() => import("./pages/Registration"))} />
+        <Route path="/self-register" Component={RevampScreens.Registration} />
         <Route
           path="/self-register/:healerId/:uuid"
-          lazy={page(() => import("./pages/Registration"))}
+          Component={RevampScreens.Registration}
         />
         <Route path="/feedback" lazy={page(() => import("./pages/Feedback"))} />
         <Route path="/accept-invite" Component={RevampScreens.AcceptInvite} />
@@ -68,7 +68,7 @@ const router = createBrowserRouter(
             <Route index Component={RevampScreens.Dashboard} />
             <Route path="patients" Component={RevampScreens.Patients} />
             <Route path="patients/:id/edit" Component={RevampScreens.PatientEdit} />
-            <Route path="registration" lazy={page(() => import("./pages/Registration"))} />
+            <Route path="registration" Component={RevampScreens.Registration} />
             <Route path="pdf-list" Component={RevampScreens.PdfList} />
             <Route path="session/:healingCaseId" lazy={page(() => import("./pages/Session"))} />
             <Route path="cases/:healingCaseId/summary" lazy={page(() => import("./pages/CaseSummary"))} />
