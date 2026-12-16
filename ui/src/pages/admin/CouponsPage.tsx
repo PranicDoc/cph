@@ -1,21 +1,16 @@
-import { useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import api from "../../lib/axios";
-import { extractDetail } from "../../lib/utils";
+import { useCoupons, useDeleteCoupon, useSaveCoupon } from "../../hooks/admin/useCoupons";
 import { useCan } from "../../hooks/useMyPermissions";
 import { useAdminPackages } from "../../hooks/admin/useAdminPackages";
 import {
-  couponStatus, discountLabel, draftFrom, durationLabel, istDay, toInput,
+  couponStatus, discountLabel, draftFrom, durationLabel, istDay,
   type Coupon, type CouponCycle, type CouponDraft,
 } from "../../lib/coupons";
 import { HlField, HlSelect, HlSwitch } from "../../ui-new/components/Controls";
 
-const QK = ["admin-coupons"] as const;
-const BASE = "/api/admin/credit/coupons";
 const CYCLES: { value: CouponCycle; label: string }[] = [
   { value: "MONTHLY", label: "Monthly" },
   { value: "YEARLY", label: "Yearly" },
@@ -50,25 +45,12 @@ function Checks<T extends string>({ legend, help, options, chosen, onChange }: {
 }
 
 function CouponSheet({ initial, onClose }: { initial?: Coupon; onClose: () => void }) {
-  const qc = useQueryClient();
   const { data: packages } = useAdminPackages();
-  // One key per sheet: retrying a lost create can't make a second coupon.
-  const key = useRef(crypto.randomUUID());
   const [d, setD] = useState<CouponDraft>(() => draftFrom(initial));
   const set = <K extends keyof CouponDraft>(field: K, value: CouponDraft[K]) =>
     setD((current) => ({ ...current, [field]: value }));
-  const save = useMutation({
-    mutationFn: () =>
-      initial
-        ? api.put(`${BASE}/${initial.id}`, toInput(d))
-        : api.post(BASE, toInput(d), { headers: { "X-Idempotency-Key": key.current } }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: QK });
-      toast.success("Saved");
-      onClose();
-    },
-    onError: (e) => toast.error(extractDetail(e) || "Failed to save", { duration: 5000 }),
-  });
+  const saveCoupon = useSaveCoupon(initial, onClose);
+  const save = { isPending: saveCoupon.isPending, mutate: () => saveCoupon.mutate(d) };
 
   const number = (id: string, field: "value" | "cap" | "months" | "maxUses" | "perAccount", extra: object = {}) => (
     <input id={id} className="input num" type="number" min="0" value={d[field]} onChange={(e) => set(field, e.target.value)} {...extra} />
@@ -138,22 +120,11 @@ function CouponSheet({ initial, onClose }: { initial?: Coupon; onClose: () => vo
 
 /** Coupons, for the super admin. */
 export default function CouponsPage() {
-  const qc = useQueryClient();
   const can = useCan();
   const [sheet, setSheet] = useState<Coupon | "new" | null>(null);
   const [doomed, setDoomed] = useState<Coupon | null>(null);
-  const { data, isLoading, isError } = useQuery<Coupon[]>({
-    queryKey: QK,
-    queryFn: () => api.get(BASE).then((r) => r.data),
-  });
-  const remove = useMutation({
-    mutationFn: (id: string) => api.delete(`${BASE}/${id}`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: QK });
-      toast.success("Deleted");
-    },
-    onError: (e) => toast.error(extractDetail(e) || "Failed to delete", { duration: 8000 }),
-  });
+  const { data, isLoading, isError } = useCoupons();
+  const remove = useDeleteCoupon();
   const coupons = Array.isArray(data) ? data : [];
 
   return (

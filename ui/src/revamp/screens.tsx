@@ -53,6 +53,12 @@ export const RevampScreens = {
   CloseCase: withRevamp(() => import("@/ui-new/pages/CloseCase"), () => import("@/ui-new/screens/healer/cases/CloseCaseScreen")),
   LegalCenter: withRevamp(() => import("@/pages/LegalCenter"), () => import("@/ui-new/screens/legal/LegalCenterScreen")),
 
+  // Admin
+  Accounts: withRevamp(() => import("@/pages/admin/AccountsPage"), () => import("@/ui-new/screens/admin/AccountsScreen")),
+  Transactions: withRevamp(() => import("@/pages/admin/TransactionsPage"), () => import("@/ui-new/screens/admin/TransactionsScreen")),
+  GlobalConfig: withRevamp(() => import("@/pages/admin/GlobalConfigPage"), () => import("@/ui-new/screens/admin/GlobalConfigScreen")),
+  Coupons: withRevamp(() => import("@/pages/admin/CouponsPage"), () => import("@/ui-new/screens/admin/CouponsScreen")),
+
   // Reviews
   ReviewQueue: withRevamp(() => import("@/pages/reviews/ReviewQueue"), () => import("@/ui-new/screens/reviews/ReviewQueueScreen")),
   ReviewViewer: withRevamp(() => import("@/pages/reviews/ReviewViewer"), () => import("@/ui-new/screens/reviews/ReviewViewerScreen")),

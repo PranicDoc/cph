@@ -92,16 +92,13 @@ const router = createBrowserRouter(
       {/* Admin routes — opened by RBAC permissions (AdminRoute), not by role */}
       <Route element={<AdminRoute />}>
         <Route path="/admin" element={<AdminLayoutRoute />}>
-          <Route index lazy={page(() => import("./pages/admin/AccountsPage"))} />
-          <Route path="accounts" lazy={page(() => import("./pages/admin/AccountsPage"))} />
-          <Route
-            path="accounts/:ownerType/:ownerId/transactions"
-            lazy={page(() => import("./pages/admin/TransactionsPage"))}
-          />
-          <Route path="global-config" lazy={page(() => import("./pages/admin/GlobalConfigPage"))} />
+          <Route index Component={RevampScreens.Accounts} />
+          <Route path="accounts" Component={RevampScreens.Accounts} />
+<Route path="accounts/:ownerType/:ownerId/transactions" Component={RevampScreens.Transactions} />
+          <Route path="global-config" Component={RevampScreens.GlobalConfig} />
           <Route path="packages" lazy={page(() => import("./pages/admin/PackagesPage"))} />
           <Route element={<RazorpayCheckoutRoute />}>
-            <Route path="coupons" lazy={page(() => import("./pages/admin/CouponsPage"))} />
+            <Route path="coupons" Component={RevampScreens.Coupons} />
           </Route>
           <Route path="master-data" lazy={page(() => import("./pages/admin/MasterDataPage"))} />
           <Route path="healer-registration" lazy={page(() => import("./pages/admin/HealerRegistrationPage"))} />
