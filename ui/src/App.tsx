@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { ComponentType } from "react";
 import { UiVersionProvider } from "./ui-version";
 import {
   createBrowserRouter,
@@ -21,11 +20,6 @@ import { CaseReviewRoute } from "./components/CaseReviewRoute";
 import { RazorpayCheckoutRoute } from "./components/RazorpayCheckoutRoute";
 import { EventStreamRoute } from "./context/EventStreamProvider";
 import OAuth2Success from "./components/OAuth2Success";
-
-// Pages load when first opened, so the login screen doesn't download the whole app.
-const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({
-  Component: (await load()).default,
-});
 
 // Each shell has a classic and a new-view version; the profile menu switches between them.
 // Same routes either way, only the chrome differs (see docs/superpowers/plans/2026-10-21-new-view-dual-ui.md).
@@ -100,7 +94,7 @@ const router = createBrowserRouter(
           <Route element={<RazorpayCheckoutRoute />}>
             <Route path="coupons" Component={RevampScreens.Coupons} />
           </Route>
-          <Route path="master-data" lazy={page(() => import("./pages/admin/MasterDataPage"))} />
+          <Route path="master-data" Component={RevampScreens.MasterData} />
           <Route path="healer-registration" Component={RevampScreens.HealerRegistration} />
           <Route path="legal-documents" Component={RevampScreens.LegalDocuments} />
           <Route path="roles" Component={RevampScreens.Roles} />

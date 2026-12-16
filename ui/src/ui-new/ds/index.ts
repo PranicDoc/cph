@@ -45,6 +45,7 @@ export { StepProgress } from "./data/StepProgress";
 export { DisclosureList, type DisclosureItem } from "./data/DisclosureList";
 export { ProgressMeter } from "./data/ProgressMeter";
 export { DocumentText } from "./data/DocumentText";
+export { ColorSwatch } from "./data/ColorSwatch";
 
 export { Banner } from "./feedback/Banner";
 
