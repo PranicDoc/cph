@@ -34,13 +34,13 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Redis-backed per-IP + per-email rate limiter for the three public, unauthenticated auth
+ * Redis-backed per-IP + per-email rate limiter for the public, unauthenticated auth
  * endpoints (INFRA-02, D-11/D-12/D-13). This is the anti-automation control for the
- * `permitAll` surface — everything else in {@code SecurityConfig}'s permitAll list
- * ({@code /refresh}, {@code /logout}, {@code /init-session}, {@code /init-feedback-session},
- * {@code /bootstrap}, {@code /health}, {@code /webhooks/whatsapp}, docs) is deliberately
- * NOT limited here: those either need an existing valid token/session already or are pure
- * infrastructure endpoints with no credential-guessing/registration-flood surface.
+ * `permitAll` surface. {@code /refresh}, {@code /init-session} and {@code /init-feedback-session}
+ * are limited per IP too, since each turns a token from the request into a session. The rest of
+ * {@code SecurityConfig}'s permitAll list ({@code /logout}, {@code /bootstrap}, {@code /health},
+ * {@code /webhooks/whatsapp}, docs) is deliberately NOT limited here: those are signed, token-gated
+ * or pure infrastructure endpoints with no credential-guessing/registration-flood surface.
  *
  * <p><b>Thresholds (Claude's Discretion, documented in 23-06-SUMMARY.md):</b>
  * <ul>
@@ -119,7 +119,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
             "/api/v1/auth/accept-invite", new RateLimitRule("accept-invite", 10, Duration.ofMinutes(1)),
             // Email flood / enumeration probing, and reset-token guessing; reset has no email field, so per IP.
             "/api/v1/auth/forgot-password", new RateLimitRule("forgot-password", 5, Duration.ofMinutes(1)),
-            "/api/v1/auth/reset-password", new RateLimitRule("reset-password", 10, Duration.ofMinutes(1))
+            "/api/v1/auth/reset-password", new RateLimitRule("reset-password", 10, Duration.ofMinutes(1)),
+            // Public token exchanges: a stolen or guessed refresh token, registration link or feedback token is
+            // tried here. Looser than login because a browser calls refresh on its own when the access token ends.
+            "/api/v1/auth/refresh", new RateLimitRule("refresh", 30, Duration.ofMinutes(1)),
+            "/api/v1/auth/init-session", new RateLimitRule("init-session", 20, Duration.ofMinutes(1)),
+            "/api/v1/auth/init-feedback-session", new RateLimitRule("init-feedback-session", 20, Duration.ofMinutes(1))
     );
 
     public RateLimitFilter(@Lazy ProxyManager<byte[]> rateLimitProxyManager,

@@ -15,6 +15,7 @@ import com.pranicdoc.cph.rbac.service.RoleAssignmentService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,8 +23,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 /**
  * Bootstrap endpoints — two deliberately asymmetric deploy-time paths in one
@@ -36,6 +41,11 @@ import org.springframework.web.bind.annotation.RestController;
  * as. It self-locks permanently the instant any healer exists, and sets
  * HttpOnly auth cookies so the new operator can start using the API
  * immediately.
+ *
+ * <p>It also needs the one-time value of {@code BOOTSTRAP_TOKEN} in the {@code X-Bootstrap-Token} header.
+ * With no value set (the default) it answers 404, so a new environment can't be claimed by whoever finds it
+ * first, and two racing calls both need the operator's token. Set the value only while you create the
+ * first account, then remove it.
  *
  * <p><b>{@code POST /api/v1/bootstrap/assign-role}</b> attaches an existing
  * custom role to an existing account, resolved by email (ASSIGN-05, D-05). It
@@ -64,11 +74,20 @@ public class BootstrapController {
     private final CookieUtil cookieUtil;
     private final RoleAssignmentService roleAssignmentService;
 
+    /** One-time value that opens {@code POST /api/v1/bootstrap}; blank (the default) keeps it closed. */
+    @Value("${app.bootstrap.token:}")
+    private String bootstrapToken;
+
     @PostMapping
     @Transactional
     public ResponseEntity<BootstrapResponse> bootstrap(
             @Valid @RequestBody BootstrapRequest request,
+            @RequestHeader(value = "X-Bootstrap-Token", required = false) String token,
             HttpServletResponse response) {
+
+        if (!tokenMatches(token)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
 
         // Self-lock: only works when no healer exists yet
         if (healerRepository.count() > 0) {
@@ -94,6 +113,14 @@ public class BootstrapController {
                 healer.getId(), healer.getFullName(), healer.getEmail(), healer.getRole(),
                 null, null, 0 // tokens in cookies, not response body
         ));
+    }
+
+    private boolean tokenMatches(String given) {
+        if (bootstrapToken == null || bootstrapToken.isBlank() || given == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                bootstrapToken.getBytes(StandardCharsets.UTF_8), given.getBytes(StandardCharsets.UTF_8));
     }
 
     /**

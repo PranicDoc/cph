@@ -241,6 +241,7 @@ public class JwtService {
         }
 
         return Jwts.builder()
+                .id(UUID.randomUUID().toString()) // lets logout revoke this one token (RevokedRefreshTokens)
                 .subject(healerId.toString())
                 .claim("role", role)
                 .claim("type", type)

@@ -22,6 +22,7 @@ import com.pranicdoc.cph.common.exception.TokenExpiredException;
 import com.pranicdoc.cph.common.security.CookieUtil;
 import com.pranicdoc.cph.common.security.GoogleTokenVerifier;
 import com.pranicdoc.cph.common.security.JwtService;
+import com.pranicdoc.cph.common.security.RevokedRefreshTokens;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.healing.model.HealingSession;
 import com.pranicdoc.cph.healing.repository.SessionRepository;
@@ -30,6 +31,7 @@ import com.pranicdoc.cph.notification.repository.FeedbackLinkRepository;
 import com.pranicdoc.cph.payments.CreditServiceClient;
 import com.pranicdoc.cph.patient.model.RegistrationLink;
 import com.pranicdoc.cph.patient.repository.RegistrationLinkRepository;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -69,6 +71,7 @@ public class AuthService {
     private final ReviewerAssignmentService reviewerAssignments;
     private final FeatureFlags flags;
     private final HealerCacheService healerCacheService;
+    private final RevokedRefreshTokens revokedRefreshTokens;
     private static final String PATIENT = "PATIENT";
 
     /** A hash of a random password, compared against when there is no account hash; made on first use. */
@@ -184,6 +187,9 @@ public class AuthService {
         if (!"REFRESH".equals(tokenType)) {
             throw new IllegalArgumentException("Not a refresh token");
         }
+        if (revokedRefreshTokens.isRevoked(jwtService.parseToken(token).getId())) {
+            throw new IllegalArgumentException("Invalid or expired refresh token");
+        }
 
         UUID healerId = jwtService.extractHealerId(token);
         Healer healer = findOrThrow(healerId);
@@ -202,7 +208,18 @@ public class AuthService {
 
     // ─── Logout ─────────────────────────────────────────────────
 
-    public void logout(HttpServletResponse response) {
+    /**
+     * Clears the sign-in cookies and revokes this browser's refresh token on the server, so a copy of it can't
+     * mint new sessions after logout. Other devices of the same healer stay signed in.
+     */
+    public void logout(HttpServletRequest request, HttpServletResponse response) {
+        String token = extractTokenFromCookie(request, "refreshToken");
+        if (token != null && jwtService.isTokenValid(token)) {
+            Claims claims = jwtService.parseToken(token);
+            if ("REFRESH".equals(claims.get("type", String.class)) && claims.getExpiration() != null) {
+                revokedRefreshTokens.revoke(claims.getId(), claims.getExpiration().toInstant());
+            }
+        }
         cookieUtil.clearAuthCookies(response);
     }
 
