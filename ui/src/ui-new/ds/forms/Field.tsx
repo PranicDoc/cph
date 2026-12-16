@@ -1,0 +1,70 @@
+import { useId, type ReactNode } from "react";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import { Stack } from "../layout/Stack";
+import { Text } from "../typography/Text";
+
+export type FieldControlProps = {
+  id: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: true;
+  "aria-required"?: true;
+};
+
+type FieldProps = {
+  label: ReactNode;
+  /** Shown under the control; linked to it for screen readers. */
+  help?: ReactNode;
+  /** Replaces the help text and marks the control invalid. */
+  error?: ReactNode;
+  required?: boolean;
+  /** Label hidden on screen but still spoken, for controls whose purpose is plain from layout. */
+  hideLabel?: boolean;
+  /** Text at the right of the label, such as "Optional" or a character count. */
+  labelAside?: ReactNode;
+  id?: string;
+  className?: string;
+  /** Receives the props that wire the control to its label, help and error. */
+  children: (control: FieldControlProps) => ReactNode;
+};
+
+/**
+ * Label, control, help and error in one place, wired up for assistive tech. Every form input on a
+ * page goes through Field so spacing, wording and error handling match everywhere.
+ */
+export function Field({ label, help, error, required, hideLabel, labelAside, id, className, children }: FieldProps) {
+  const autoId = useId();
+  const controlId = id ?? `f${autoId.replace(/:/g, "")}`;
+  const noteId = `${controlId}-note`;
+  const hasNote = Boolean(error || help);
+  return (
+    <Stack gap="xs" className={cn("min-w-0", className)}>
+      <Label htmlFor={controlId} className={cn("justify-between text-[13px] text-[var(--color-text-light)]", hideLabel && "sr-only")}>
+        <span>
+          {label}
+          {required && (
+            <span aria-hidden="true" className="ml-0.5 text-[var(--color-danger)]">
+              *
+            </span>
+          )}
+        </span>
+        {labelAside && <span className="font-normal">{labelAside}</span>}
+      </Label>
+      {children({
+        id: controlId,
+        "aria-describedby": hasNote ? noteId : undefined,
+        "aria-invalid": error ? true : undefined,
+        "aria-required": required ? true : undefined,
+      })}
+      {hasNote && (
+        <Text id={noteId} size="xs" tone={error ? "danger" : "muted"} role={error ? "alert" : undefined}>
+          {error ?? help}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
+/** Class for text-like controls, so Input, Textarea and Select triggers share one look. */
+export const controlClass =
+  "h-10 w-full rounded-[10px] border-0 bg-[var(--hl-field)] px-3 text-sm text-[var(--color-text)] shadow-none ring-1 ring-inset ring-[var(--hl-hair-strong)] placeholder:text-[var(--color-text-light)]/70 focus-visible:ring-2 focus-visible:ring-[var(--hl-ring)] aria-invalid:ring-[var(--color-danger)] disabled:opacity-55";
