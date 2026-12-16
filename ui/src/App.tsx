@@ -78,7 +78,7 @@ const router = createBrowserRouter(
             <Route path="cases/:healingCaseId/summary" lazy={page(() => import("./pages/CaseSummary"))} />
             <Route path="cases/:healingCaseId/feedback" lazy={page(() => import("./pages/ManualFeedback"))} />
             <Route path="cases/:healingCaseId/close" lazy={page(() => import("./ui-new/pages/CloseCase"))} />
-            <Route path="profile" lazy={page(() => import("./pages/Profile"))} />
+            <Route path="profile" Component={RevampScreens.Profile} />
             <Route element={<CaseReviewRoute />}>
               <Route path="reviews" lazy={page(() => import("./pages/reviews/ReviewQueue"))} />
               <Route path="reviews/:submissionId" lazy={page(() => import("./pages/reviews/ReviewViewer"))} />

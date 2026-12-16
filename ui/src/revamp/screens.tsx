@@ -27,5 +27,15 @@ export const RevampScreens = {
   // Healer app
   Dashboard: withRevamp(() => import("@/pages/Dashboard"), () => import("@/ui-new/screens/healer/Dashboard")),
   Patients: withRevamp(() => import("@/pages/Patients"), () => import("@/ui-new/screens/healer/patients/PatientsScreen")),
+  Profile: withRevamp(
+    () => import("@/pages/Profile"),
+    async () => {
+      const [{ default: Profile }, { default: ProfileScreen }] = await Promise.all([
+        import("@/pages/Profile"),
+        import("@/ui-new/screens/healer/profile/ProfileScreen"),
+      ]);
+      return { default: () => <Profile layout={ProfileScreen} /> };
+    },
+  ),
   PdfList: withRevamp(() => import("@/pages/PdfList").then(named("PdfList")), () => import("@/ui-new/screens/healer/reports/PdfReportsScreen")),
 };
