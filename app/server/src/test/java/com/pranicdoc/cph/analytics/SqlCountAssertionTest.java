@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -102,10 +102,10 @@ class SqlCountAssertionTest {
     @Autowired
     private BaselineRoleAssigner baselineRoleAssigner;
 
-    @MockBean
+    @MockitoBean
     private CreditService creditService;
 
-    @MockBean
+    @MockitoBean
     private CreditGateService creditGateService;
 
     // ClinicService depends on CreditServiceClient directly (bypassing the
@@ -113,7 +113,7 @@ class SqlCountAssertionTest {
     // constructor requires ${credit-service.base-url} — unset in the test
     // profile (no WireMock server is started by this test). Mocking it here
     // avoids that unresolved-placeholder failure without needing WireMock.
-    @MockBean
+    @MockitoBean
     private CreditServiceClient creditServiceClient;
 
     // Observed count for GET /api/v1/dashboard/summary against an empty (zero

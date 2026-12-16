@@ -12,7 +12,7 @@ import com.pranicdoc.cph.support.TestRedisConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.type.filter.RegexPatternTypeFilter;
@@ -37,10 +37,10 @@ import static org.mockito.Mockito.doAnswer;
 @ActiveProfiles("test")
 class BackgroundThreadsTest {
 
-    @MockBean private OutboxSweeper outboxSweeper;
-    @MockBean private ProtocolSyncSweeper protocolSyncSweeper;
-    @MockBean private PatientTrashService patientTrash;
-    @MockBean private EventStreamRegistry eventStreams;
+    @MockitoBean private OutboxSweeper outboxSweeper;
+    @MockitoBean private ProtocolSyncSweeper protocolSyncSweeper;
+    @MockitoBean private PatientTrashService patientTrash;
+    @MockitoBean private EventStreamRegistry eventStreams;
 
     @Autowired private OutboxSweepScheduler outboxSchedule;
     @Autowired private ProtocolSyncSweepScheduler protocolSyncSchedule;

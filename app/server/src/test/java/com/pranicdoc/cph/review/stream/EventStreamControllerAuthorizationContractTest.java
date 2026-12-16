@@ -13,7 +13,7 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -42,11 +42,11 @@ class EventStreamControllerAuthorizationContractTest {
 
     @Autowired private MockMvc mockMvc;
 
-    @MockBean private EventStreamRegistry registry;
-    @MockBean private JwtService jwtService;
-    @MockBean private TenantInterceptor tenantInterceptor;
-    @MockBean private HealerCacheService healerCacheService;
-    @MockBean private OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
+    @MockitoBean private EventStreamRegistry registry;
+    @MockitoBean private JwtService jwtService;
+    @MockitoBean private TenantInterceptor tenantInterceptor;
+    @MockitoBean private HealerCacheService healerCacheService;
+    @MockitoBean private OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
 
     private static final UUID CALLER = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final String TOKEN = "test-access-token";

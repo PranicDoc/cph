@@ -22,8 +22,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -67,14 +67,14 @@ class AdminReviewerAssignmentControllerAuthorizationContractTest {
 
     @Autowired private MockMvc mockMvc;
 
-    @MockBean private ReviewerAssignmentService service;
-    @MockBean private ReviewInboxService reviewService;
-    @SpyBean private AdminAuthz adminAuthz;
-    @MockBean private RolePermissionLookupService lookupService;
-    @MockBean private JwtService jwtService;
-    @MockBean private TenantInterceptor tenantInterceptor;
-    @MockBean private HealerCacheService healerCacheService;
-    @MockBean private OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
+    @MockitoBean private ReviewerAssignmentService service;
+    @MockitoBean private ReviewInboxService reviewService;
+    @MockitoSpyBean private AdminAuthz adminAuthz;
+    @MockitoBean private RolePermissionLookupService lookupService;
+    @MockitoBean private JwtService jwtService;
+    @MockitoBean private TenantInterceptor tenantInterceptor;
+    @MockitoBean private HealerCacheService healerCacheService;
+    @MockitoBean private OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
     // SecurityContextUtil is a real bean here: it reads the authenticated principal set by JwtAuthFilter.
 
     private static final UUID CALLER = UUID.fromString("00000000-0000-0000-0000-000000000001");

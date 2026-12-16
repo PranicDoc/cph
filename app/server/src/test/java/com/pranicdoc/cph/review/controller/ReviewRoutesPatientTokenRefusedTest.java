@@ -23,7 +23,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -62,15 +62,15 @@ class ReviewRoutesPatientTokenRefusedTest {
 
     @Autowired private MockMvc mockMvc;
 
-    @MockBean private ReviewSubmissionService submissionService;
-    @MockBean private ReviewInboxService inboxService;
-    @MockBean private ReviewCommentService commentService;
-    @MockBean private RolePermissionLookupService lookupService;
-    @MockBean private com.pranicdoc.cph.review.repository.ReviewerAssignmentRepository assignments;
-    @MockBean private JwtService jwtService;
-    @MockBean private TenantInterceptor tenantInterceptor;
-    @MockBean private HealerCacheService healerCacheService;
-    @MockBean private OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
+    @MockitoBean private ReviewSubmissionService submissionService;
+    @MockitoBean private ReviewInboxService inboxService;
+    @MockitoBean private ReviewCommentService commentService;
+    @MockitoBean private RolePermissionLookupService lookupService;
+    @MockitoBean private com.pranicdoc.cph.review.repository.ReviewerAssignmentRepository assignments;
+    @MockitoBean private JwtService jwtService;
+    @MockitoBean private TenantInterceptor tenantInterceptor;
+    @MockitoBean private HealerCacheService healerCacheService;
+    @MockitoBean private OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
 
     private static final UUID OWNER = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final String TOKEN = "test-token";

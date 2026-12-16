@@ -72,7 +72,7 @@ jobs:
       - uses: actions/setup-node@v4
         id: node
         with:
-          node-version: 20
+          node-version: 22
       - name: Show target and version
         env:
           E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}

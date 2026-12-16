@@ -7,7 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -47,8 +47,8 @@ class RecordPurgerReviewDataIntegrationTest {
 
     @Autowired private JdbcTemplate jdbc;
     @Autowired private RecordPurger purger;
-    @MockBean private SecurityContextUtil securityContextUtil;
-    @MockBean private StorageService storage;
+    @MockitoBean private SecurityContextUtil securityContextUtil;
+    @MockitoBean private StorageService storage;
 
     private ReviewErasureFixtures fx;
 

@@ -23,7 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.ActiveProfiles;
@@ -58,8 +58,8 @@ class ProtocolChakraColorCrudIntegrationTest {
     @Autowired private ProtocolChakraColorRepository protocolChakraColorRepo;
     @Autowired private ProtocolColorMappingRepository mappingRepo;
 
-    @MockBean private HealerCacheService healerCacheService;
-    @MockBean private SecurityContextUtil securityContextUtil;
+    @MockitoBean private HealerCacheService healerCacheService;
+    @MockitoBean private SecurityContextUtil securityContextUtil;
 
     private MasterDataService service;
     private UUID healerId;

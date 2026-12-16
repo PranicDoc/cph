@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -226,23 +226,23 @@ class FilterChainConsentControllerAuthorizationTest {
     private MockMvc mockMvc;
 
     // ─── per-controller collaborator ─────────────────────────────────────
-    @MockBean
+    @MockitoBean
     private ConsentService consentService;
 
     // ─── consumed by RbacAuthz ──────────────────────────────────────────
-    @MockBean
+    @MockitoBean
     private SecurityContextUtil securityContextUtil;
-    @MockBean
+    @MockitoBean
     private RolePermissionLookupService lookupService;
 
     // ─── always required by the SecurityConfig slice context ────────────
-    @MockBean
+    @MockitoBean
     private JwtService jwtService;
-    @MockBean
+    @MockitoBean
     private TenantInterceptor tenantInterceptor;
-    @MockBean
+    @MockitoBean
     private HealerCacheService healerCacheService;
-    @MockBean
+    @MockitoBean
     private OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
 
     private static final UUID HEALER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");

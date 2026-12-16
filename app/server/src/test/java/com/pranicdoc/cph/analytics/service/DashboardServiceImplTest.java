@@ -28,7 +28,7 @@ import static org.mockito.Mockito.*;
  *
  * NOTE: Caching integration (Test 4 — @Cacheable coalescing) requires Spring proxy infrastructure
  * and cannot be verified with plain Mockito. Caching integration is covered by running
- * DashboardController integration tests with @SpringBootTest or @WebMvcTest + @MockBean.
+ * DashboardController integration tests with @SpringBootTest or @WebMvcTest + @MockitoBean.
  * @Cacheable requires Spring AOP proxy, not direct Mockito invocation.
  */
 @ExtendWith(MockitoExtension.class)

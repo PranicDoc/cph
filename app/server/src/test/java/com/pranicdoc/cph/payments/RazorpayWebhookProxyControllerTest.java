@@ -10,7 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -44,19 +44,19 @@ class RazorpayWebhookProxyControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private CreditServiceClient creditServiceClient;
 
-    @MockBean
+    @MockitoBean
     private com.pranicdoc.cph.payments.service.CreditService creditService;
 
-    @MockBean
+    @MockitoBean
     private JwtService jwtService;
-    @MockBean
+    @MockitoBean
     private TenantInterceptor tenantInterceptor;
-    @MockBean
+    @MockitoBean
     private HealerCacheService healerCacheService;
-    @MockBean
+    @MockitoBean
     private OAuth2AuthenticationSuccessHandler oAuth2AuthenticationSuccessHandler;
 
     // Deliberately odd whitespace/unicode: the signature is over these exact bytes.

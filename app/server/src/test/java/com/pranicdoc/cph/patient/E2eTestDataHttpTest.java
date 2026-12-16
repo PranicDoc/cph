@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -49,9 +49,9 @@ class E2eTestDataHttpTest {
     private static final List<String> RUN_TABLES = List.of(
             "patient_medical_history", "healing_case", "declaration", "case_medical_snapshot");
 
-    @MockBean private RolePermissionLookupService permissions;
-    @MockBean private HealerCacheService healerCacheService;
-    @MockBean private StorageService storageService;
+    @MockitoBean private RolePermissionLookupService permissions;
+    @MockitoBean private HealerCacheService healerCacheService;
+    @MockitoBean private StorageService storageService;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtService jwtService;
