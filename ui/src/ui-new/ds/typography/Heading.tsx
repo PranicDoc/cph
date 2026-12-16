@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 type Level = 1 | 2 | 3 | 4;
@@ -21,7 +21,7 @@ export function Heading({
   size,
   className,
   ...rest
-}: { level: Level; size?: Size } & ComponentPropsWithoutRef<"h1">) {
+}: { level: Level; size?: Size } & ComponentProps<"h1">) {
   const Tag = `h${level}` as const;
   return <Tag className={cn("m-0 text-[var(--color-text)]", sizeClass[size ?? defaultSize[level]], className)} {...rest} />;
 }

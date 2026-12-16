@@ -15,6 +15,7 @@ export { AuthLayout } from "./layout/AuthLayout";
 export { Divider } from "./layout/Divider";
 export { PublicFrame } from "./layout/PublicFrame";
 export { SplitLayout } from "./layout/SplitLayout";
+export { MasterDetail } from "./layout/MasterDetail";
 
 export { Heading } from "./typography/Heading";
 export { Text, Numeral, type TextProps } from "./typography/Text";
@@ -40,6 +41,7 @@ export { Pagination } from "./data/Pagination";
 export { LoadMoreTrigger } from "./data/LoadMoreTrigger";
 export { StepProgress } from "./data/StepProgress";
 export { DisclosureList, type DisclosureItem } from "./data/DisclosureList";
+export { ProgressMeter } from "./data/ProgressMeter";
 
 export { Banner } from "./feedback/Banner";
 
@@ -54,6 +56,7 @@ export { CheckboxRow } from "./forms/CheckboxRow";
 export { CopyField } from "./forms/CopyField";
 export { FormActions } from "./forms/FormActions";
 export { Fieldset } from "./forms/Fieldset";
+export { CompactSelect } from "./forms/CompactSelect";
 
 export { ResponsiveSheet } from "./overlays/ResponsiveSheet";
 export { ActionMenu, type ActionMenuItem } from "./overlays/ActionMenu";
@@ -65,6 +68,7 @@ export { AppFrame } from "./navigation/AppFrame";
 export { SideNav, NavItemLink, SignedInAs } from "./navigation/SideNav";
 export { TopBar, MobileHeader, Breadcrumbs } from "./navigation/TopBar";
 export { TabBar } from "./navigation/TabBar";
+export { StepNavRow } from "./navigation/StepNavRow";
 export { ThemeToggle } from "./navigation/ThemeToggle";
 export { currentDestination, groupDestinations, isCurrent, type NavDestination } from "./navigation/types";
 

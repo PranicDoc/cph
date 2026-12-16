@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ComponentPropsWithoutRef, ElementType } from "react";
+import type { ComponentProps, ElementType } from "react";
 import { cn } from "@/lib/utils";
 import { paddingClass, type Space } from "../tokens";
 
@@ -28,7 +28,7 @@ const surface = cva("relative min-w-0 text-[var(--color-text)]", {
 export type SurfaceProps = VariantProps<typeof surface> & {
   padding?: Space;
   as?: ElementType;
-} & ComponentPropsWithoutRef<"div">;
+} & ComponentProps<"div">;
 
 /** The base panel every card, sheet and tile is drawn on. */
 export function Surface({ material, interactive, padding = "lg", as: Tag = "div", className, ...rest }: SurfaceProps) {
