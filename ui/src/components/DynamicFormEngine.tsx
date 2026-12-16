@@ -1,4 +1,4 @@
-import { TEXT_LIMITS } from "@/lib/textLimits";
+import { fieldValidator, typedFieldLimit } from "./fieldRules";
 import React, { useCallback, useEffect, useState } from "react";
 import { CustomDOBPicker } from "./CustomDOBPicker";
 import { TagInput } from "./TagInput";
@@ -93,16 +93,6 @@ export type FieldConfig = {
   ) => string | undefined;
 };
 
-/** The limit of a typed field. Passwords and numbers have none: their own rules apply. */
-const typedFieldLimit = (type: FieldType | undefined, maxLength: number | undefined) =>
-  maxLength ?? (type === "password" || type === "number" || type === "time" ? undefined : TEXT_LIMITS.note);
-
-// Blank strings and empty arrays count as "not filled in", not just falsy values.
-const isEmptyValue = (value: unknown) =>
-  !value ||
-  (typeof value === "string" && value.trim() === "") ||
-  (Array.isArray(value) && value.length === 0);
-
 export type FormGroup = {
   title?: string;
   containerClassName?: string;
@@ -159,28 +149,7 @@ export function DynamicField({
   // Run for BOTH onChange and onSubmit so a required field the user never
   // touched still fails validation when the form is submitted (onChange-only
   // validators skip untouched fields, letting an empty form through).
-  const runFieldValidation = ({ value }: any) => {
-    if (required && isEmptyValue(value)) {
-      return "Required";
-    }
-    if (fieldConfig.requiredWhenEnabled && enabled && isEmptyValue(value)) {
-      return "Please fill this in, or switch the toggle off";
-    }
-    // Contact number validation
-    if (name === "contact" && value) {
-      const normalized = value.replace(/\s+/g, "");
-
-      const phoneRegex = /^\+?\d{10,15}$/;
-
-      if (!phoneRegex.test(normalized)) {
-        return "Invalid contact number";
-      }
-    }
-    if (fieldConfig.validate) {
-      return fieldConfig.validate(value, form.state.values, fieldConfig.name);
-    }
-    return undefined;
-  };
+  const runFieldValidation = fieldValidator(fieldConfig, () => form.state.values, () => enabled);
 
   return (
     <form.Field

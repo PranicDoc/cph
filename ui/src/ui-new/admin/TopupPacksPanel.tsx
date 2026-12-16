@@ -1,59 +1,27 @@
-import { useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import api from "../../lib/axios";
-import { extractDetail } from "../../lib/utils";
+import {
+  topupDraftFrom,
+  useDeleteTopupPack,
+  useSaveTopupPack,
+  useTopupPacks,
+  type AdminTopupPack,
+} from "../../hooks/admin/useTopupPacks";
 import { useCan } from "../../hooks/useMyPermissions";
 import { rupees } from "../../lib/plans";
 import { HlField, HlSwitch } from "../components/Controls";
 
-interface AdminTopupPack {
-  id: string;
-  credits: number;
-  list_price_paise: number;
-  offer_price_paise: number | null;
-  offer_tag: string | null;
-  display_order: number;
-  active: boolean;
-}
-
-const QK = ["admin-topup-packs"] as const;
-const BASE = "/api/admin/credit/topup-packs";
-
 function PackSheet({ initial, onClose }: { initial?: AdminTopupPack; onClose: () => void }) {
-  const qc = useQueryClient();
-  // One key per sheet: retrying a lost create can't make a second pack.
-  const key = useRef(crypto.randomUUID());
-  const [credits, setCredits] = useState(String(initial?.credits ?? ""));
-  const [list, setList] = useState(initial ? String(initial.list_price_paise / 100) : "");
-  const [offer, setOffer] = useState(initial?.offer_price_paise ? String(initial.offer_price_paise / 100) : "");
-  const [tag, setTag] = useState(initial?.offer_tag ?? "");
-  const [order, setOrder] = useState(String(initial?.display_order ?? 0));
-  const [active, setActive] = useState(initial?.active ?? true);
-  const save = useMutation({
-    mutationFn: () => {
-      const body = {
-        credits: parseInt(credits, 10) || 0,
-        list_price_paise: Math.round((parseFloat(list) || 0) * 100),
-        offer_price_paise: offer.trim() === "" ? null : Math.round((parseFloat(offer) || 0) * 100),
-        offer_tag: tag.trim() || null,
-        display_order: parseInt(order, 10) || 0,
-        active,
-      };
-      return initial
-        ? api.put(`${BASE}/${initial.id}`, body)
-        : api.post(BASE, body, { headers: { "X-Idempotency-Key": key.current } });
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: QK });
-      toast.success("Saved");
-      onClose();
-    },
-    onError: (e) => toast.error(extractDetail(e) || "Failed to save", { duration: 5000 }),
-  });
+  const [draft] = useState(() => topupDraftFrom(initial));
+  const [credits, setCredits] = useState(draft.credits);
+  const [list, setList] = useState(draft.list);
+  const [offer, setOffer] = useState(draft.offer);
+  const [tag, setTag] = useState(draft.tag);
+  const [order, setOrder] = useState(draft.order);
+  const [active, setActive] = useState(draft.active);
+  const save = useSaveTopupPack(initial, onClose);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -63,7 +31,7 @@ function PackSheet({ initial, onClose }: { initial?: AdminTopupPack; onClose: ()
           style={{ display: "flex", flexDirection: "column", gap: 18, padding: 24, height: "100%", overflowY: "auto" }}
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate();
+            save.mutate({ credits, list, offer, tag, order, active });
           }}
         >
           <DialogTitle asChild><h2>{initial ? "Edit top-up pack" : "New top-up pack"}</h2></DialogTitle>
@@ -105,22 +73,11 @@ function PackSheet({ initial, onClose }: { initial?: AdminTopupPack; onClose: ()
 
 /** Super-admin top-up packs, shown under the plans on the Packages page. */
 export function TopupPacksPanel() {
-  const qc = useQueryClient();
   const can = useCan();
   const [sheet, setSheet] = useState<AdminTopupPack | "new" | null>(null);
   const [doomed, setDoomed] = useState<AdminTopupPack | null>(null);
-  const { data, isError } = useQuery<AdminTopupPack[]>({
-    queryKey: QK,
-    queryFn: () => api.get(BASE).then((r) => r.data),
-  });
-  const remove = useMutation({
-    mutationFn: (id: string) => api.delete(`${BASE}/${id}`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: QK });
-      toast.success("Deleted");
-    },
-    onError: (e) => toast.error(extractDetail(e) || "Failed to delete", { duration: 5000 }),
-  });
+  const { data, isError } = useTopupPacks();
+  const remove = useDeleteTopupPack();
   const packs = Array.isArray(data) ? data : [];
 
   return (

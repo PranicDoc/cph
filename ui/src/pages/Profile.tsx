@@ -23,7 +23,8 @@ import { AUTO_SUBMIT_LABEL, AUTO_SUBMIT_NOTE, GOOGLE_EMAIL_CHANGE_NOTE, NO_INSTR
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DeleteMyAccount } from "../components/DeleteMyAccount";
-import NewProfile from "../ui-new/pages/NewProfile";
+import NewProfile, { type ProfilePageState } from "../ui-new/pages/NewProfile";
+import type { ComponentType } from "react";
 
 const GOOGLE_G_ICON = "https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg";
 
@@ -51,7 +52,11 @@ function ReadField({
   );
 }
 
-export default function Profile() {
+/**
+ * `layout` lets the revamp (src/revamp) draw the same state its own way.
+ * Remove it together with src/revamp once the revamp is the only look.
+ */
+export default function Profile({ layout: Layout = NewProfile }: { layout?: ComponentType<{ page: ProfilePageState }> } = {}) {
   const { isNewView } = useUiVersion();
   const { user } = useAuth();
   const { data: profile, isLoading } = useHealerProfile();
@@ -205,7 +210,7 @@ export default function Profile() {
   if (isNewView) {
     return (
       <>
-        <NewProfile
+        <Layout
           page={{
             isLoading,
             displayName,

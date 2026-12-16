@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type { CreateSessionPayload, ProtocolEntryRequest } from "../interfaces";
+import { serverFieldErrors, summariseFieldErrors } from "./serverErrors";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -172,6 +173,10 @@ export function extractDetail(error: unknown): string | null {
   // A server fault is ours to look into, so it comes with the ID to find it in the logs.
   if (response?.data?.detail && response.data.requestId && (response.status ?? 0) >= 500) {
     return `${response.data.detail} (Ref: ${response.data.requestId})`;
+  }
+  // An older server answers a broken rule with only "Validation failed" and the field list.
+  if (response?.data?.detail === "Validation failed") {
+    return summariseFieldErrors(serverFieldErrors(error)) ?? response.data.detail;
   }
   return response?.data?.detail ?? null;
 }

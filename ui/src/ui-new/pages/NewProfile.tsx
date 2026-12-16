@@ -16,6 +16,7 @@ type PwDraft = { current: string; newPwd: string; confirm: string };
 
 /** Everything the classic Profile page owns; the new view only lays it out differently. */
 import { DeleteMyAccount } from "../../components/DeleteMyAccount";
+import { RevampToggle } from "@/revamp";
 
 export interface ProfilePageState {
   isLoading: boolean;
@@ -99,6 +100,10 @@ export default function NewProfile({ page }: { page: ProfilePageState }) {
           <h1>Profile</h1>
           <p className="muted" style={{ marginTop: 6 }}>Your details and plan.</p>
         </div>
+      </div>
+
+      <div style={{ marginBottom: 16 }}>
+        <RevampToggle />
       </div>
 
       <div className="grid2" style={{ alignItems: "start" }}>

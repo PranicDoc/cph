@@ -126,17 +126,19 @@ describe("adminNavItems — Roles entry", () => {
 describe("App.tsx route registration", () => {
   const src = readFileSync("src/App.tsx", "utf8");
 
+  // The role pages load through the one table that pairs each screen with its new look.
+  const switchTable = readFileSync("src/revamp/screens.tsx", "utf8");
+
   it("imports the two role pages from ./pages/admin/", () => {
-    expect(src).toContain('import("./pages/admin/RolesPage")');
-    expect(src).toContain('import("./pages/admin/RoleFormPage")');
+    expect(switchTable).toContain('import("@/pages/admin/RolesPage")');
+    expect(switchTable).toContain('import("@/pages/admin/RoleFormPage")');
     expect(src).not.toContain("RoleAssignmentPage");
   });
 
   it("registers the three role routes with the intended elements", () => {
-    // Pages load lazily: each route points at its page module.
-    expect(src).toMatch(/path="roles"\s+lazy=\{page\(\(\) => import\("\.\/pages\/admin\/RolesPage"\)/);
-    expect(src).toMatch(/path="roles\/new"\s+lazy=\{page\(\(\) => import\("\.\/pages\/admin\/RoleFormPage"\)/);
-    expect(src).toMatch(/path="roles\/:id\/edit"\s+lazy=\{page\(\(\) => import\("\.\/pages\/admin\/RoleFormPage"\)/);
+    expect(src).toMatch(/path="roles"\s+Component=\{RevampScreens\.Roles\}/);
+    expect(src).toMatch(/path="roles\/new"\s+Component=\{RevampScreens\.RoleForm\}/);
+    expect(src).toMatch(/path="roles\/:id\/edit"\s+Component=\{RevampScreens\.RoleForm\}/);
     expect(src).not.toMatch(/path="roles\/:id\/users"/);
   });
 

@@ -25,6 +25,9 @@ interface SingleSelectProps {
   disabled?: boolean;
   id?: string;
   "aria-label"?: string;
+  "aria-invalid"?: true;
+  "aria-describedby"?: string;
+  "aria-required"?: true;
   /** Classes for the trigger button; defaults to the app's outline field look. */
   className?: string;
   /** Show the search box. Defaults to on when there are more than 7 options. */
@@ -66,6 +69,9 @@ export function SingleSelect({
           role="combobox"
           aria-expanded={open}
           aria-label={rest["aria-label"]}
+          aria-invalid={rest["aria-invalid"]}
+          aria-describedby={rest["aria-describedby"]}
+          aria-required={rest["aria-required"]}
           disabled={disabled}
           className={cn(
             className ?? DEFAULT_TRIGGER,

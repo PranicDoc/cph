@@ -1,6 +1,6 @@
 import { useUiVersion } from "../ui-version";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useCaseSummary } from "../hooks/useCaseSummary";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowLeft, BookText, User, Stethoscope, Pill, Activity, CheckCircle2, XCircle, Download } from "lucide-react";
 import api from "../lib/axios";
@@ -474,14 +474,7 @@ export default function CaseSummary() {
   const { healingCaseId } = useParams<{ healingCaseId: string }>();
   const navigate = useNavigate();
 
-  const { data, isLoading, isError } = useQuery<CaseSummaryData>({
-    queryKey: ["case-summary", healingCaseId],
-    queryFn: async () => {
-      const res = await api.get(`/api/v1/cases/${healingCaseId}/summary`);
-      return res.data.data;
-    },
-    enabled: !!healingCaseId,
-  });
+  const { data, isLoading, isError } = useCaseSummary(healingCaseId);
 
   if (isLoading) {
     return (

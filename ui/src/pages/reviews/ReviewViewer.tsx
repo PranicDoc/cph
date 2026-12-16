@@ -1,22 +1,14 @@
-import { useState } from "react";
-import { isAxiosError } from "axios";
 import { Download } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "../../context/AuthContext";
-import { useEventStream } from "../../hooks/useEventStream";
 import { useFillViewportHeight } from "../../hooks/useFillViewportHeight";
-import { useReviewComments } from "../../hooks/useReviewComments";
-import { useReviewDecision } from "../../hooks/useReviewDecision";
-import { useReviewFileUrl } from "../../hooks/useReviewFileUrl";
-import { useReviewerSubmission } from "../../hooks/useReviewSubmission";
-import { cn, extractDetail } from "../../lib/utils";
+import { useReviewViewerPage } from "../../hooks/useReviewViewerPage";
+import { cn } from "../../lib/utils";
 import PdfPinCanvas from "./PdfPinCanvas";
 import { ReviewStatusBadge } from "./ReviewStatusBadge";
 import RevisionPicker from "./RevisionPicker";
 import SuperAdminBanner from "./SuperAdminBanner";
 import ThreadPanel from "./ThreadPanel";
-import { pinsForRevision, scrollToThread } from "./threads";
 import { formatWhen, HEAD_BADGE, PAGE, SURFACE, WARN_BOX } from "./ui";
 
 /** Shown in the viewer when the instructor loses the submission (reassigned) while it is open. */
@@ -32,38 +24,13 @@ const NEW_VERSION_MESSAGE = "New version available — refresh";
  * newer one reached the server first, its refusal is shown and the submission refetched.
  */
 export default function ReviewViewer() {
-  const { submissionId = "" } = useParams<{ submissionId: string }>();
-  // Live events refetch the submission below; the banner is derived from that refetch.
-  useEventStream();
+  const {
+    submission, file, decisionError, thread, placing, setPlacing, draft, setDraft, activeThread,
+    forbidden, revisions, latest, displayed, setChosenRevision, hasNewer, comments, canPin, status, canDecide,
+    decide, pins, selectThread, actingAsSuperAdmin, healerName, submittedAt, showLatest, addPinAt, submitDraft,
+  } = useReviewViewerPage();
   // On wide screens the page holds still and only the PDF (and the comment list) scroll.
   const [pageRef, pageStyle] = useFillViewportHeight();
-
-  const [chosenRevision, setChosenRevision] = useState<number | null>(null);
-  // The newest revision that existed when the page opened; shown until the reviewer picks another.
-  const [openedAt, setOpenedAt] = useState<number | null>(null);
-
-  const submission = useReviewerSubmission(submissionId);
-  const { user } = useAuth();
-
-  const latest = submission.data?.latestRevisionNo ?? 0;
-  if (openedAt === null && latest > 0) setOpenedAt(latest);
-  const displayed = chosenRevision ?? openedAt ?? 0;
-
-  const file = useReviewFileUrl("reviewer", submissionId, displayed);
-
-  const decision = useReviewDecision(submissionId);
-  // A stale decision (409) stays on screen as a banner; every other failure is toasted by the hook.
-  const decisionError =
-    isAxiosError(decision.error) && decision.error.response?.status === 409
-      ? extractDetail(decision.error) || "Could not save your decision. Try again."
-      : null;
-
-  const thread = useReviewComments("reviewer", submissionId);
-  const [placing, setPlacing] = useState(false);
-  const [draft, setDraft] = useState<{ page: number; x: number; y: number } | null>(null);
-  const [activeThread, setActiveThread] = useState<string | null>(null);
-
-  const forbidden = [submission.error, file.error, thread.comments.error].some((e) => isAxiosError(e) && e.response?.status === 403);
   if (forbidden) {
     return (
       <div className={PAGE}>
@@ -76,28 +43,6 @@ export default function ReviewViewer() {
       </div>
     );
   }
-
-  const revisions = submission.data?.revisions ?? [];
-  const hasNewer = displayed > 0 && latest > displayed;
-  const comments = thread.comments.data ?? [];
-  // New pins go on the latest version only; older versions keep the pins they already have.
-  const canPin = displayed > 0 && displayed === latest;
-  const status = submission.data?.status;
-  const canDecide = canPin && (status === "PENDING_REVIEW" || status === "CHANGES_REQUESTED") && !decision.isPending;
-  const decide = (kind: "approve" | "request-changes") => decision.mutate({ kind, revisionNo: displayed });
-  const pins = [
-    ...pinsForRevision(comments, displayed),
-    ...(draft ? [{ id: "draft", page: draft.page, x: draft.x, y: draft.y, label: "+", draft: true }] : []),
-  ];
-  const selectThread = (id: string) => {
-    setActiveThread(id);
-    scrollToThread(id);
-  };
-  // A super admin may be here without being the assigned reviewer, including when there is none.
-  const actingAsSuperAdmin =
-    user?.role === "SUPADM" && !!submission.data && submission.data.reviewerId !== user.id;
-  const healerName = submission.data?.healerName;
-  const submittedAt = revisions.find((r) => r.revisionNo === latest)?.submittedAt ?? null;
 
   return (
     <div ref={pageRef} style={pageStyle} className={PAGE}>
@@ -156,10 +101,7 @@ export default function ReviewViewer() {
         <button
           type="button"
           className="w-full rounded-xl border border-primary bg-primary/10 p-3 text-sm font-medium"
-          onClick={() => {
-            setChosenRevision(latest);
-            decision.reset();
-          }}
+          onClick={showLatest}
         >
           {NEW_VERSION_MESSAGE}
         </button>
@@ -179,14 +121,7 @@ export default function ReviewViewer() {
               pins={pins}
               activePinId={activeThread}
               onSelectPin={selectThread}
-              onAddPin={
-                placing && canPin
-                  ? (page, x, y) => {
-                      setDraft({ page, x, y });
-                      setPlacing(false);
-                    }
-                  : undefined
-              }
+              onAddPin={addPinAt}
             />
           )}
         </section>
@@ -200,11 +135,7 @@ export default function ReviewViewer() {
             onResolve={thread.resolve}
             onAddGeneral={displayed > 0 ? (body) => thread.add({ revisionNo: displayed, body }) : undefined}
             draftPin={draft}
-            onSubmitDraft={async (body) => {
-              if (!draft) return;
-              await thread.add({ revisionNo: displayed, page: draft.page, x: draft.x, y: draft.y, body });
-              setDraft(null);
-            }}
+            onSubmitDraft={submitDraft}
             onCancelDraft={() => setDraft(null)}
           />
         </div>
