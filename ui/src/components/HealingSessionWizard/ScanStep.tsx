@@ -13,8 +13,7 @@ import type {
 } from "../ChakraScan/types/spatial-chakra";
 import { ChakraManualEntry } from "../ChakraScan/ChakraManualEntry";
 import { ScanPreviewTable } from "./ScanPreviewTable";
-import { VoiceRecorder } from "./VoiceRecorder";
-import { parseChakraTranscript } from "@/lib/chakraNlp";
+import { TranscriptionRecorder } from "./TranscriptionRecorder";
 
 interface ScanStepProps {
   title: string;
@@ -36,10 +35,14 @@ export function ScanStep({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [mode, setMode] = useState<ScanEntryMode>(DEFAULT_SCAN_ENTRY_MODE);
 
-  function handleTranscript(transcript: string) {
-    const updated = parseChakraTranscript(transcript, availableChakras, value);
-    onChange(updated);
-  }
+  const voiceInput = (
+    <TranscriptionRecorder
+      engine="whisper"
+      availableChakras={availableChakras}
+      currentEntries={value}
+      onEntriesResolved={onChange}
+    />
+  );
 
   const preview = (
     <ScanPreviewDialog
@@ -83,7 +86,7 @@ export function ScanStep({
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "24px 0" }}>
-              <VoiceRecorder onTranscript={handleTranscript} />
+              {voiceInput}
               <button type="button" className="btn btn-secondary" onClick={() => setPreviewOpen(true)}>
                 <Eye className="ico" aria-hidden="true" />
                 Preview
@@ -159,7 +162,7 @@ export function ScanStep({
           />
         ) : (
           <div className="flex justify-center">
-            <VoiceRecorder onTranscript={handleTranscript} />
+            {voiceInput}
           </div>
         )}
       </div>

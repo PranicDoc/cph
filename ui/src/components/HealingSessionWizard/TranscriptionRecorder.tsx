@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,7 +10,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { AudioChunker, initPipeline, type ProviderName } from "@/lib/transcription";
+import {
+  AudioChunker,
+  initPipeline,
+  resolveProvider,
+  type ProviderName,
+} from "@/lib/transcription";
 import { parseChakraTranscriptWithReview, type UnresolvedSegment } from "@/lib/chakraNlp";
 import { TranscriptionReviewModal, type SegmentResolution } from "./TranscriptionReviewModal";
 import type {
@@ -52,6 +57,12 @@ export function TranscriptionRecorder({
   // the "start over vs continue" prompt on the next recording.
   const [hasPendingTranscript, setHasPendingTranscript] = useState(false);
   const [showResumePrompt, setShowResumePrompt] = useState(false);
+
+  // Start loading the model as soon as Voice mode opens, so the first
+  // chunk doesn't wait on the model download. init() is idempotent.
+  useEffect(() => {
+    void resolveProvider(engine).init();
+  }, [engine]);
 
   const chunkerRef = useRef<AudioChunker | null>(null);
   const accumulatedRef = useRef("");
