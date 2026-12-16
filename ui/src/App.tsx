@@ -86,7 +86,7 @@ const router = createBrowserRouter(
         {/* Sibling of the Layout route, not nested inside it: /legal-center
             must stay behind ProtectedRoute's gate check but must not render
             Layout's nav/sidebar chrome (UI-SPEC item 1). */}
-        <Route path="/legal-center" lazy={page(() => import("./pages/LegalCenter"))} />
+        <Route path="/legal-center" Component={RevampScreens.LegalCenter} />
       </Route>
 
       {/* Admin routes — opened by RBAC permissions (AdminRoute), not by role */}
