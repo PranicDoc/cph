@@ -67,7 +67,7 @@ subprojects {
 			dependency 'io.github.resilience4j:resilience4j-spring-boot3:2.4.0'
 			// Coordinate verified on Harness FME Java SDK docs and Maven Central; 4.19.1 published 2026-10-29.
 			dependency 'io.split.client:java-client:4.19.1'
-			dependency 'com.googlecode.libphonenumber:libphonenumber:8.13.31'
+			dependency 'com.googlecode.libphonenumber:libphonenumber:9.0.45'
 			dependency 'org.wiremock:wiremock-standalone:3.9.1'
 		}
 	}
