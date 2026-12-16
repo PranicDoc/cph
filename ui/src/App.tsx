@@ -101,7 +101,7 @@ const router = createBrowserRouter(
             <Route path="coupons" Component={RevampScreens.Coupons} />
           </Route>
           <Route path="master-data" lazy={page(() => import("./pages/admin/MasterDataPage"))} />
-          <Route path="healer-registration" lazy={page(() => import("./pages/admin/HealerRegistrationPage"))} />
+          <Route path="healer-registration" Component={RevampScreens.HealerRegistration} />
           <Route path="legal-documents" Component={RevampScreens.LegalDocuments} />
           <Route path="roles" Component={RevampScreens.Roles} />
           <Route path="roles/new" Component={RevampScreens.RoleForm} />
