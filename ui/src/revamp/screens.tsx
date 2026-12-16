@@ -35,6 +35,8 @@ export const RevampScreens = {
   ResetPassword: withRevamp(() => import("@/pages/ResetPassword"), () => import("@/ui-new/screens/auth/ResetPasswordScreen")),
   AcceptInvite: withRevamp(() => import("@/pages/AcceptInvite"), () => import("@/ui-new/screens/auth/AcceptInviteScreen")),
 
+  PatientFeedback: withRevamp(() => import("@/pages/Feedback"), () => import("@/ui-new/screens/feedback/PatientFeedbackScreen")),
+
   // Blocking states
   NotFound: withRevamp(loaded(NotFound), () => import("@/ui-new/screens/auth/StatusScreens").then(named("NotFoundScreen"))),
   Forbidden: withRevamp(loaded(Forbidden), () => import("@/ui-new/screens/auth/StatusScreens").then(named("ForbiddenScreen"))),

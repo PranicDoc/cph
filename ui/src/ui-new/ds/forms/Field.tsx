@@ -39,17 +39,20 @@ export function Field({ label, help, error, required, hideLabel, labelAside, id,
   const hasNote = Boolean(error || help);
   return (
     <Stack gap="xs" className={cn("min-w-0", className)}>
-      <Label htmlFor={controlId} className={cn("justify-between text-[13px] text-[var(--color-text-light)]", hideLabel && "sr-only")}>
-        <span>
-          {label}
-          {required && (
-            <span aria-hidden="true" className="ml-0.5 text-[var(--color-danger)]">
-              *
-            </span>
-          )}
-        </span>
-        {labelAside && <span className="font-normal">{labelAside}</span>}
-      </Label>
+      <span className={cn("flex items-center justify-between gap-2", hideLabel && !labelAside && "sr-only")}>
+        <Label htmlFor={controlId} className={cn("text-[13px] text-[var(--color-text-light)]", hideLabel && "sr-only")}>
+          <span>
+            {label}
+            {required && (
+              <span aria-hidden="true" className="ml-0.5 text-[var(--color-danger)]">
+                *
+              </span>
+            )}
+          </span>
+        </Label>
+        {/* Outside the label, so a count or switch never becomes part of the field's name. */}
+        {labelAside && <span className="ml-auto text-[13px] text-[var(--color-text-light)]">{labelAside}</span>}
+      </span>
       {children({
         id: controlId,
         "aria-describedby": hasNote ? noteId : undefined,

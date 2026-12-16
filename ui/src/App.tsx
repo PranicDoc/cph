@@ -54,7 +54,7 @@ const router = createBrowserRouter(
           path="/self-register/:healerId/:uuid"
           Component={RevampScreens.Registration}
         />
-        <Route path="/feedback" lazy={page(() => import("./pages/Feedback"))} />
+        <Route path="/feedback" Component={RevampScreens.PatientFeedback} />
         <Route path="/accept-invite" Component={RevampScreens.AcceptInvite} />
         <Route path="/signup" Component={RevampScreens.Signup} />
         <Route path="/forgot-password" Component={RevampScreens.ForgotPassword} />
