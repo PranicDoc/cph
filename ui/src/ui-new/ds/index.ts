@@ -60,6 +60,7 @@ export { FormActions } from "./forms/FormActions";
 export { Fieldset } from "./forms/Fieldset";
 export { CompactSelect } from "./forms/CompactSelect";
 export { CheckboxGroup } from "./forms/CheckboxGroup";
+export { Toggle } from "./forms/Toggle";
 
 export { ResponsiveSheet } from "./overlays/ResponsiveSheet";
 export { ActionMenu, type ActionMenuItem } from "./overlays/ActionMenu";

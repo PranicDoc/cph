@@ -96,7 +96,7 @@ const router = createBrowserRouter(
           <Route path="accounts" Component={RevampScreens.Accounts} />
 <Route path="accounts/:ownerType/:ownerId/transactions" Component={RevampScreens.Transactions} />
           <Route path="global-config" Component={RevampScreens.GlobalConfig} />
-          <Route path="packages" lazy={page(() => import("./pages/admin/PackagesPage"))} />
+          <Route path="packages" Component={RevampScreens.Packages} />
           <Route element={<RazorpayCheckoutRoute />}>
             <Route path="coupons" Component={RevampScreens.Coupons} />
           </Route>
