@@ -1,21 +1,14 @@
-import { useState } from "react";
-import { isAxiosError } from "axios";
 import { Download } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useEventStream } from "../../hooks/useEventStream";
-import { useMySubmissions } from "../../hooks/useMySubmissions";
-import { useReviewComments } from "../../hooks/useReviewComments";
-import { useReviewFileUrl } from "../../hooks/useReviewFileUrl";
-import { useHealerSubmission } from "../../hooks/useReviewSubmission";
+import { useSubmissionDetailPage } from "../../hooks/useSubmissionDetailPage";
 import PdfPinCanvas from "./PdfPinCanvas";
 import { ReviewStatusBadge } from "./ReviewStatusBadge";
 import RevisionPicker from "./RevisionPicker";
 import { SubmitForReviewButton } from "./SubmitForReviewButton";
-import { newestByCase, reviewerLabel } from "./submissions";
+import { reviewerLabel } from "./submissions";
 import ThreadPanel from "./ThreadPanel";
-import { pinsForRevision, scrollToThread } from "./threads";
 import { formatWhen, HEAD_BADGE, PAGE, SURFACE, WARN_BOX } from "./ui";
 
 /**
@@ -23,25 +16,10 @@ import { formatWhen, HEAD_BADGE, PAGE, SURFACE, WARN_BOX } from "./ui";
  * reply box. No pin placement, no resolve, no approve: those belong to the instructor.
  */
 export default function SubmissionDetail() {
-  const { submissionId = "" } = useParams<{ submissionId: string }>();
-  useEventStream();
-  const navigate = useNavigate();
-
-  const [chosenRevision, setChosenRevision] = useState<number | null>(null);
-  const [activeThread, setActiveThread] = useState<string | null>(null);
-
-  const sub = useHealerSubmission(submissionId);
-  const mine = useMySubmissions();
-  const thread = useReviewComments("healer", submissionId);
-
-  const latest = sub.data?.latestRevisionNo ?? 0;
-  const displayed = chosenRevision ?? latest;
-
-  const file = useReviewFileUrl("healer", submissionId, displayed);
-
-  const denied = [sub.error, file.error, thread.comments.error].some(
-    (e) => isAxiosError(e) && (e.response?.status === 403 || e.response?.status === 404)
-  );
+  const {
+    sub, thread, file, latest, displayed, setChosenRevision, activeThread, denied, revisions,
+    comments, pins, selectThread, submission, status, canResubmit, followSubmit,
+  } = useSubmissionDetailPage();
   if (denied) {
     return (
       <div className={PAGE}>
@@ -54,26 +32,6 @@ export default function SubmissionDetail() {
       </div>
     );
   }
-
-  const revisions = sub.data?.revisions ?? [];
-  const comments = thread.comments.data ?? [];
-  const pins = pinsForRevision(comments, displayed);
-  const selectThread = (id: string) => {
-    setActiveThread(id);
-    scrollToThread(id);
-  };
-  const submission = sub.data;
-  const status = submission?.status;
-  // The server submits by case and acts on its newest submission, so no other one offers a resubmit.
-  const isNewest = !!submission && newestByCase(mine.data ?? []).get(submission.caseId)?.id === submission.id;
-  const canResubmit = isNewest && (status === "CHANGES_REQUESTED" || status === "DISMISSED");
-  const followSubmit = ({ id }: { id: string }) => {
-    if (id === submissionId) return;
-    // The page stays mounted for the new submission: drop what was chosen on this one.
-    setChosenRevision(null);
-    setActiveThread(null);
-    navigate(`/submissions/${id}`);
-  };
 
   return (
     <div className={PAGE}>

@@ -16,11 +16,11 @@ export function CaseStatusPill({ status }: { status?: string | null }) {
 }
 
 /** Where a case stands with the reviewing instructor. */
-export function ReviewStatusPill({ status }: { status: CaseReviewStatus }) {
+export function ReviewStatusPill({ status, label }: { status: CaseReviewStatus; label?: string }) {
   const meta = REVIEW_STATUS[status];
   return (
     <StatusPill tone={meta.tone} dot={false}>
-      {meta.label}
+      {label ?? meta.label}
     </StatusPill>
   );
 }

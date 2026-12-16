@@ -27,14 +27,14 @@ export function LinkButton({ intent, size, block, icon, trailingIcon, className,
   if ("href" in target && target.href !== undefined) {
     const external = "newTab" in target && target.newTab;
     return (
-      <a href={target.href} className={classes} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
+      <a href={target.href} className={classes} data-intent={intent ?? "secondary"} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
         {body}
       </a>
     );
   }
   const { to, replace, state } = target as { to: LinkProps["to"]; replace?: boolean; state?: unknown };
   return (
-    <Link to={to} replace={replace} state={state} className={classes}>
+    <Link to={to} replace={replace} state={state} className={classes} data-intent={intent ?? "secondary"}>
       {body}
     </Link>
   );

@@ -40,7 +40,7 @@ export function StatCard({ label, value, icon, tone = "brand", delta, hint, unav
   }
   const good = delta ? (delta.good ?? delta.direction === "up") : false;
   return (
-    <Surface className={cn("overflow-hidden", className)}>
+    <Surface role="group" aria-label={label} className={cn("overflow-hidden", className)}>
       <Stack gap="sm">
         <Inline justify="between" align="start" wrap={false}>
           <Text size="sm" tone="muted" weight="medium">{label}</Text>

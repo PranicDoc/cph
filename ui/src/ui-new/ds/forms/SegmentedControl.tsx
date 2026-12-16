@@ -61,6 +61,7 @@ export function SegmentedControl<V extends string>({
             )}
           >
             {s.label}
+            {s.count !== undefined && " "}
             {s.count !== undefined && <span className="tabular-nums text-[var(--color-text-light)]">{s.count}</span>}
           </button>
         );

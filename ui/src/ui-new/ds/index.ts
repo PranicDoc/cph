@@ -16,6 +16,8 @@ export { Divider } from "./layout/Divider";
 export { PublicFrame } from "./layout/PublicFrame";
 export { SplitLayout } from "./layout/SplitLayout";
 export { MasterDetail } from "./layout/MasterDetail";
+export { ViewerLayout } from "./layout/ViewerLayout";
+export { ActionBar } from "./layout/ActionBar";
 
 export { Heading } from "./typography/Heading";
 export { Text, Numeral, type TextProps } from "./typography/Text";
