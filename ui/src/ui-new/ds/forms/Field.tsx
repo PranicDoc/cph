@@ -40,16 +40,17 @@ export function Field({ label, help, error, required, hideLabel, labelAside, id,
   return (
     <Stack gap="xs" className={cn("min-w-0", className)}>
       <span className={cn("flex items-center justify-between gap-2", hideLabel && !labelAside && "sr-only")}>
-        <Label htmlFor={controlId} className={cn("text-[13px] text-[var(--color-text-light)]", hideLabel && "sr-only")}>
-          <span>
+        {/* The star sits beside the label, so the field's name stays the label alone; aria-required says it to screen readers. */}
+        <span className={cn("inline-flex items-baseline", hideLabel && "sr-only")}>
+          <Label htmlFor={controlId} className="text-[13px] text-[var(--color-text-light)]">
             {label}
-            {required && (
-              <span aria-hidden="true" className="ml-0.5 text-[var(--color-danger)]">
-                *
-              </span>
-            )}
-          </span>
-        </Label>
+          </Label>
+          {required && (
+            <span aria-hidden="true" className="ml-0.5 text-[13px] text-[var(--color-danger)]">
+              *
+            </span>
+          )}
+        </span>
         {/* Outside the label, so a count or switch never becomes part of the field's name. */}
         {labelAside && <span className="ml-auto text-[13px] text-[var(--color-text-light)]">{labelAside}</span>}
       </span>

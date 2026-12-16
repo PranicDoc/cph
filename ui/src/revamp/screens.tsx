@@ -60,6 +60,8 @@ export const RevampScreens = {
   Coupons: withRevamp(() => import("@/pages/admin/CouponsPage"), () => import("@/ui-new/screens/admin/CouponsScreen")),
   ReviewerLinks: withRevamp(() => import("@/pages/admin/ReviewerAssignmentsPage"), () => import("@/ui-new/screens/admin/ReviewerLinksScreen")),
   Packages: withRevamp(() => import("@/pages/admin/PackagesPage"), () => import("@/ui-new/screens/admin/PackagesScreen")),
+  Roles: withRevamp(() => import("@/pages/admin/RolesPage"), () => import("@/ui-new/screens/admin/RolesScreen")),
+  RoleForm: withRevamp(() => import("@/pages/admin/RoleFormPage"), () => import("@/ui-new/screens/admin/RoleFormScreen")),
   AllReviews: withRevamp(() => import("@/pages/admin/AllReviewsPage"), () => import("@/ui-new/screens/admin/AllReviewsScreen")),
 
   // Reviews
