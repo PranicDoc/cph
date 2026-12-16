@@ -3,7 +3,7 @@ import { Eye, Info } from "lucide-react";
 import { useUiVersion } from "../../ui-version";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DEFAULT_SCAN_ENTRY_MODE, VOICE_ENGINE, type ScanEntryMode } from "@/config/scanEntryConfig";
+import { DEFAULT_SCAN_ENTRY_MODE, type ScanEntryMode } from "@/config/scanEntryConfig";
 
 import { ScanPreviewDialog } from "./ScanPreviewDialog";
 
@@ -13,9 +13,7 @@ import type {
 } from "../ChakraScan/types/spatial-chakra";
 import { ChakraManualEntry } from "../ChakraScan/ChakraManualEntry";
 import { ScanPreviewTable } from "./ScanPreviewTable";
-import { VoiceRecorder } from "./VoiceRecorder";
 import { TranscriptionRecorder } from "./TranscriptionRecorder";
-import { parseChakraTranscript } from "@/lib/chakraNlp";
 
 interface ScanStepProps {
   title: string;
@@ -37,22 +35,14 @@ export function ScanStep({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [mode, setMode] = useState<ScanEntryMode>(DEFAULT_SCAN_ENTRY_MODE);
 
-  function handleTranscript(transcript: string) {
-    const updated = parseChakraTranscript(transcript, availableChakras, value);
-    onChange(updated);
-  }
-
-  const voiceInput =
-    VOICE_ENGINE === "browser" ? (
-      <VoiceRecorder onTranscript={handleTranscript} />
-    ) : (
-      <TranscriptionRecorder
-        engine={VOICE_ENGINE}
-        availableChakras={availableChakras}
-        currentEntries={value}
-        onEntriesResolved={onChange}
-      />
-    );
+  const voiceInput = (
+    <TranscriptionRecorder
+      engine="whisper"
+      availableChakras={availableChakras}
+      currentEntries={value}
+      onEntriesResolved={onChange}
+    />
+  );
 
   const preview = (
     <ScanPreviewDialog
