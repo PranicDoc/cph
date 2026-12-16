@@ -24,5 +24,24 @@ export default tseslint.config(
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
+  },
+  {
+    // Screens are composed only from the Healing Ark component library (src/ui-new/ds) and
+    // shadcn parts. Raw HTML tags and inline styles belong inside a library component.
+    files: ["src/ui-new/screens/**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^[a-z]/]",
+          message: "Use a component from @/ui-new/ds (or a shadcn part) instead of a raw HTML tag in a screen.",
+        },
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message: "No inline styles in screens: give the component a prop or add a variant in @/ui-new/ds.",
+        },
+      ],
+    },
   }
 );

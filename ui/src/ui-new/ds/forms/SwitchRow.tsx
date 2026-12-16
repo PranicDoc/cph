@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { Stack } from "../layout/Stack";
@@ -24,9 +25,9 @@ export function SwitchRow({
   return (
     <div className={cn("flex items-center justify-between gap-4 py-1", className)}>
       <Stack gap="none" className="min-w-0">
-        <Text as="label" htmlFor={id} weight="medium" className="cursor-pointer">
+        <Label htmlFor={id} className="cursor-pointer text-sm font-medium text-[var(--color-text)]">
           {label}
-        </Text>
+        </Label>
         {description && <Text size="sm" tone="muted" id={`${id}-d`}>{description}</Text>}
       </Stack>
       <Switch

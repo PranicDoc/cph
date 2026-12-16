@@ -1,0 +1,55 @@
+/**
+ * Healing Ark component library.
+ *
+ * Pages build their UI only from these components (and shadcn parts they wrap). Raw HTML tags
+ * in page files are blocked by lint; add or extend a component here instead.
+ */
+export * from "./tokens";
+export { useIsPhone, useMediaQuery, PHONE_QUERY } from "./hooks/useBreakpoint";
+
+export { Stack, Inline } from "./layout/Stack";
+export { Grid } from "./layout/Grid";
+export { Page, PageHeader, Section } from "./layout/Page";
+export { Toolbar } from "./layout/Toolbar";
+
+export { Heading } from "./typography/Heading";
+export { Text, Numeral, type TextProps } from "./typography/Text";
+
+export { Surface, type SurfaceProps } from "./surfaces/Surface";
+export { Card } from "./surfaces/Card";
+
+export { Button, type ButtonProps } from "./actions/Button";
+export { hlButton } from "./actions/buttonVariants";
+export { IconButton } from "./actions/IconButton";
+
+export { StatusPill, Tag } from "./data/StatusPill";
+export { IconTile } from "./data/IconTile";
+export { StatCard } from "./data/StatCard";
+export { PersonAvatar } from "./data/PersonAvatar";
+export { EmptyState } from "./data/EmptyState";
+export { KeyValueList, type KeyValueItem } from "./data/KeyValueList";
+export { List, ListRow } from "./data/ListRow";
+export { ResponsiveTable, type TableColumn } from "./data/ResponsiveTable";
+export { Pagination } from "./data/Pagination";
+
+export { Banner } from "./feedback/Banner";
+
+export { Field, controlClass, type FieldControlProps } from "./forms/Field";
+export { TextField, TextAreaField } from "./forms/TextField";
+export { SelectField } from "./forms/SelectField";
+export { SearchField } from "./forms/SearchField";
+export { SwitchRow } from "./forms/SwitchRow";
+export { SegmentedControl, type Segment } from "./forms/SegmentedControl";
+
+export { ResponsiveSheet } from "./overlays/ResponsiveSheet";
+export { ActionMenu, type ActionMenuItem } from "./overlays/ActionMenu";
+export { ConfirmDialog } from "./overlays/ConfirmDialog";
+
+export { Skeleton } from "@/components/ui/skeleton";
+
+export { AppFrame } from "./navigation/AppFrame";
+export { SideNav, NavItemLink, SignedInAs } from "./navigation/SideNav";
+export { TopBar, MobileHeader, Breadcrumbs } from "./navigation/TopBar";
+export { TabBar } from "./navigation/TabBar";
+export { ThemeToggle } from "./navigation/ThemeToggle";
+export { currentDestination, groupDestinations, isCurrent, type NavDestination } from "./navigation/types";

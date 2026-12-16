@@ -18,8 +18,8 @@ export function SegmentedControl<V extends string>({
 }: {
   label: string;
   value: V;
-  onChange: (next: V) => void;
-  segments: Segment<V>[];
+  onChange: (next: NoInfer<V>) => void;
+  segments: Segment<NoInfer<V>>[];
   size?: "sm" | "md";
   block?: boolean;
   className?: string;
