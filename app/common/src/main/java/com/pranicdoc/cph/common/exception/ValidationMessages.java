@@ -97,7 +97,8 @@ final class ValidationMessages {
         if (!error.contains(ConstraintViolation.class)) {
             return false;
         }
-        String template = error.unwrap(ConstraintViolation.class).getMessageTemplate();
+        ConstraintViolation<?> violation = error.unwrap(ConstraintViolation.class);
+        String template = violation.getMessageTemplate();
         return template != null && !(template.startsWith("{jakarta.validation.constraints.")
                 || template.startsWith("{org.hibernate.validator.constraints."));
     }
@@ -106,6 +107,7 @@ final class ValidationMessages {
         if (!error.contains(ConstraintViolation.class)) {
             return Map.of();
         }
-        return error.unwrap(ConstraintViolation.class).getConstraintDescriptor().getAttributes();
+        ConstraintViolation<?> violation = error.unwrap(ConstraintViolation.class);
+        return violation.getConstraintDescriptor().getAttributes();
     }
 }
