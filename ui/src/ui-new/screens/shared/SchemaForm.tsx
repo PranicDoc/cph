@@ -10,7 +10,7 @@ import { MultiSelect } from "@/components/ui/multi-select/multi-select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { sentenceCase } from "@/ui-new/lib/sentenceCase";
-import { CheckboxRow, Field, Grid, Heading, Inline, SelectField, Stack, Text, TextAreaField, TextField } from "@/ui-new/ds";
+import { CheckboxRow, Field, Grid, Heading, Inline, SelectField, Stack, Text, TextAreaField, TextField, InvalidFrame } from "@/ui-new/ds";
 import { fieldError } from "./bindField";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- schema forms carry values of any field type */
@@ -35,7 +35,7 @@ function Label({ config }: { config: FieldConfig }) {
 /** A control the library doesn't have (tags, files, tables, multi-picks, custom) in a library Field. */
 function WrappedControl({ config, field, children, required }: { config: FieldConfig; field: AnyField; children: ReactNode; required?: boolean }) {
   return (
-    <Field label={<Label config={config} />} required={required} error={config.hideError ? undefined : fieldError({ ...field.state.meta, isTouched: true })}>
+    <Field label={<Label config={config} />} required={required} error={config.hideError ? undefined : fieldError({ ...field.state.meta, isTouched: true })} framed>
       {() => children}
     </Field>
   );
@@ -64,7 +64,9 @@ function SchemaField({ form, config }: { form: AnyForm; config: FieldConfig }) {
         if (type === "checkbox") {
           return (
             <Stack gap="2xs" className={wrapper}>
-              <CheckboxRow label={<Label config={config} />} checked={!!value} onCheckedChange={field.handleChange} disabled={config.readOnly} />
+              <InvalidFrame invalid={Boolean(error)}>
+                <CheckboxRow label={<Label config={config} />} checked={!!value} onCheckedChange={field.handleChange} disabled={config.readOnly} />
+              </InvalidFrame>
               {error && (
                 <Text size="xs" tone="danger" role="alert">
                   {error}
@@ -194,7 +196,7 @@ function SchemaField({ form, config }: { form: AnyForm; config: FieldConfig }) {
 
         if (type === "date") {
           return (
-            <Field label={common.label} required={required} error={error} labelAside={toggle || undefined} className={wrapper}>
+            <Field label={common.label} required={required} error={error} labelAside={toggle || undefined} className={wrapper} framed>
               {() => <CustomDOBPicker value={value ?? ""} onChange={field.handleChange} onBlur={field.handleBlur} disabled={off || !!config.readOnly} />}
             </Field>
           );

@@ -139,3 +139,28 @@ describe("Status and stats", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Payment failed");
   });
 });
+
+describe("error outlines", () => {
+  it("marks a dropdown with an error as invalid", async () => {
+    const { SelectField } = await import("./index");
+    render(<SelectField label="Gender" value="" onChange={() => {}} options={[{ value: "F", label: "Female" }]} error="Choose a gender" />);
+    expect(screen.getByRole("combobox")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("combobox")).toHaveAccessibleDescription("Choose a gender");
+  });
+
+  it("frames a control that can't show the outline itself", async () => {
+    const { Field } = await import("./index");
+    const { container, rerender } = render(
+      <Field label="Date of birth" error="Date of birth is required" framed>
+        {() => <input aria-label="Day" />}
+      </Field>
+    );
+    expect(container.querySelector('[data-invalid="true"]')).not.toBeNull();
+    rerender(
+      <Field label="Date of birth" framed>
+        {() => <input aria-label="Day" />}
+      </Field>
+    );
+    expect(container.querySelector('[data-invalid="true"]')).toBeNull();
+  });
+});

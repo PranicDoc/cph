@@ -41,6 +41,9 @@ export function SelectField({
       {(control) => (
         <SingleSelect
           id={control.id}
+          aria-invalid={control["aria-invalid"]}
+          aria-describedby={control["aria-describedby"]}
+          aria-required={control["aria-required"]}
           value={value}
           onChange={onChange}
           options={options}

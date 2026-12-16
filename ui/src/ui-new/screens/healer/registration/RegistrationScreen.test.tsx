@@ -59,6 +59,20 @@ describe("RegistrationScreen (revamp)", () => {
     expect(await screen.findByText("patients-page")).toBeInTheDocument();
   });
 
+  it("goes back to the step with the field the server refused, with its own message", async () => {
+    const { toast } = await import("sonner");
+    (api.post as Mock).mockRejectedValue({
+      response: { status: 400, data: { detail: "First name is required", errors: { "patient.firstName": "First name is required" } } },
+    });
+    const user = userEvent.setup();
+    renderAt("/registration");
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    await user.click(await screen.findByRole("button", { name: "Save and continue" }));
+    await user.click(await screen.findByRole("button", { name: "Sign and register" }));
+    expect(await screen.findByText("Step 1 of 4")).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith("First name is required", expect.anything());
+  });
+
   it("Cancel on the first step goes back to patients", async () => {
     const user = userEvent.setup();
     renderAt("/registration");

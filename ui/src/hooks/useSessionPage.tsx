@@ -8,6 +8,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import api from "@/lib/axios";
 import { extractDetail } from "@/lib/utils";
+import { applyServerErrors, serverFieldErrors } from "@/lib/serverErrors";
 import { useCaseSheetSteps } from "@/components/caseSheet/useCaseSheetSteps";
 import { buildSessionSchema } from "@/pages/schemas/sessionSchema";
 import { sessionStep0Errors } from "@/pages/schemas/sessionValidation";
@@ -380,6 +381,14 @@ export function useSessionPage() {
           return;
         }
         if (!saved) {
+          // A rule the server checks marks its own field, on whichever step it sits.
+          if (applyServerErrors(sessionForm, serverFieldErrors(saveError)).length > 0) {
+            requestAnimationFrame(() =>
+              Array.from(document.querySelectorAll('[aria-invalid="true"]'))
+                .find((el) => !el.closest("[hidden]"))
+                ?.scrollIntoView({ behavior: "smooth", block: "center" })
+            );
+          }
           toast.error(extractDetail(saveError) || "Could not save the case details. Please try again.");
           return;
         }

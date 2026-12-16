@@ -21,7 +21,9 @@ import org.springframework.web.servlet.NoHandlerFoundException;
 
 import java.net.URI;
 import java.time.Instant;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -79,11 +81,14 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidation(MethodArgumentNotValidException ex) {
-        Map<String, String> fieldErrors = new HashMap<>();
+        // Each field keeps its first problem, in the order the request listed them.
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            fieldErrors.put(error.getField(), error.getDefaultMessage());
+            fieldErrors.putIfAbsent(error.getField(), ValidationMessages.forField(error));
         }
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Validation failed");
+        List<String> messages = new ArrayList<>(fieldErrors.values());
+        ex.getBindingResult().getGlobalErrors().forEach(error -> messages.add(ValidationMessages.forObject(error)));
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ValidationMessages.summary(messages));
         pd.setTitle("Validation Error");
         pd.setType(URI.create("https://healingark.in/errors/validation"));
         pd.setProperty("timestamp", Instant.now());

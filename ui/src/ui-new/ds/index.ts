@@ -50,7 +50,7 @@ export { ColorSwatch } from "./data/ColorSwatch";
 export { Banner } from "./feedback/Banner";
 
 export { Form } from "./forms/Form";
-export { Field, controlClass, type FieldControlProps } from "./forms/Field";
+export { Field, InvalidFrame, controlClass, invalidFrameClass, type FieldControlProps } from "./forms/Field";
 export { TextField, TextAreaField } from "./forms/TextField";
 export { SelectField } from "./forms/SelectField";
 export { SearchField } from "./forms/SearchField";

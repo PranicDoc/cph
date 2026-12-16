@@ -2,6 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { applyServerErrors, serverFieldErrors } from "@/lib/serverErrors";
 import api from "@/lib/axios";
 import { extractDetail } from "@/lib/utils";
 import { buildMedicalHistoryUpdate } from "@/lib/patientUpdate";
@@ -161,6 +162,7 @@ export function usePatientEditForm({
         toast.success("Medical history updated");
         navigate("/patients");
       } catch (error) {
+        applyServerErrors(form, serverFieldErrors(error));
         toast.error(extractDetail(error) || "Failed to update the medical history — please try again", { duration: 5000 });
       }
     },

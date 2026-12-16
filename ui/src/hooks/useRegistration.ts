@@ -3,6 +3,7 @@ import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { applyServerErrors, serverFieldErrors } from "@/lib/serverErrors";
 import api from "@/lib/axios";
 import { extractDetail } from "@/lib/utils";
 import { serializeExercise } from "@/lib/exercise";
@@ -172,6 +173,7 @@ export function useRegistration() {
           navigate("/patients");
         }
       } catch (error) {
+        showFieldErrors(serverFieldErrors(error));
         toast.error(
           extractDetail(error) ||
             (isSelfRegister
@@ -184,6 +186,21 @@ export function useRegistration() {
       }
     },
   });
+
+  // The server's field errors go on the step that holds each field, and the earliest such step opens.
+  const showFieldErrors = (errors: Record<string, string>) => {
+    const pick = (paths: string[]) => Object.fromEntries(paths.map((p) => [p, errors[p]]));
+    const paths = Object.keys(errors);
+    const history = paths.filter((p) => p.includes("medicalHistory."));
+    const consent = paths.filter((p) => p.startsWith("declaration."));
+    const details = paths.filter((p) => !history.includes(p) && !consent.includes(p));
+    const onDetails = applyServerErrors(patientForm, pick(details));
+    const onHistory = applyServerErrors(historyForm, pick([...history, ...details.filter((p) => !onDetails.includes(p))]));
+    const onConsent = applyServerErrors(consentForm, pick(consent));
+    if (onDetails.length > 0) setStep("details");
+    else if (onHistory.length > 0) setStep("history");
+    else if (onConsent.length > 0) setStep("consent");
+  };
 
   // The patient, the case with its declaration and the health details are saved together, once signed.
   // A failed case step discards the patient on the server, so until the case exists a retry starts over.
