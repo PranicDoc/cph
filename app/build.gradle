@@ -42,7 +42,7 @@ subprojects {
 			dependency 'com.pranicdoc:common-dtos:0.1.11'
 			dependency 'com.pranicdoc:storage-sdk:1.0.1'
 
-			dependencySet(group: 'io.jsonwebtoken', version: '0.12.6') {
+			dependencySet(group: 'io.jsonwebtoken', version: '0.13.0') {
 				entry 'jjwt-api'
 				entry 'jjwt-impl'
 				entry 'jjwt-jackson'
@@ -52,11 +52,11 @@ subprojects {
 				entry 'mapstruct-processor'
 			}
 			dependency 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
-			dependency 'com.github.f4b6a3:uuid-creator:6.0.0'
+			dependency 'com.github.f4b6a3:uuid-creator:6.1.1'
 			dependency 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.10.2'
 			// [ASSUMED — legitimacy checkpoint approved 2026-07-20; JDK17-split coordinates
 			// confirmed on Maven Central, traced to github.com/bucket4j/bucket4j via POM SCM]
-			dependencySet(group: 'com.bucket4j', version: '8.14.0') {
+			dependencySet(group: 'com.bucket4j', version: '8.23.0') {
 				entry 'bucket4j_jdk17-core'
 				entry 'bucket4j_jdk17-lettuce'
 			}
@@ -68,7 +68,7 @@ subprojects {
 			// Coordinate verified on Harness FME Java SDK docs and Maven Central; 4.19.1 published 2026-10-29.
 			dependency 'io.split.client:java-client:4.19.1'
 			dependency 'com.googlecode.libphonenumber:libphonenumber:8.13.31'
-			dependency 'org.wiremock:wiremock-standalone:3.9.1'
+			dependency 'org.wiremock:wiremock-standalone:3.13.2'
 		}
 	}
 
