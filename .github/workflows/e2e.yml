@@ -140,7 +140,7 @@ jobs:
           find e2e/test-results -type f
       - name: Upload failure screenshots
         if: failure() && steps.feature.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-failure-screenshots
           path: e2e/test-results/**/*.png
