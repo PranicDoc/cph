@@ -62,7 +62,7 @@ subprojects {
 			}
 			// [ASSUMED — legitimacy checkpoint: current stable releases confirmed on Maven
 			// Central, traced to github.com/apache/poi and github.com/apache/commons-csv]
-			dependency 'org.apache.poi:poi-ooxml:5.5.1'
+			dependency 'org.apache.poi:poi-ooxml:6.0.0'
 			dependency 'org.apache.commons:commons-csv:1.14.1'
 			dependency 'io.github.resilience4j:resilience4j-spring-boot3:2.4.0'
 			// Coordinate verified on Harness FME Java SDK docs and Maven Central; 4.19.1 published 2026-10-29.
