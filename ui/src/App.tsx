@@ -107,8 +107,8 @@ const router = createBrowserRouter(
           <Route path="roles/new" lazy={page(() => import("./pages/admin/RoleFormPage"))} />
           <Route path="roles/:id/edit" lazy={page(() => import("./pages/admin/RoleFormPage"))} />
           <Route element={<CaseReviewRoute />}>
-            <Route path="reviewer-assignments" lazy={page(() => import("./pages/admin/ReviewerAssignmentsPage"))} />
-            <Route path="all-reviews" lazy={page(() => import("./pages/admin/AllReviewsPage"))} />
+            <Route path="reviewer-assignments" Component={RevampScreens.ReviewerLinks} />
+            <Route path="all-reviews" Component={RevampScreens.AllReviews} />
           </Route>
         </Route>
       </Route>

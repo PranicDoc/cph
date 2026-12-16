@@ -58,6 +58,8 @@ export const RevampScreens = {
   Transactions: withRevamp(() => import("@/pages/admin/TransactionsPage"), () => import("@/ui-new/screens/admin/TransactionsScreen")),
   GlobalConfig: withRevamp(() => import("@/pages/admin/GlobalConfigPage"), () => import("@/ui-new/screens/admin/GlobalConfigScreen")),
   Coupons: withRevamp(() => import("@/pages/admin/CouponsPage"), () => import("@/ui-new/screens/admin/CouponsScreen")),
+  ReviewerLinks: withRevamp(() => import("@/pages/admin/ReviewerAssignmentsPage"), () => import("@/ui-new/screens/admin/ReviewerLinksScreen")),
+  AllReviews: withRevamp(() => import("@/pages/admin/AllReviewsPage"), () => import("@/ui-new/screens/admin/AllReviewsScreen")),
 
   // Reviews
   ReviewQueue: withRevamp(() => import("@/pages/reviews/ReviewQueue"), () => import("@/ui-new/screens/reviews/ReviewQueueScreen")),
