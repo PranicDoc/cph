@@ -103,6 +103,41 @@ const isEmptyValue = (value: unknown) =>
   (typeof value === "string" && value.trim() === "") ||
   (Array.isArray(value) && value.length === 0);
 
+/**
+ * The rules every schema field is checked by: required, required-when-switched-on, the contact
+ * number's format and the field's own `validate`. Shared by both form renderers.
+ */
+export function fieldValidator(
+  fieldConfig: FieldConfig,
+  getValues: () => any,
+  isEnabled: () => boolean
+): (args: { value: any }) => string | undefined {
+  const { name, required } = fieldConfig;
+  return ({ value }) => {
+    if (required && isEmptyValue(value)) {
+      return "Required";
+    }
+    if (fieldConfig.requiredWhenEnabled && isEnabled() && isEmptyValue(value)) {
+      return "Please fill this in, or switch the toggle off";
+    }
+    // Contact number validation
+    if (name === "contact" && value) {
+      const normalized = value.replace(/\s+/g, "");
+      const phoneRegex = /^\+?\d{10,15}$/;
+      if (!phoneRegex.test(normalized)) {
+        return "Invalid contact number";
+      }
+    }
+    if (fieldConfig.validate) {
+      return fieldConfig.validate(value, getValues(), fieldConfig.name);
+    }
+    return undefined;
+  };
+}
+
+/** The most characters a typed field may hold (shared with the revamped renderer). */
+export const fieldLimit = (fieldConfig: FieldConfig) => typedFieldLimit(fieldConfig.type, fieldConfig.maxLength);
+
 export type FormGroup = {
   title?: string;
   containerClassName?: string;
@@ -159,28 +194,7 @@ export function DynamicField({
   // Run for BOTH onChange and onSubmit so a required field the user never
   // touched still fails validation when the form is submitted (onChange-only
   // validators skip untouched fields, letting an empty form through).
-  const runFieldValidation = ({ value }: any) => {
-    if (required && isEmptyValue(value)) {
-      return "Required";
-    }
-    if (fieldConfig.requiredWhenEnabled && enabled && isEmptyValue(value)) {
-      return "Please fill this in, or switch the toggle off";
-    }
-    // Contact number validation
-    if (name === "contact" && value) {
-      const normalized = value.replace(/\s+/g, "");
-
-      const phoneRegex = /^\+?\d{10,15}$/;
-
-      if (!phoneRegex.test(normalized)) {
-        return "Invalid contact number";
-      }
-    }
-    if (fieldConfig.validate) {
-      return fieldConfig.validate(value, form.state.values, fieldConfig.name);
-    }
-    return undefined;
-  };
+  const runFieldValidation = fieldValidator(fieldConfig, () => form.state.values, () => enabled);
 
   return (
     <form.Field

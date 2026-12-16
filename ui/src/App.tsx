@@ -67,7 +67,7 @@ const router = createBrowserRouter(
           <Route path="/" element={<HealerLayout />}>
             <Route index Component={RevampScreens.Dashboard} />
             <Route path="patients" Component={RevampScreens.Patients} />
-            <Route path="patients/:id/edit" lazy={page(() => import("./pages/PatientEdit"))} />
+            <Route path="patients/:id/edit" Component={RevampScreens.PatientEdit} />
             <Route path="registration" lazy={page(() => import("./pages/Registration"))} />
             <Route path="pdf-list" Component={RevampScreens.PdfList} />
             <Route path="session/:healingCaseId" lazy={page(() => import("./pages/Session"))} />

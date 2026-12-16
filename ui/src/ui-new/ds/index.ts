@@ -48,6 +48,7 @@ export { SwitchRow } from "./forms/SwitchRow";
 export { SegmentedControl, type Segment } from "./forms/SegmentedControl";
 export { CheckboxRow } from "./forms/CheckboxRow";
 export { CopyField } from "./forms/CopyField";
+export { FormActions } from "./forms/FormActions";
 
 export { ResponsiveSheet } from "./overlays/ResponsiveSheet";
 export { ActionMenu, type ActionMenuItem } from "./overlays/ActionMenu";
