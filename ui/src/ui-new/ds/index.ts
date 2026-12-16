@@ -31,6 +31,7 @@ export { KeyValueList, type KeyValueItem } from "./data/KeyValueList";
 export { List, ListRow } from "./data/ListRow";
 export { ResponsiveTable, type TableColumn } from "./data/ResponsiveTable";
 export { Pagination } from "./data/Pagination";
+export { LoadMoreTrigger } from "./data/LoadMoreTrigger";
 
 export { Banner } from "./feedback/Banner";
 

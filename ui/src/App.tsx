@@ -74,7 +74,7 @@ const router = createBrowserRouter(
             <Route path="patients" lazy={page(() => import("./pages/PatientsRoute"))} />
             <Route path="patients/:id/edit" lazy={page(() => import("./pages/PatientEdit"))} />
             <Route path="registration" lazy={page(() => import("./pages/Registration"))} />
-            <Route path="pdf-list" lazy={page(() => import("./pages/PdfList").then((m) => ({ default: m.PdfList })))} />
+            <Route path="pdf-list" lazy={page(() => import("./pages/PdfListRoute"))} />
             <Route path="session/:healingCaseId" lazy={page(() => import("./pages/Session"))} />
             <Route path="cases/:healingCaseId/summary" lazy={page(() => import("./pages/CaseSummary"))} />
             <Route path="cases/:healingCaseId/feedback" lazy={page(() => import("./pages/ManualFeedback"))} />
