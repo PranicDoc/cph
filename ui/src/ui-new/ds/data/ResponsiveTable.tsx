@@ -41,8 +41,23 @@ type ResponsiveTableProps<T> = {
   /** Name for the row's open action, such as (p) => `Open ${p.name}`. */
   rowSelectLabel?: (row: T) => string;
   initialSort?: { id: string; direction: "asc" | "desc" };
+  /**
+   * Buttons or a menu for the row, such as an ActionMenu. They sit in their own last column on
+   * desktop and at the card's top right on phones, outside the row's open button, so clicking
+   * them never opens the row.
+   */
+  rowActions?: (row: T) => ReactNode;
   className?: string;
 };
+
+/** Stops a click inside the actions slot from reaching the row. */
+function ActionsSlot({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center justify-end gap-1.5", className)} onClick={(e) => e.stopPropagation()}>
+      {children}
+    </span>
+  );
+}
 
 type Sort = { id: string; direction: "asc" | "desc" } | null;
 
@@ -69,6 +84,7 @@ export function ResponsiveTable<T>({
   onRowSelect,
   rowSelectLabel,
   initialSort,
+  rowActions,
   className,
 }: ResponsiveTableProps<T>) {
   const isPhone = useIsPhone();
@@ -129,19 +145,20 @@ export function ResponsiveTable<T>({
             </dl>
           );
           return (
-            <li key={rowKey(row)} className="hl-surface list-none rounded-2xl">
+            <li key={rowKey(row)} className="hl-surface relative list-none rounded-2xl">
+              {rowActions && <ActionsSlot className="absolute top-3 right-3 z-10">{rowActions(row)}</ActionsSlot>}
               {onRowSelect ? (
                 <button
                   type="button"
                   onClick={() => onRowSelect(row)}
                   aria-label={rowSelectLabel?.(row)}
-                  className="block w-full rounded-2xl p-4 text-left focus-visible:ring-2 focus-visible:ring-[var(--hl-ring)]"
+                  className={cn("block w-full rounded-2xl p-4 text-left focus-visible:ring-2 focus-visible:ring-[var(--hl-ring)]", rowActions && "pr-14")}
                 >
                   {head}
                   {detailList}
                 </button>
               ) : (
-                <div className="p-4">
+                <div className={cn("p-4", rowActions && "pr-14")}>
                   {head}
                   {detailList}
                 </div>
@@ -190,6 +207,11 @@ export function ResponsiveTable<T>({
                 </TableHead>
               );
             })}
+            {rowActions && (
+              <TableHead scope="col" className="h-11 w-28 px-4 text-right">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -201,6 +223,7 @@ export function ResponsiveTable<T>({
                       <Skeleton className="h-4 w-3/4 rounded" />
                     </TableCell>
                   ))}
+                  {rowActions && <TableCell className="px-4 py-3.5" />}
                 </TableRow>
               ))
             : sorted.map((row) => (
@@ -228,6 +251,11 @@ export function ResponsiveTable<T>({
                       )}
                     </TableCell>
                   ))}
+                  {rowActions && (
+                    <TableCell className="px-3 py-2 text-right">
+                      <ActionsSlot>{rowActions(row)}</ActionsSlot>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
         </TableBody>

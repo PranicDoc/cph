@@ -14,6 +14,7 @@ export function SelectField({
   error,
   required,
   hideLabel,
+  labelAside,
   disabled,
   searchable,
   id,
@@ -28,13 +29,15 @@ export function SelectField({
   error?: ReactNode;
   required?: boolean;
   hideLabel?: boolean;
+  /** Small control or note at the right of the label. */
+  labelAside?: ReactNode;
   disabled?: boolean;
   searchable?: boolean;
   id?: string;
   className?: string;
 }) {
   return (
-    <Field label={label} help={help} error={error} required={required} hideLabel={hideLabel} id={id} className={className}>
+    <Field label={label} help={help} error={error} required={required} hideLabel={hideLabel} labelAside={labelAside} id={id} className={className}>
       {(control) => (
         <SingleSelect
           id={control.id}

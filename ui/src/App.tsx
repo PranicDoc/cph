@@ -71,7 +71,7 @@ const router = createBrowserRouter(
         <Route element={<EventStreamRoute />}>
           <Route path="/" element={<HealerLayout />}>
             <Route index lazy={page(() => import("./pages/Dashboard"))} />
-            <Route path="patients" lazy={page(() => import("./pages/Patients"))} />
+            <Route path="patients" lazy={page(() => import("./pages/PatientsRoute"))} />
             <Route path="patients/:id/edit" lazy={page(() => import("./pages/PatientEdit"))} />
             <Route path="registration" lazy={page(() => import("./pages/Registration"))} />
             <Route path="pdf-list" lazy={page(() => import("./pages/PdfList").then((m) => ({ default: m.PdfList })))} />
