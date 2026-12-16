@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -62,9 +62,9 @@ class AuditPoolDeadlockTest {
     @Autowired private AuditLogRepository auditLogRepository;
     @Autowired private AuditLogWriter auditLogWriter;
 
-    @MockBean private CreditService creditService;
-    @MockBean private CreditGateService creditGateService;
-    @MockBean private CreditServiceClient creditServiceClient;
+    @MockitoBean private CreditService creditService;
+    @MockitoBean private CreditGateService creditGateService;
+    @MockitoBean private CreditServiceClient creditServiceClient;
 
     @Test
     void concurrentAuditedRequests_doNotStarveThePool_andAreAllAudited() throws Exception {

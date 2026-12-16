@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -56,10 +56,10 @@ import static org.mockito.Mockito.when;
 @ActiveProfiles("test")
 class TenantIsolationHttpTest {
 
-    @MockBean private RolePermissionLookupService permissions;
-    @MockBean private com.pranicdoc.cph.auth.service.HealerCacheService healerCacheService;
-    @MockBean private StorageService storageService;
-    @MockBean private StorageObjectReader storageObjectReader;
+    @MockitoBean private RolePermissionLookupService permissions;
+    @MockitoBean private com.pranicdoc.cph.auth.service.HealerCacheService healerCacheService;
+    @MockitoBean private StorageService storageService;
+    @MockitoBean private StorageObjectReader storageObjectReader;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtService jwtService;

@@ -14,7 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -51,9 +51,9 @@ class ExposedSurfaceHttpTest {
 
     static final String APP_ORIGIN = "https://app.healingark.example";
 
-    @MockBean private RolePermissionLookupService permissions;
-    @MockBean private HealerCacheService healerCacheService;
-    @MockBean private ProtocolImportJobService importJobs;
+    @MockitoBean private RolePermissionLookupService permissions;
+    @MockitoBean private HealerCacheService healerCacheService;
+    @MockitoBean private ProtocolImportJobService importJobs;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtService jwtService;

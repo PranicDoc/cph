@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -51,9 +51,9 @@ class SessionHardeningHttpTest {
     private static final String OLD_PASSWORD = "oldPass123";
     private static final String NEW_PASSWORD = "newPass456";
 
-    @MockBean private StorageService storageService;
-    @MockBean private StorageObjectReader storageObjectReader;
-    @MockBean private NotificationSender notificationSender;
+    @MockitoBean private StorageService storageService;
+    @MockitoBean private StorageObjectReader storageObjectReader;
+    @MockitoBean private NotificationSender notificationSender;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private HealerRepository healers;

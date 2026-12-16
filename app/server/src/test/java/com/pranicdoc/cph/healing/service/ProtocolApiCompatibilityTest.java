@@ -26,7 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,8 +51,8 @@ class ProtocolApiCompatibilityTest {
 
     private static final String BOOK = "Advanced Pranic Healing";
 
-    @MockBean private SecurityContextUtil security;
-    @MockBean private HealerCacheService healerCacheService;
+    @MockitoBean private SecurityContextUtil security;
+    @MockitoBean private HealerCacheService healerCacheService;
 
     @Autowired private CaseService caseService;
     @Autowired private CaseRepository cases;

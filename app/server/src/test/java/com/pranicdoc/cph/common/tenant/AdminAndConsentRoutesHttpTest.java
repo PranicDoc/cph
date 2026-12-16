@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -51,8 +51,8 @@ class AdminAndConsentRoutesHttpTest {
     private static final Set<Resource> ADMIN_RESOURCES = Set.of(Resource.ROLES, Resource.GLOBAL_CONFIG,
             Resource.LEGAL_DOCUMENTS, Resource.ACCOUNTS, Resource.HEALER_REG, Resource.PACKAGES, Resource.CREDIT_ACCOUNTS);
 
-    @MockBean private RolePermissionLookupService permissions;
-    @MockBean private com.pranicdoc.cph.auth.service.HealerCacheService healerCacheService;
+    @MockitoBean private RolePermissionLookupService permissions;
+    @MockitoBean private com.pranicdoc.cph.auth.service.HealerCacheService healerCacheService;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtService jwtService;

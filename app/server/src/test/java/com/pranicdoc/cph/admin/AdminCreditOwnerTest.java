@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
@@ -50,7 +51,7 @@ class AdminCreditOwnerTest {
     @Test
     void adjustTakesTheOwnerFromThePath() {
         upstream.expect(requestTo("http://credit/credits/adjust")).andExpect(method(HttpMethod.POST))
-                .andExpect(content().json(owned("HEALER", TARGET, "\"amount\":5,\"notes\":\"n\""), true))
+                .andExpect(content().json(owned("HEALER", TARGET, "\"amount\":5,\"notes\":\"n\""), JsonCompareMode.STRICT))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
         controller.adjust("healer", TARGET, owned("CLINIC", OTHER, "\"amount\":5,\"notes\":\"n\""), null);
@@ -61,7 +62,7 @@ class AdminCreditOwnerTest {
     @Test
     void paygTakesTheOwnerFromThePath() {
         upstream.expect(requestTo("http://credit/credits/accounts/payg")).andExpect(method(HttpMethod.PUT))
-                .andExpect(content().json(owned("HEALER", TARGET, "\"paygEnabled\":true"), true))
+                .andExpect(content().json(owned("HEALER", TARGET, "\"paygEnabled\":true"), JsonCompareMode.STRICT))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
         controller.togglePayg("HEALER", TARGET, owned("HEALER", OTHER, "\"paygEnabled\":true"));
@@ -94,7 +95,7 @@ class AdminCreditOwnerTest {
     @Test
     void superAdminStillReachesANonHealerAccount() {
         upstream.expect(requestTo("http://credit/credits/adjust"))
-                .andExpect(content().json(owned("CLINIC", TARGET, "\"amount\":5"), true))
+                .andExpect(content().json(owned("CLINIC", TARGET, "\"amount\":5"), JsonCompareMode.STRICT))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
         controller.adjust("CLINIC", TARGET, "{\"amount\":5}", null);

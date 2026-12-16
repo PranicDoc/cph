@@ -7,7 +7,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Duration;
@@ -28,7 +28,7 @@ class OutboxRepositoryIntegrationTest {
     @Autowired private OutboxRepository repository;
     @Autowired private EntityManager entityManager;
     // Required by an entity listener in the JPA slice (same as the masterdata @DataJpaTest classes).
-    @MockBean private SecurityContextUtil securityContextUtil;
+    @MockitoBean private SecurityContextUtil securityContextUtil;
 
     @Test
     void claim_movesPendingRowToProcessing_once() {

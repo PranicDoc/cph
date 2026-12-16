@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -61,8 +61,8 @@ class HealerEraseServiceReviewDataIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private RecordPurger purger;
     @Autowired private PlatformTransactionManager txManager;
-    @MockBean private SecurityContextUtil securityContextUtil;
-    @MockBean private StorageService storage;
+    @MockitoBean private SecurityContextUtil securityContextUtil;
+    @MockitoBean private StorageService storage;
 
     private ReviewErasureFixtures fx;
     @Autowired private HealerEraseService service;

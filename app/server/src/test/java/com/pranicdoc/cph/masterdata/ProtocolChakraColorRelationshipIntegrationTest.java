@@ -19,7 +19,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,8 +69,8 @@ class ProtocolChakraColorRelationshipIntegrationTest {
     // JpaConfig's @EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl") is picked up by the
     // @DataJpaTest slice, and AuditorAwareImpl needs these two beans — mocked here rather than
     // provided for real, matching MasterDataControllerAuthorizationTest's precedent for the same pair.
-    @MockBean private HealerCacheService healerCacheService;
-    @MockBean private SecurityContextUtil securityContextUtil;
+    @MockitoBean private HealerCacheService healerCacheService;
+    @MockitoBean private SecurityContextUtil securityContextUtil;
 
     private ProtocolCatalog newProtocol(String name, int page) {
         ProtocolCatalog p = new ProtocolCatalog();

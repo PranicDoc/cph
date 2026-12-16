@@ -1,0 +1,39 @@
+# Weekly update pull requests for every package source in this repository, grouped so
+# each ecosystem opens at most one minor/patch PR a week. Major versions come as their
+# own PRs. Security updates are separate and immediate once Dependabot security
+# updates are enabled in the repository settings.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /app
+    schedule:
+      interval: weekly
+    groups:
+      gradle-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /ui
+    schedule:
+      interval: weekly
+    groups:
+      ui-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: weekly
+    groups:
+      e2e-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories: [/app, /ui]
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
