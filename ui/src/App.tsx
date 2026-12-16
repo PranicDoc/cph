@@ -14,7 +14,7 @@ import {
 import { Toaster } from "sonner";
 import Layout from "./components/Layout";
 import PublicShell from "./components/PublicShell";
-import Login from "./pages/Login";
+import Login from "./pages/LoginRoute";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/admin/AdminRoute";
