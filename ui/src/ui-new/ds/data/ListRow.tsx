@@ -15,11 +15,13 @@ type ListRowProps = {
   /** Accessible name for the row button when the title alone is not enough. */
   selectLabel?: string;
   chevron?: boolean;
+  /** Marks the row that is open beside the list. */
+  selected?: boolean;
   className?: string;
 };
 
 /** One row in a list: the phone form of a table row, and the base for menus and settings lists. */
-export function ListRow({ leading, title, subtitle, trailing, onSelect, selectLabel, chevron, className }: ListRowProps) {
+export function ListRow({ leading, title, subtitle, trailing, onSelect, selectLabel, chevron, selected, className }: ListRowProps) {
   const body = (
     <>
       {leading}
@@ -39,7 +41,12 @@ export function ListRow({ leading, title, subtitle, trailing, onSelect, selectLa
           type="button"
           onClick={onSelect}
           aria-label={selectLabel}
-          className={cn(rowClass, "rounded-xl transition-colors hover:bg-[var(--hl-primary-soft)] focus-visible:bg-[var(--hl-primary-soft)]")}
+          aria-current={selected ? "true" : undefined}
+          className={cn(
+            rowClass,
+            "rounded-xl transition-colors hover:bg-[var(--hl-primary-soft)] focus-visible:bg-[var(--hl-primary-soft)]",
+            selected && "bg-[var(--hl-primary-soft)] ring-1 ring-inset ring-[var(--hl-hair-strong)]"
+          )}
         >
           {body}
         </button>
