@@ -20,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
@@ -77,6 +78,8 @@ class BootstrapControllerTest {
      */
     private static final String ASSIGN_ROLE_LITERAL = "hasRole('SUPADM')";
 
+    private static final String BOOTSTRAP_TOKEN = "one-time-setup-value";
+
     private HealerRepository healerRepository;
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
@@ -96,6 +99,7 @@ class BootstrapControllerTest {
 
         BootstrapController controller = new BootstrapController(
                 healerRepository, passwordEncoder, jwtService, cookieUtil, roleAssignmentService);
+        ReflectionTestUtils.setField(controller, "bootstrapToken", BOOTSTRAP_TOKEN);
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setValidator(new LocalValidatorFactoryBean())
@@ -121,7 +125,7 @@ class BootstrapControllerTest {
         // exists to authenticate as. Silently adding an authorization
         // annotation here would break first-run installation.
         Method method = BootstrapController.class.getMethod(
-                "bootstrap", BootstrapRequest.class, HttpServletResponse.class);
+                "bootstrap", BootstrapRequest.class, String.class, HttpServletResponse.class);
 
         assertThat(method.getAnnotation(PreAuthorize.class)).isNull();
     }
@@ -282,6 +286,7 @@ class BootstrapControllerTest {
                 """;
 
         mockMvc.perform(post("/api/v1/bootstrap")
+                        .header("X-Bootstrap-Token", BOOTSTRAP_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
@@ -303,11 +308,52 @@ class BootstrapControllerTest {
                 """;
 
         mockMvc.perform(post("/api/v1/bootstrap")
+                        .header("X-Bootstrap-Token", BOOTSTRAP_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isConflict());
 
         verify(healerRepository, never()).save(any());
         verifyNoInteractions(roleAssignmentService);
+    }
+
+    @Test
+    void bootstrap_withoutTheToken_returns404_andTouchesNothing() throws Exception {
+        String body = """
+                {"fullName":"First Admin","email":"admin@example.com",
+                 "password":"secret123"}
+                """;
+
+        mockMvc.perform(post("/api/v1/bootstrap")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/v1/bootstrap")
+                        .header("X-Bootstrap-Token", "wrong-value")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isNotFound());
+
+        verifyNoInteractions(healerRepository, cookieUtil, jwtService);
+    }
+
+    @Test
+    void bootstrap_whenNoTokenIsConfigured_staysClosedEvenForAnEmptyHeader() throws Exception {
+        BootstrapController closed = new BootstrapController(
+                healerRepository, passwordEncoder, jwtService, cookieUtil, roleAssignmentService);
+        ReflectionTestUtils.setField(closed, "bootstrapToken", "");
+        MockMvc closedMvc = MockMvcBuilders.standaloneSetup(closed)
+                .setValidator(new LocalValidatorFactoryBean())
+                .build();
+
+        closedMvc.perform(post("/api/v1/bootstrap")
+                        .header("X-Bootstrap-Token", "")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"First Admin","email":"admin@example.com","password":"secret123"}
+                                """))
+                .andExpect(status().isNotFound());
+
+        verifyNoInteractions(healerRepository);
     }
 }

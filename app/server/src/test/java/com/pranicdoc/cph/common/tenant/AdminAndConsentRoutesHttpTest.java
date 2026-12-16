@@ -41,11 +41,13 @@ import static org.mockito.Mockito.when;
  * the practitioner grants (no admin resource), as the baseline role does; a patient link and an anonymous caller
  * hold nothing. Only a super admin opens the admin routes; consent rows answer to their own subject only.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.bootstrap.token=" + AdminAndConsentRoutesHttpTest.BOOTSTRAP_TOKEN)
 @AutoConfigureMockMvc
 @Import(TestRedisConfig.class)
 @ActiveProfiles("test")
 class AdminAndConsentRoutesHttpTest {
+
+    static final String BOOTSTRAP_TOKEN = "routes-test-bootstrap-token";
 
     /** The admin resources the practitioner baseline role never grants. */
     private static final Set<Resource> ADMIN_RESOURCES = Set.of(Resource.ROLES, Resource.GLOBAL_CONFIG,
@@ -190,10 +192,14 @@ class AdminAndConsentRoutesHttpTest {
     }
 
     @Test
-    void bootstrapIsClosedOnceAnAccountExists() throws Exception {
+    void bootstrapIsClosedWithoutTheTokenAndOnceAnAccountExists() throws Exception {
         String body = "{\"fullName\":\"X\",\"email\":\"" + UUID.randomUUID() + "@x.com\","
                 + "\"phone\":\"9999999999\",\"password\":\"Str0ng-Passw0rd!\"}";
-        assertThat(status(new Route(HttpMethod.POST, "/api/v1/bootstrap", body))).isEqualTo(409);
+        assertThat(status(new Route(HttpMethod.POST, "/api/v1/bootstrap", body))).isEqualTo(404);
+        int withToken = mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/bootstrap")
+                .header("X-Bootstrap-Token", BOOTSTRAP_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse().getStatus();
+        assertThat(withToken).isEqualTo(409);
     }
 
     @Test

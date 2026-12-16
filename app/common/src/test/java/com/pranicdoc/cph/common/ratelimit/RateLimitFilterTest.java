@@ -198,13 +198,38 @@ class RateLimitFilterTest {
     // --- Non-target endpoint is never limited -------------------------------------------
 
     @Test
-    void refresh_isNotATargetEndpoint_neverConsultsProxyManager() throws Exception {
-        when(request.getServletPath()).thenReturn("/api/v1/auth/refresh");
+    void logout_isNotATargetEndpoint_neverConsultsProxyManager() throws Exception {
+        when(request.getServletPath()).thenReturn("/api/v1/auth/logout");
 
         filter.doFilter(request, response, filterChain);
 
         verify(filterChain, times(1)).doFilter(request, response);
         verifyNoInteractions(proxyManager);
+        verifyNoInteractions(handlerExceptionResolver);
+    }
+
+    // --- Token exchanges are limited per IP ---------------------------------------------
+
+    @Test
+    void refresh_ipBucketExhausted_rejectsWith429() throws Exception {
+        stubRequest("/api/v1/auth/refresh", null, "203.0.113.10", null);
+        stubBucketByKeySubstring("refresh:ip:203.0.113.10", bucketThatReturns(false));
+
+        filter.doFilter(request, response, filterChain);
+
+        verify(handlerExceptionResolver).resolveException(eq(request), eq(response), any(),
+                any(RateLimitExceededException.class));
+        verifyNoInteractions(filterChain);
+    }
+
+    @Test
+    void initFeedbackSession_underThreshold_passes() throws Exception {
+        stubRequest("/api/v1/auth/init-feedback-session", "{\"token\":\"abc\"}", "203.0.113.10", null);
+        stubBucketByKeySubstring("init-feedback-session:ip:", bucketThatReturns(true));
+
+        filter.doFilter(request, response, filterChain);
+
+        verify(filterChain, times(1)).doFilter(any(HttpServletRequest.class), eq(response));
         verifyNoInteractions(handlerExceptionResolver);
     }
 

@@ -18,9 +18,10 @@ patients pile up in production on every deploy.
 - It is opened only by a token of type `E2E_CLEANUP`, valid 5 minutes, that the app issues at
   `POST /api/v1/internal/e2e/token` to that healer's own sign-in. No stored delete key.
 - Every refusal is an empty 404.
-- The test healer id is the default of `app.e2e.test-healer-id` in `application.yaml`, so a deploy needs no server
-  setting. `E2E_TEST_HEALER_ID` overrides it, and an empty value switches both endpoints off. The repository is
-  public, so the id is public; on its own it opens nothing, because a token needs that healer's password.
+- The test healer is named by `E2E_TEST_HEALER_ID` (`app.e2e.test-healer-id`). Without it both endpoints are off,
+  so an environment that runs no end-to-end tests has no delete path. (Amended 2026-12-16: the id used to be the
+  default in `application.yaml`, which left the endpoints on in every environment; each environment that runs the
+  tests now sets it.)
 
 ## Consequences
 

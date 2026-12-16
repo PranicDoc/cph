@@ -193,10 +193,14 @@ app:
   internal:
     # Guards /api/v1/internal/**. Empty = those endpoints answer 404.
     api-key: ${INTERNAL_API_KEY:}
+  # POST /api/v1/bootstrap creates the first super admin of an empty database. It answers 404 unless
+  # BOOTSTRAP_TOKEN is set and sent back as the X-Bootstrap-Token header. Set it only for that one call.
+  bootstrap:
+    token: ${BOOTSTRAP_TOKEN:}
   # The end-to-end run's own cleanup (/api/v1/internal/e2e/**): only this healer may delete, and only their
-  # own "E2E Patient-..." test patients. E2E_TEST_HEALER_ID set but empty = those endpoints answer 404.
+  # own "E2E Patient-..." test patients. Off (404) unless the environment sets E2E_TEST_HEALER_ID (ADR 0002).
   e2e:
-    test-healer-id: ${E2E_TEST_HEALER_ID:01a26fd9-3d44-7d49-a15f-885cc5c4c333}
+    test-healer-id: ${E2E_TEST_HEALER_ID:}
     token-ttl: ${E2E_TOKEN_TTL:PT5M}
 
 storage:
