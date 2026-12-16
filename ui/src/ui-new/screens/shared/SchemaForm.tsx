@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CustomDOBPicker } from "@/components/CustomDOBPicker";
-import { fieldLimit, fieldValidator, type FieldConfig, type FormGroup, type FormSchema } from "@/components/DynamicFormEngine";
+import type { FieldConfig, FormGroup, FormSchema } from "@/components/DynamicFormEngine";
+import { fieldLimit, fieldValidator } from "@/components/fieldRules";
 import { FileUpload } from "@/components/FileUPload";
 import { InfoTip } from "@/components/InfoTip";
 import { TableInput } from "@/components/TableInput";
