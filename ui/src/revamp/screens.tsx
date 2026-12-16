@@ -48,6 +48,8 @@ export const RevampScreens = {
   Registration: withRevamp(() => import("@/pages/Registration"), () => import("@/ui-new/screens/healer/registration/RegistrationScreen")),
   PatientEdit: withRevamp(() => import("@/pages/PatientEdit"), () => import("@/ui-new/screens/healer/patients/PatientEditScreen")),
   ManualFeedback: withRevamp(() => import("@/pages/ManualFeedback"), () => import("@/ui-new/screens/healer/feedback/ManualFeedbackScreen")),
+  Session: withRevamp(() => import("@/pages/Session"), () => import("@/ui-new/screens/healer/cases/SessionScreen")),
+  CaseSummary: withRevamp(() => import("@/pages/CaseSummary"), () => import("@/ui-new/screens/healer/cases/CaseSummaryScreen")),
   Profile: withRevamp(
     () => import("@/pages/Profile"),
     async () => {

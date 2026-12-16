@@ -70,8 +70,8 @@ const router = createBrowserRouter(
             <Route path="patients/:id/edit" Component={RevampScreens.PatientEdit} />
             <Route path="registration" Component={RevampScreens.Registration} />
             <Route path="pdf-list" Component={RevampScreens.PdfList} />
-            <Route path="session/:healingCaseId" lazy={page(() => import("./pages/Session"))} />
-            <Route path="cases/:healingCaseId/summary" lazy={page(() => import("./pages/CaseSummary"))} />
+            <Route path="session/:healingCaseId" Component={RevampScreens.Session} />
+            <Route path="cases/:healingCaseId/summary" Component={RevampScreens.CaseSummary} />
             <Route path="cases/:healingCaseId/feedback" Component={RevampScreens.ManualFeedback} />
             <Route path="cases/:healingCaseId/close" lazy={page(() => import("./ui-new/pages/CloseCase"))} />
             <Route path="profile" Component={RevampScreens.Profile} />
