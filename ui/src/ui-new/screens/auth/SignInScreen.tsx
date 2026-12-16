@@ -10,32 +10,16 @@ import {
   Divider,
   Form,
   GoogleIcon,
-  Heading,
   Inline,
-  Stack,
-  Text,
   TextField,
   TextLink,
 } from "@/ui-new/ds";
+import { AuthPromise } from "./AuthPromise";
 import { useSignIn } from "./useSignIn";
 
 const firstError = (errors: unknown[]) => (errors.length > 0 ? String(errors[0]) : undefined);
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function BrandPromise() {
-  return (
-    <Stack gap="md">
-      <Heading level={2} size="xl" className="text-white">
-        Every session, scan and report in one calm place.
-      </Heading>
-      <Text className="text-white/80">
-        Register patients, record scans and protocols, close cases and send polished reports, from your desk or your
-        phone.
-      </Text>
-    </Stack>
-  );
-}
 
 /** Sign in with email and password, or with Google. */
 export default function SignInScreen() {
@@ -49,7 +33,7 @@ export default function SignInScreen() {
     <AuthLayout
       title="Welcome back"
       description="Sign in to your healing practice."
-      promise={<BrandPromise />}
+      promise={<AuthPromise />}
       footer={
         <>
           New healer? <TextLink to="/signup" weight="semibold">Create an account</TextLink>

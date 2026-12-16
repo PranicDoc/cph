@@ -5,11 +5,16 @@
  */
 import Layout from "@/components/Layout";
 import AdminLayout from "@/components/admin/AdminLayout";
+import Forbidden from "@/pages/Forbidden";
 import LoginPage from "@/pages/Login";
+import NotFound from "@/pages/NotFound";
+import Unauthorized from "@/pages/Unauthorized";
+import PublicShell from "@/components/PublicShell";
 import { versioned } from "@/ui-version";
 import { loaded, withRevamp } from "./withRevamp";
 
 const CurrentHealerLayout = versioned(Layout, () => import("@/ui-new/shell/HealerShell"));
+const CurrentPublicLayout = versioned(PublicShell, () => import("@/ui-new/shell/NewPublicShell"));
 const CurrentAdminLayout = versioned(AdminLayout, () => import("@/ui-new/shell/AdminShell"));
 
 const named =
@@ -21,8 +26,19 @@ export const RevampScreens = {
   HealerLayout: withRevamp(loaded(CurrentHealerLayout), () => import("@/ui-new/screens/shell/RevampShell").then(named("RevampHealerShell"))),
   AdminLayout: withRevamp(loaded(CurrentAdminLayout), () => import("@/ui-new/screens/shell/RevampShell").then(named("RevampAdminShell"))),
 
-  // Sign-in
+  PublicLayout: withRevamp(loaded(CurrentPublicLayout), () => import("@/ui-new/screens/shell/RevampPublicShell")),
+
+  // Sign-in, sign-up and account links
   Login: withRevamp(loaded(LoginPage), () => import("@/ui-new/screens/auth/SignInScreen")),
+  Signup: withRevamp(() => import("@/pages/Signup"), () => import("@/ui-new/screens/auth/SignUpScreen")),
+  ForgotPassword: withRevamp(() => import("@/pages/ForgotPassword"), () => import("@/ui-new/screens/auth/ForgotPasswordScreen")),
+  ResetPassword: withRevamp(() => import("@/pages/ResetPassword"), () => import("@/ui-new/screens/auth/ResetPasswordScreen")),
+  AcceptInvite: withRevamp(() => import("@/pages/AcceptInvite"), () => import("@/ui-new/screens/auth/AcceptInviteScreen")),
+
+  // Blocking states
+  NotFound: withRevamp(loaded(NotFound), () => import("@/ui-new/screens/auth/StatusScreens").then(named("NotFoundScreen"))),
+  Forbidden: withRevamp(loaded(Forbidden), () => import("@/ui-new/screens/auth/StatusScreens").then(named("ForbiddenScreen"))),
+  Unauthorized: withRevamp(loaded(Unauthorized), () => import("@/ui-new/screens/auth/StatusScreens").then(named("UnauthorizedScreen"))),
 
   // Healer app
   Dashboard: withRevamp(() => import("@/pages/Dashboard"), () => import("@/ui-new/screens/healer/Dashboard")),

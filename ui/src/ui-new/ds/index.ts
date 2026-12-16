@@ -24,6 +24,7 @@ export { Button, type ButtonProps } from "./actions/Button";
 export { hlButton } from "./actions/buttonVariants";
 export { IconButton } from "./actions/IconButton";
 export { TextLink } from "./actions/TextLink";
+export { LinkButton } from "./actions/LinkButton";
 
 export { StatusPill, Tag } from "./data/StatusPill";
 export { IconTile } from "./data/IconTile";

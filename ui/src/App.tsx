@@ -4,7 +4,7 @@
  */
 
 import type { ComponentType } from "react";
-import { UiVersionProvider, versioned } from "./ui-version";
+import { UiVersionProvider } from "./ui-version";
 import {
   createBrowserRouter,
   createRoutesFromElements,
@@ -12,7 +12,6 @@ import {
   Route,
 } from "react-router-dom";
 import { Toaster } from "sonner";
-import PublicShell from "./components/PublicShell";
 import { RevampScreens } from "./revamp/screens";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -21,9 +20,6 @@ import { PatientProvider } from "./context/PatientContext";
 import { CaseReviewRoute } from "./components/CaseReviewRoute";
 import { RazorpayCheckoutRoute } from "./components/RazorpayCheckoutRoute";
 import { EventStreamRoute } from "./context/EventStreamProvider";
-import Unauthorized from "./pages/Unauthorized";
-import Forbidden from "./pages/Forbidden";
-import NotFound from "./pages/NotFound";
 import OAuth2Success from "./components/OAuth2Success";
 
 // Pages load when first opened, so the login screen doesn't download the whole app.
@@ -36,7 +32,7 @@ const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({
 // The healer and admin shells also have a revamped version, picked by the switch in src/revamp.
 const HealerLayout = RevampScreens.HealerLayout;
 const AdminLayoutRoute = RevampScreens.AdminLayout;
-const PublicLayout = versioned(PublicShell, () => import("./ui-new/shell/NewPublicShell"));
+const PublicLayout = RevampScreens.PublicLayout;
 
 // react-router v7 data router. The route tree below is the exact same JSX
 // tree that previously lived inside the declarative router element pair — it
@@ -47,8 +43,8 @@ const router = createBrowserRouter(
   createRoutesFromElements(
     <>
       <Route path="/login" Component={RevampScreens.Login} />
-      <Route path="/unauthorized" element={<Unauthorized />} />
-      <Route path="/forbidden" element={<Forbidden />} />
+      <Route path="/unauthorized" Component={RevampScreens.Unauthorized} />
+      <Route path="/forbidden" Component={RevampScreens.Forbidden} />
       <Route path="/oauth2/success" element={<OAuth2Success />} />
 
       {/* Public pages — minimal branded shell, no nav */}
@@ -59,10 +55,10 @@ const router = createBrowserRouter(
           lazy={page(() => import("./pages/Registration"))}
         />
         <Route path="/feedback" lazy={page(() => import("./pages/Feedback"))} />
-        <Route path="/accept-invite" lazy={page(() => import("./pages/AcceptInvite"))} />
-        <Route path="/signup" lazy={page(() => import("./pages/Signup"))} />
-        <Route path="/forgot-password" lazy={page(() => import("./pages/ForgotPassword"))} />
-        <Route path="/reset-password" lazy={page(() => import("./pages/ResetPassword"))} />
+        <Route path="/accept-invite" Component={RevampScreens.AcceptInvite} />
+        <Route path="/signup" Component={RevampScreens.Signup} />
+        <Route path="/forgot-password" Component={RevampScreens.ForgotPassword} />
+        <Route path="/reset-password" Component={RevampScreens.ResetPassword} />
       </Route>
 
       {/* Protected healer routes */}
@@ -120,7 +116,7 @@ const router = createBrowserRouter(
         </Route>
       </Route>
 
-      <Route path="*" element={<NotFound />} />
+      <Route path="*" Component={RevampScreens.NotFound} />
     </>
   )
 );
