@@ -51,9 +51,9 @@ type ResponsiveTableProps<T> = {
 };
 
 /** Stops a click inside the actions slot from reaching the row. */
-function ActionsSlot({ children, className }: { children: ReactNode; className?: string }) {
+function ActionsSlot({ children, className, tour }: { children: ReactNode; className?: string; tour?: string }) {
   return (
-    <span className={cn("inline-flex items-center justify-end gap-1.5", className)} onClick={(e) => e.stopPropagation()}>
+    <span className={cn("inline-flex items-center justify-end gap-1.5", className)} data-tour={tour} onClick={(e) => e.stopPropagation()}>
       {children}
     </span>
   );
@@ -115,7 +115,7 @@ export function ResponsiveTable<T>({
     const details = columns.filter((c) => c !== title && c !== subtitle && c !== trailing && c.phone !== "hidden");
     if (loading) {
       return (
-        <Stack gap="xs" aria-busy="true" aria-label={label}>
+        <Stack gap="xs" aria-busy="true" aria-label={label} data-tour="list">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-20 rounded-2xl" />
           ))}
@@ -123,8 +123,8 @@ export function ResponsiveTable<T>({
       );
     }
     return (
-      <Stack as="ul" gap="xs" aria-label={label} className={cn("m-0 p-0", className)}>
-        {sorted.map((row) => {
+      <Stack as="ul" gap="xs" aria-label={label} className={cn("m-0 p-0", className)} data-tour="list">
+        {sorted.map((row, rowIndex) => {
           const titleContent = (
             <Text as="span" weight="semibold" truncate>
               {title.cell(row)}
@@ -133,7 +133,11 @@ export function ResponsiveTable<T>({
           const aside = (trailing || rowActions) && (
             <span className="pointer-events-none relative z-10 ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
               {trailing && <span className="shrink-0">{trailing.cell(row)}</span>}
-              {rowActions && <ActionsSlot className="pointer-events-auto flex-wrap">{rowActions(row)}</ActionsSlot>}
+              {rowActions && (
+                <ActionsSlot className="pointer-events-auto flex-wrap" tour={rowIndex === 0 ? "row-actions" : undefined}>
+                  {rowActions(row)}
+                </ActionsSlot>
+              )}
             </span>
           );
           return (
@@ -185,7 +189,7 @@ export function ResponsiveTable<T>({
     setSort((s) => (s?.id !== id ? { id, direction: "asc" } : s.direction === "asc" ? { id, direction: "desc" } : null));
 
   return (
-    <div className={cn("hl-surface overflow-hidden rounded-2xl", className)}>
+    <div className={cn("hl-surface overflow-hidden rounded-2xl", className)} data-tour="list">
       <Table aria-label={label} aria-busy={loading || undefined} className="table-fixed">
         <TableHeader>
           <TableRow className="border-[var(--hl-hair)] hover:bg-transparent">
@@ -237,7 +241,7 @@ export function ResponsiveTable<T>({
                   {rowActions && <TableCell className="px-4 py-3.5" />}
                 </TableRow>
               ))
-            : sorted.map((row) => (
+            : sorted.map((row, rowIndex) => (
                 <TableRow
                   key={rowKey(row)}
                   onClick={onRowSelect ? () => onRowSelect(row) : undefined}
@@ -264,7 +268,7 @@ export function ResponsiveTable<T>({
                   ))}
                   {rowActions && (
                     <TableCell className="px-3 py-2 text-right">
-                      <ActionsSlot>{rowActions(row)}</ActionsSlot>
+                      <ActionsSlot tour={rowIndex === 0 ? "row-actions" : undefined}>{rowActions(row)}</ActionsSlot>
                     </TableCell>
                   )}
                 </TableRow>

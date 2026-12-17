@@ -23,7 +23,7 @@ export function MasterDetail({
 }) {
   return (
     <div className={cn("grid min-w-0 gap-5 md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] md:items-start", className)}>
-      <Surface as="nav" aria-label={listLabel} padding="sm" className={cn("flex min-w-0 flex-col gap-1 md:sticky md:top-24", showDetail && "max-md:hidden")}>
+      <Surface as="nav" data-tour="step-list" aria-label={listLabel} padding="sm" className={cn("flex min-w-0 flex-col gap-1 md:sticky md:top-24", showDetail && "max-md:hidden")}>
         {list}
       </Surface>
       <Surface as="section" ref={detailRef} data-panel="detail" padding="none" className={cn("flex flex-col", !showDetail && "max-md:hidden")}>

@@ -7,6 +7,7 @@ import { AUTO_SUBMIT_LABEL, AUTO_SUBMIT_NOTE, GOOGLE_EMAIL_CHANGE_NOTE, NO_INSTR
 import { RevampToggle } from "@/revamp";
 import { CreditHistoryCard } from "@/ui-new/components/CreditHistoryCard";
 import { planEndLine } from "@/ui-new/lib/planEnd";
+import { ToursCard } from "./ToursCard";
 import type { ProfilePageState } from "@/ui-new/pages/NewProfile";
 import {
   Banner,
@@ -30,6 +31,7 @@ import {
   Tag,
   Text,
   TextField,
+  TourTarget,
 } from "@/ui-new/ds";
 
 function Rows({ count }: { count: number }) {
@@ -301,18 +303,27 @@ export default function ProfileScreen({ page }: { page: ProfilePageState }) {
           )
         }
       />
-      <RevampToggle />
+      <TourTarget id="revamp-toggle">
+        <RevampToggle />
+      </TourTarget>
       <Grid columns={2} gap="md" className="items-start">
         <Stack gap="md">
-          <PersonalDetails page={page} />
+          <TourTarget id="profile-details">
+            <PersonalDetails page={page} />
+          </TourTarget>
           <Password page={page} />
           <GoogleAccount page={page} />
         </Stack>
         <Stack gap="md">
-          <Plan page={page} />
+          <TourTarget id="profile-plan">
+            <Plan page={page} />
+          </TourTarget>
           <AutoRenewCard className="surface card" />
           <CreditHistoryCard />
           {caseReviewEnabled && <CaseReview page={page} />}
+          <TourTarget id="profile-tours">
+            <ToursCard />
+          </TourTarget>
         </Stack>
       </Grid>
       <DeleteMyAccount name={page.displayName} email={page.displayEmail} />

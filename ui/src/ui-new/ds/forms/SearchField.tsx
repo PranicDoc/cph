@@ -20,7 +20,7 @@ export function SearchField({
 }) {
   const id = `s${useId().replace(/:/g, "")}`;
   return (
-    <span role="search" className={cn("relative flex min-w-0 flex-1 items-center", className)}>
+    <span role="search" data-tour="search" className={cn("relative flex min-w-0 flex-1 items-center", className)}>
       <label htmlFor={id} className="sr-only">
         {label}
       </label>

@@ -12,7 +12,7 @@ import { useDashboardSummary } from "@/hooks/useDashboardSummary";
 import { useMyApprovedCount } from "@/hooks/useMyApprovedCount";
 import type { ChartPeriod } from "@/types/chart";
 import { TopProtocolsList, TopSymptomsList } from "../../dashboard/RankedCard";
-import { Banner, Button, Grid, Page, PageHeader, Section, StatCard, Stack } from "../../ds";
+import { Banner, Button, Grid, Page, PageHeader, Section, StatCard, Stack, TourTarget } from "../../ds";
 
 function greeting(firstName?: string): string {
   const hour = new Date().getHours();
@@ -86,7 +86,9 @@ export default function DashboardScreen() {
         }
       />
 
-      <PracticeStats />
+      <TourTarget id="stats">
+        <PracticeStats />
+      </TourTarget>
 
       <Section id="queue" title="Work queue">
         <Grid columns={2}>
@@ -97,7 +99,9 @@ export default function DashboardScreen() {
       </Section>
 
       <Stack gap="lg" key={period.key}>
-        <DateRangeFilter />
+        <TourTarget id="date-range">
+          <DateRangeFilter />
+        </TourTarget>
         <Section id="trends" title="Trends">
           <Grid columns={2}>
             <SessionTrendChart healerId={healerId} initialPeriod={period.initial} />

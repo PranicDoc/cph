@@ -22,6 +22,7 @@ export function ViewerLayout({
 }) {
   return (
     <div
+      data-tour="viewer"
       className={cn(
         "grid min-w-0 gap-5 lg:h-[calc(100dvh-13rem)] lg:min-h-[32rem] lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:grid-rows-[minmax(0,1fr)]",
         className

@@ -1,3 +1,4 @@
+import { Compass, Sparkles } from "lucide-react";
 import { Outlet, useLocation } from "react-router-dom";
 import UserProfileIcon from "@/components/UserProfile";
 import { useAuth } from "@/context/AuthContext";
@@ -6,12 +7,45 @@ import { useMyPermissions } from "@/hooks/useMyPermissions";
 import { visibleNavItems } from "@/lib/adminAccess";
 import { healerNavItems } from "@/config/healerNavItems";
 import { adminNavItems } from "@/config/adminNavItems";
-import { AppFrame, Breadcrumbs, currentDestination, MobileHeader, SideNav, SignedInAs, TabBar, ThemeToggle, TopBar, groupDestinations } from "@/ui-new/ds";
+import { AppFrame, Breadcrumbs, currentDestination, IconButton, MobileHeader, SideNav, SignedInAs, TabBar, ThemeToggle, TopBar, TourTarget, groupDestinations } from "@/ui-new/ds";
+import { useTours } from "@/ui-new/tours/context";
+import { TourProvider } from "@/ui-new/tours/TourProvider";
+import { hasUnreadWhatsNew } from "@/ui-new/tours/whatsNew";
 import { GlobalSearch } from "@/ui-new/shell/GlobalSearch";
 
 interface ShellNavItem extends SidebarNavItem {
   /** Heading the item sits under in the sidebar. Items without one come first. */
   group?: string;
+  /** Shows a dot for something new behind the item. */
+  newMark?: boolean;
+}
+
+/** Replays the tour of the screen on show; hidden on screens without one. */
+function TourHelpButton() {
+  const tours = useTours();
+  const tour = tours?.currentTour;
+  if (!tour) return null;
+  return (
+    <TourTarget id="tour-help" inline>
+      <IconButton label={`Show the ${tour.title} tour`} icon={<Compass />} onClick={() => tours.startTour(tour.id)} />
+    </TourTarget>
+  );
+}
+
+/** The topbar's search, tour, theme and account buttons, each marked for the tours. */
+function HeaderTools({ items, variant }: { items: ShellNavItem[]; variant: "bar" | "icon" }) {
+  return (
+    <>
+      <TourTarget id="global-search" inline>
+        <GlobalSearch items={items} variant={variant} />
+      </TourTarget>
+      <TourHelpButton />
+      <ThemeToggle />
+      <TourTarget id="account-menu" inline>
+        <UserProfileIcon />
+      </TourTarget>
+    </>
+  );
 }
 
 interface RevampShellProps {
@@ -39,25 +73,13 @@ function RevampShell({ items, groupOrder, sectionLabel }: RevampShellProps) {
       topbar={
         <TopBar
           start={<Breadcrumbs section={sectionLabel} current={current?.label} />}
-          end={
-            <>
-              <GlobalSearch items={items} variant="bar" />
-              <ThemeToggle />
-              <UserProfileIcon />
-            </>
-          }
+          end={<HeaderTools items={items} variant="bar" />}
         />
       }
       mobileHeader={
         <MobileHeader
           title={current?.label ?? "HealingARK"}
-          end={
-            <>
-              <GlobalSearch items={items} variant="icon" />
-              <ThemeToggle />
-              <UserProfileIcon />
-            </>
-          }
+          end={<HeaderTools items={items} variant="icon" />}
         />
       }
       tabBar={<TabBar items={ordered} pathname={pathname} />}
@@ -70,8 +92,20 @@ function RevampShell({ items, groupOrder, sectionLabel }: RevampShellProps) {
 
 /** The revamped chrome for the healer app (routes under "/"). */
 export function RevampHealerShell() {
+  return (
+    <TourProvider area="healer">
+      <HealerShellWithUpdates />
+    </TourProvider>
+  );
+}
+
+/** The healer nav plus What's new, which carries a dot until its newest update has been read. */
+function HealerShellWithUpdates() {
   const { data: permissions } = useMyPermissions();
-  return <RevampShell items={visibleNavItems(permissions, healerNavItems)} />;
+  const tours = useTours();
+  const unread = hasUnreadWhatsNew(tours?.state.whatsNewRead);
+  const items: ShellNavItem[] = [...visibleNavItems(permissions, healerNavItems), { label: "What's new", path: "/whats-new", icon: Sparkles, newMark: unread }];
+  return <RevampShell items={items} />;
 }
 
 const ADMIN_GROUP_ORDER = ["", "Access", "Content"];
@@ -79,5 +113,9 @@ const ADMIN_GROUP_ORDER = ["", "Access", "Content"];
 /** The revamped chrome for the admin app (routes under "/admin"). */
 export function RevampAdminShell() {
   const { data: permissions } = useMyPermissions();
-  return <RevampShell items={visibleNavItems(permissions, adminNavItems)} groupOrder={ADMIN_GROUP_ORDER} sectionLabel="Admin" />;
+  return (
+    <TourProvider area="admin">
+      <RevampShell items={visibleNavItems(permissions, adminNavItems)} groupOrder={ADMIN_GROUP_ORDER} sectionLabel="Admin" />
+    </TourProvider>
+  );
 }

@@ -44,14 +44,18 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <Inline as="header" justify="between" align="end" gap="md" className={cn("pt-1", className)}>
+    <Inline as="header" justify="between" align="end" gap="md" className={cn("pt-1", className)} data-tour="page">
       <Stack gap="2xs" className="min-w-0 flex-1 basis-72">
         {eyebrow}
         <Heading level={1}>{title}</Heading>
         {description && <Text tone="muted">{description}</Text>}
         {meta && <Inline gap="xs" className="pt-1">{meta}</Inline>}
       </Stack>
-      {actions && <Inline gap="xs" className="max-md:w-full max-md:[&>*]:flex-1">{actions}</Inline>}
+      {actions && (
+        <Inline gap="xs" className="max-md:w-full max-md:[&>*]:flex-1" data-tour="page-actions">
+          {actions}
+        </Inline>
+      )}
     </Inline>
   );
 }
@@ -73,7 +77,7 @@ export function Section({
   id?: string;
 }) {
   return (
-    <Stack as="section" gap="sm" className={className} aria-labelledby={title && id ? `${id}-title` : undefined} id={id}>
+    <Stack as="section" gap="sm" className={className} aria-labelledby={title && id ? `${id}-title` : undefined} id={id} data-tour={id ? `section-${id}` : undefined}>
       {(title || actions) && (
         <Inline justify="between" align="end" gap="sm" className="px-1">
           <Stack gap="none" className="min-w-0">

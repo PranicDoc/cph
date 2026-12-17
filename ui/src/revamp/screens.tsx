@@ -83,4 +83,6 @@ export const RevampScreens = {
     },
   ),
   PdfList: withRevamp(() => import("@/pages/PdfList").then(named("PdfList")), () => import("@/ui-new/screens/healer/reports/PdfReportsScreen")),
+  // Only the new look has a What's new page; the current look goes home.
+  WhatsNew: withRevamp(() => import("./ToHome"), () => import("@/ui-new/screens/healer/whatsNew/WhatsNewScreen")),
 };

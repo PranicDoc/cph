@@ -9,6 +9,7 @@ import { Text } from "../typography/Text";
 export function ActionBar({ note, children, className }: { note?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div
+      data-tour="action-bar"
       className={cn(
         "hl-glass sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl px-4 py-3",
         "md:bottom-4",

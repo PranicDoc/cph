@@ -11,7 +11,14 @@ export type NavDestination = {
   group?: string;
   /** Shows the "new activity" dot. */
   unreadDot?: boolean;
+  /** Shows a "New" dot of its own, such as unread What's new updates. */
+  newMark?: boolean;
 };
+
+/** The tour mark of a destination, such as "nav-patients" or "nav-home" for "/". */
+export function navTourId(path: string): string {
+  return `nav-${path.replace(/^\/+|\/+$/g, "").replace(/\//g, "-") || "home"}`;
+}
 
 export function isCurrent(item: NavDestination, pathname: string): boolean {
   return item.exact ? pathname === item.path : pathname.startsWith(item.path);
