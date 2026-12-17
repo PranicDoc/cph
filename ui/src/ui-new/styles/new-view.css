@@ -225,6 +225,24 @@ html[data-ui="new"][data-theme="light"] .hl-side .hl-nav-group { color: rgba(255
 
 html[data-ui="new"] .hl-side-foot { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px; border-top: 1px solid var(--hl-hair); }
 html[data-ui="new"][data-theme="light"] .hl-side .hl-side-foot { border-top-color: rgba(255, 255, 255, 0.16); }
+/* Sidebar foot: the plan box, then the signed-in person. */
+html[data-ui="new"] .hl-side-foot-wrap { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
+html[data-ui="new"] .hl-side-user { display: flex; align-items: center; gap: 10px; padding: 10px 6px 2px; border-top: 1px solid var(--hl-hair); min-width: 0; }
+html[data-ui="new"][data-theme="light"] .hl-side .hl-side-user { border-top-color: rgba(255, 255, 255, 0.16); }
+html[data-ui="new"] .hl-plan-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; background: var(--hl-primary-soft); }
+html[data-ui="new"][data-theme="light"] .hl-side .hl-plan-card { background: rgba(255, 255, 255, 0.14); }
+html[data-ui="new"] .hl-plan-bar { display: block; height: 6px; border-radius: 99px; background: var(--hl-hair-strong); overflow: hidden; }
+html[data-ui="new"] .hl-plan-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--color-primary); }
+html[data-ui="new"][data-theme="light"] .hl-side .hl-plan-bar { background: rgba(255, 255, 255, 0.2); }
+html[data-ui="new"][data-theme="light"] .hl-side .hl-plan-bar > span { background: #fff; }
+html[data-ui="new"] .hl-plan-action { align-self: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--hl-accent-text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+html[data-ui="new"][data-theme="light"] .hl-side .hl-plan-action { color: #fff; }
+html[data-ui="new"] .hl-tab-badge { position: absolute; top: 4px; left: calc(50% + 6px); height: 17px; min-width: 17px; padding: 0 5px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 700; background: #ffb454; color: #3b2300; font-variant-numeric: tabular-nums; }
+/* Nav row numbers: a plain total, or an amber badge for work waiting. */
+html[data-ui="new"] .hl-nav-count { font-size: 12px; font-weight: 500; color: var(--color-text-light); font-variant-numeric: tabular-nums; }
+html[data-ui="new"][data-theme="light"] .hl-side .hl-nav-count { color: rgba(255, 255, 255, 0.72); }
+html[data-ui="new"] .hl-nav-badge { display: inline-flex; align-items: center; height: 20px; min-width: 20px; justify-content: center; padding: 0 7px; border-radius: 99px; font-size: 11.5px; font-weight: 650; background: rgba(255, 149, 0, 0.18); color: var(--color-warning); font-variant-numeric: tabular-nums; }
+html[data-ui="new"][data-theme="light"] .hl-side .hl-nav-badge { background: #ffb454; color: #3b2300; }
 html[data-ui="new"] .hl-avatar { width: 32px; height: 32px; border-radius: 10px; background: var(--hl-primary-soft); color: var(--hl-accent-text); display: grid; place-items: center; font-weight: 650; font-size: 13px; flex: none; }
 html[data-ui="new"][data-theme="light"] .hl-side .hl-avatar { background: rgba(255, 255, 255, 0.18); color: #fff; }
 

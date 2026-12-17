@@ -13,6 +13,11 @@ export type NavDestination = {
   unreadDot?: boolean;
   /** Shows a "New" dot of its own, such as unread What's new updates. */
   newMark?: boolean;
+  /**
+   * A number at the end of the row, such as how many patients there are. "attention" draws it as an
+   * amber badge for work waiting, such as reports still to generate. The label is read out with it.
+   */
+  count?: { value: number; label: string; tone?: "muted" | "attention" };
 };
 
 /** The tour mark of a destination, such as "nav-patients" or "nav-home" for "/". */

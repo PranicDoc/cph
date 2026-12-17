@@ -71,7 +71,7 @@ export { ConfirmDialog } from "./overlays/ConfirmDialog";
 export { Skeleton } from "@/components/ui/skeleton";
 
 export { AppFrame } from "./navigation/AppFrame";
-export { SideNav, NavItemLink, SignedInAs, NewMark } from "./navigation/SideNav";
+export { SideNav, NavItemLink, NavCount, SidePlanCard, SignedInAs, NewMark } from "./navigation/SideNav";
 export { TopBar, MobileHeader, Breadcrumbs } from "./navigation/TopBar";
 export { TabBar } from "./navigation/TabBar";
 export { StepNavRow } from "./navigation/StepNavRow";
