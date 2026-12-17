@@ -72,7 +72,7 @@ export default function PatientsScreen() {
           />
           <Inline gap="sm" className="ml-auto">
             {!isLoading && (
-              <Text as="span" size="sm" tone="muted" numeric aria-live="polite">
+              <Text as="span" size="sm" tone="muted" numeric aria-live="polite" className="hl-on-ground">
                 {visible.length === 1 ? "1 patient" : `${visible.length} patients`}
               </Text>
             )}

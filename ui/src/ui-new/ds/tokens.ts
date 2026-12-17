@@ -40,7 +40,7 @@ export const toneText: Record<Tone, string> = {
   success: "text-[var(--color-success)]",
   warning: "text-[var(--color-warning)]",
   danger: "text-[var(--color-danger)]",
-  info: "text-sky-600 dark:text-sky-300",
+  info: "text-[var(--hl-info-text)]",
 };
 
 /** Soft fill with readable text, for pills, chips and icon tiles. */
@@ -50,7 +50,7 @@ export const toneSoft: Record<Tone, string> = {
   success: "bg-[color-mix(in_oklab,var(--color-success)_16%,transparent)] text-[var(--color-success)]",
   warning: "bg-[color-mix(in_oklab,var(--color-warning)_16%,transparent)] text-[var(--color-warning)]",
   danger: "bg-[color-mix(in_oklab,var(--color-danger)_16%,transparent)] text-[var(--color-danger)]",
-  info: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+  info: "bg-[var(--hl-info-soft)] text-[var(--hl-info-text)]",
 };
 
 /** Solid dot colour per tone. */

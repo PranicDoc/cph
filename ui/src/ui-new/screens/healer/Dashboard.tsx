@@ -290,7 +290,7 @@ export default function DashboardScreen() {
         title={greeting(firstName)}
         actions={
           <>
-            <LinkButton to="/pdf-list" intent="secondary" icon={<FileText />}>Generate PDF</LinkButton>
+            <LinkButton to="/pdf-list" intent="secondary" icon={<FileText />}>Generated PDFs</LinkButton>
             <Button intent="primary" icon={<Plus />} onClick={() => navigate("/registration")}>
               New patient
             </Button>

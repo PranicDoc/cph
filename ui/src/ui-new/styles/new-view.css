@@ -27,6 +27,9 @@ html[data-ui="new"] {
   --hl-primary-soft: rgba(108, 63, 197, 0.14);
   --hl-ring: rgba(108, 63, 197, 0.34);
   --hl-accent-text: #5b30b0;
+  /* Info tone follows the app's theme, not the phone's, so a pill stays readable in either. */
+  --hl-info-text: #075985;
+  --hl-info-soft: rgba(14, 165, 233, 0.16);
 
   --color-primary: #6c3fc5;
   --color-primary-light: #8b6ad6;
@@ -81,6 +84,8 @@ html[data-ui="new"][data-theme="dark"] {
   --hl-primary-soft: rgba(150, 110, 240, 0.18);
   --hl-ring: rgba(170, 135, 255, 0.45);
   --hl-accent-text: #c2abff;
+  --hl-info-text: #7dd3fc;
+  --hl-info-soft: rgba(14, 165, 233, 0.18);
 
   --color-primary: #7c4de0;
   --color-primary-light: #8c61ea;
@@ -792,4 +797,24 @@ html[data-ui="new"] .hl-cc-panel-b { min-height: 0; overflow-y: auto; scrollbar-
   html[data-ui="new"] .hl-ccp[data-view="list"] .hl-cc-panel { display: none; }
   html[data-ui="new"] .hl-cc-rows { flex: 0 1 auto; }
   html[data-ui="new"] .hl-cc-row.hl-cc-last { margin-top: 12px; background: var(--color-card); border: 1px solid var(--hl-hair); border-radius: 16px; }
+}
+
+/* Light theme: text that sits straight on the purple page background (page titles, section
+   headings, counts and filter labels) is white, so it reads clearly. Inside a card it keeps the
+   card's dark text. */
+html[data-ui="new"][data-theme="light"] .hl-on-ground:not(:is(.hl-surface, .hl-glass, .hl-sheet, .hl-hero, .surface, [role="dialog"]) .hl-on-ground) {
+  --color-text: #ffffff;
+  --color-text-light: rgba(255, 255, 255, 0.9);
+  --hl-accent-text: #ffffff;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(40, 16, 96, 0.25);
+}
+/* Light theme: main buttons on the purple page background get a deeper fill and a light edge,
+   so they stand apart from the background behind them. */
+html[data-ui="new"][data-theme="light"] .hl-ground-actions:not(:is(.hl-surface, .hl-glass, .hl-sheet, .hl-hero, .surface, [role="dialog"]) .hl-ground-actions) > :is(button, a) {
+  outline: 1.5px solid rgba(255, 255, 255, 0.8);
+  outline-offset: -1.5px;
+}
+html[data-ui="new"][data-theme="light"] .hlx .hl-on-ground:not(:is(.hl-surface, .hl-glass, .hl-sheet, .hl-hero, .surface, [role="dialog"]) .hl-on-ground) :is(h1, h2, h3) {
+  color: #ffffff;
 }
