@@ -25,6 +25,8 @@ export type TableColumn<T> = {
   phone?: "title" | "subtitle" | "trailing" | "detail" | "hidden";
   /** What the phone card shows for this column, when it should differ from the desktop cell. */
   phoneCell?: (row: T) => ReactNode;
+  /** Leaves the column off desktop screens narrower than this, so the rest keep their room. */
+  wideOnly?: "xl";
 };
 
 type ResponsiveTableProps<T> = {
@@ -54,6 +56,8 @@ type ResponsiveTableProps<T> = {
    * "list" puts the rows in one card, split by hairlines, with only the title, subtitle and status.
    */
   phoneLayout?: "cards" | "list";
+  /** Width of the actions column: "menu" for a single row menu, "buttons" (default) for a few buttons. */
+  actionsWidth?: "menu" | "buttons";
   className?: string;
 };
 
@@ -93,6 +97,7 @@ export function ResponsiveTable<T>({
   initialSort,
   rowActions,
   phoneLayout = "cards",
+  actionsWidth = "buttons",
   className,
 }: ResponsiveTableProps<T>) {
   const isPhone = useIsPhone();
@@ -227,7 +232,7 @@ export function ResponsiveTable<T>({
                   scope="col"
                   style={c.width ? { width: c.width } : undefined}
                   aria-sort={active ? (sort!.direction === "asc" ? "ascending" : "descending") : c.sortValue ? "none" : undefined}
-                  className={cn("h-11 px-4 text-xs font-semibold uppercase tracking-[0.05em] text-[var(--color-text-light)]", c.align === "end" && "text-right")}
+                  className={cn("h-11 px-4 text-xs font-semibold uppercase tracking-[0.05em] text-[var(--color-text-light)]", c.align === "end" && "text-right", c.wideOnly && "hidden xl:table-cell")}
                 >
                   {c.sortValue ? (
                     <button
@@ -249,7 +254,7 @@ export function ResponsiveTable<T>({
               );
             })}
             {rowActions && (
-              <TableHead scope="col" className="h-11 w-28 px-4 text-right">
+              <TableHead scope="col" className={cn("h-11 px-4 text-right", actionsWidth === "menu" ? "w-16" : "w-28")}>
                 <span className="sr-only">Actions</span>
               </TableHead>
             )}
@@ -260,7 +265,7 @@ export function ResponsiveTable<T>({
             ? [0, 1, 2, 3].map((i) => (
                 <TableRow key={i} className="border-[var(--hl-hair)]">
                   {columns.map((c) => (
-                    <TableCell key={c.id} className="px-4 py-3.5">
+                    <TableCell key={c.id} className={cn("px-4 py-3.5", c.wideOnly && "hidden xl:table-cell")}>
                       <Skeleton className="h-4 w-3/4 rounded" />
                     </TableCell>
                   ))}
@@ -274,7 +279,7 @@ export function ResponsiveTable<T>({
                   className={cn("border-[var(--hl-hair)]", onRowSelect && "cursor-pointer hover:bg-[var(--hl-primary-soft)]")}
                 >
                   {columns.map((c, ci) => (
-                    <TableCell key={c.id} className={cn("truncate px-4 py-3 text-sm text-[var(--color-text)]", c.align === "end" && "text-right tabular-nums")}>
+                    <TableCell key={c.id} className={cn("truncate px-4 py-3 text-sm text-[var(--color-text)]", c.align === "end" && "text-right tabular-nums", c.wideOnly && "hidden xl:table-cell")}>
                       {ci === 0 && onRowSelect ? (
                         <button
                           type="button"

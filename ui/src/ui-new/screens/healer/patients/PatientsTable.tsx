@@ -47,11 +47,11 @@ function Muted({ children }: { children?: string | null }) {
 }
 
 const columns: TableColumn<ComputedPatient>[] = [
-  { id: "name", header: "Patient", width: "26%", phone: "title", cell: (p) => <PatientName patient={p} />, sortValue: (p) => p.fullName },
+  { id: "name", header: "Patient", phone: "title", cell: (p) => <PatientName patient={p} />, sortValue: (p) => p.fullName },
   {
     id: "code",
     header: "Patient ID",
-    width: "12%",
+    width: "112px",
     phone: "subtitle",
     cell: (p) => (
       <Text as="span" size="sm" numeric tone="muted">
@@ -60,11 +60,11 @@ const columns: TableColumn<ComputedPatient>[] = [
     ),
     phoneCell: (p) => <PhoneSummary patient={p} />,
   },
-  { id: "dob", phone: "hidden", header: "Born", width: "11%", cell: (p) => <Muted>{p.dob}</Muted> },
-  { id: "gender", phone: "hidden", header: "Gender", width: "9%", cell: (p) => <Muted>{p.gender}</Muted> },
-  { id: "contact", phone: "hidden", header: "Phone", width: "13%", cell: (p) => <Muted>{p.contact}</Muted> },
-  { id: "caseDate", header: "Latest case", width: "12%", phone: "hidden", cell: (p) => <Muted>{formatDate(p.caseDate)}</Muted> },
-  { id: "status", header: "Status", width: "10%", phone: "trailing", cell: (p) => <CaseStatusPill status={p.status} /> },
+  { id: "dob", phone: "hidden", wideOnly: "xl", header: "Born", width: "112px", cell: (p) => <Muted>{p.dob}</Muted> },
+  { id: "gender", phone: "hidden", wideOnly: "xl", header: "Gender", width: "96px", cell: (p) => <Muted>{p.gender}</Muted> },
+  { id: "contact", phone: "hidden", header: "Phone", width: "148px", cell: (p) => <Muted>{p.contact}</Muted> },
+  { id: "caseDate", header: "Latest case", width: "120px", phone: "hidden", cell: (p) => <Muted>{formatDate(p.caseDate)}</Muted> },
+  { id: "status", header: "Status", width: "128px", phone: "trailing", cell: (p) => <CaseStatusPill status={p.status} /> },
 ];
 
 /** The patient directory list: a table on desktop, cards on phones. */
@@ -94,6 +94,7 @@ export function PatientsTable({
       onRowSelect={actions.open}
       rowSelectLabel={(p) => `Open ${p.fullName}`}
       phoneLayout="list"
+      actionsWidth="menu"
       rowActions={(p) => <PatientRowActions patient={p} actions={actions} review={p.healingCaseId ? reviews?.[p.healingCaseId] : undefined} />}
       empty={
         filtered ? (

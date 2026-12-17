@@ -63,7 +63,7 @@ export function DateRangeFilter() {
 
   return (
     <div className="flex items-center gap-2 flex-wrap">
-      <span className="text-sm text-text-light">Date range:</span>
+      <span className="hl-on-ground text-sm text-text-light">Date range:</span>
 
       {(["7d", "30d", "90d"] as const).map((preset) => (
         <Button
