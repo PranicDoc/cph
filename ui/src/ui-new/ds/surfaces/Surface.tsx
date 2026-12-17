@@ -16,6 +16,8 @@ const surface = cva("relative min-w-0 text-[var(--color-text)]", {
       sheet: "hl-sheet rounded-3xl",
       inset: "rounded-xl bg-[var(--hl-field)] ring-1 ring-inset ring-[var(--hl-hair)]",
       outline: "rounded-2xl ring-1 ring-inset ring-[var(--hl-hair-strong)]",
+      /** Brand-tinted glass for the one thing a page leads with, such as the dashboard's next patient. */
+      hero: "hl-hero rounded-2xl",
     },
     interactive: {
       true: "cursor-pointer transition-[transform,box-shadow,background-color] duration-150 hover:-translate-y-px hover:ring-1 hover:ring-[var(--hl-hair-strong)] focus-within:ring-2 focus-within:ring-[var(--hl-ring)]",

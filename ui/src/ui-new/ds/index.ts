@@ -46,6 +46,10 @@ export { ProgressMeter } from "./data/ProgressMeter";
 export { DocumentText } from "./data/DocumentText";
 export { ColorSwatch } from "./data/ColorSwatch";
 export { BulletList } from "./data/BulletList";
+export { QueueList, type QueueItem } from "./data/QueueList";
+export { ColumnChart, type ColumnDatum } from "./data/ColumnChart";
+export { RankBars } from "./data/RankBars";
+export { CompactTile } from "./data/CompactTile";
 
 export { Banner } from "./feedback/Banner";
 

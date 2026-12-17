@@ -145,6 +145,17 @@ html[data-ui="new"] .hl-sheet {
   border-radius: 1.5rem;
 }
 
+html[data-ui="new"] .hl-hero {
+  background: linear-gradient(135deg, rgba(108, 63, 197, 0.2), rgba(255, 255, 255, 0.86) 70%);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: var(--hl-shadow), 0 0 0 1px rgba(108, 63, 197, 0.18) inset;
+}
+html[data-ui="new"][data-theme="dark"] .hl-hero {
+  background: linear-gradient(135deg, rgba(124, 77, 224, 0.42), rgba(36, 28, 58, 0.8) 70%);
+  box-shadow: var(--hl-shadow), 0 0 0 1px rgba(194, 171, 255, 0.16) inset;
+}
+
 /* No backdrop-filter support, or the user asked for less transparency: opaque fills. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html[data-ui="new"] .hl-glass,
