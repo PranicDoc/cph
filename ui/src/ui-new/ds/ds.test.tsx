@@ -109,6 +109,31 @@ describe("ResponsiveTable", () => {
     expect(onSelect).toHaveBeenCalledWith(people[1]);
   });
 
+  it("keeps the status and actions in the card's flow on phones, so they never cover the title", async () => {
+    mockPhone(true);
+    const onSelect = vi.fn();
+    const onDownload = vi.fn();
+    render(
+      <ResponsiveTable
+        label="Patients"
+        columns={[...columns, { id: "state", header: "State", phone: "trailing", cell: () => <StatusPill tone="warning">Changes requested</StatusPill> }]}
+        rows={people}
+        rowKey={(p) => p.id}
+        onRowSelect={onSelect}
+        rowSelectLabel={(p) => `Open ${p.name}`}
+        rowActions={(p) => <Button size="sm" onClick={() => onDownload(p)}>Resubmit for review</Button>}
+      />
+    );
+    const card = screen.getAllByRole("listitem")[0];
+    const action = within(card).getByRole("button", { name: "Resubmit for review" });
+    // Nothing in the card is pinned on top of the title any more.
+    expect(card.querySelector(".absolute")).toBeNull();
+    expect(within(card).getByText("Changes requested")).toBeInTheDocument();
+    await userEvent.click(action);
+    expect(onDownload).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it("shows the empty state and the error with a retry", async () => {
     mockPhone(false);
     const onRetry = vi.fn();

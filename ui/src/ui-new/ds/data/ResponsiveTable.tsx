@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { Button } from "../actions/Button";
 import { useIsPhone } from "../hooks/useBreakpoint";
-import { Inline, Stack } from "../layout/Stack";
+import { Stack } from "../layout/Stack";
 import { Text } from "../typography/Text";
 import { Banner } from "../feedback/Banner";
 
@@ -43,8 +43,8 @@ type ResponsiveTableProps<T> = {
   initialSort?: { id: string; direction: "asc" | "desc" };
   /**
    * Buttons or a menu for the row, such as an ActionMenu. They sit in their own last column on
-   * desktop and at the card's top right on phones, outside the row's open button, so clicking
-   * them never opens the row.
+   * desktop and beside the status on phones (wrapping under the title when space is short),
+   * above the row's open button, so clicking them never opens the row.
    */
   rowActions?: (row: T) => ReactNode;
   className?: string;
@@ -125,43 +125,54 @@ export function ResponsiveTable<T>({
     return (
       <Stack as="ul" gap="xs" aria-label={label} className={cn("m-0 p-0", className)}>
         {sorted.map((row) => {
-          const head = (
-            <Inline justify="between" align="start" wrap={false} gap="sm">
-              <Stack gap="none" className="min-w-0">
-                <Text as="span" weight="semibold" truncate>{title.cell(row)}</Text>
-                {subtitle && <Text as="span" size="sm" tone="muted" truncate>{subtitle.cell(row)}</Text>}
-              </Stack>
-              {trailing && <span className="shrink-0">{trailing.cell(row)}</span>}
-            </Inline>
+          const titleContent = (
+            <Text as="span" weight="semibold" truncate>
+              {title.cell(row)}
+            </Text>
           );
-          const detailList = details.length > 0 && (
-            <dl className="m-0 mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
-              {details.map((c) => (
-                <div key={c.id} className="min-w-0">
-                  <dt className="text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--color-text-light)]">{c.header}</dt>
-                  <dd className="m-0 truncate text-[13px] text-[var(--color-text)]">{c.cell(row)}</dd>
-                </div>
-              ))}
-            </dl>
+          const aside = (trailing || rowActions) && (
+            <span className="pointer-events-none relative z-10 ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+              {trailing && <span className="shrink-0">{trailing.cell(row)}</span>}
+              {rowActions && <ActionsSlot className="pointer-events-auto flex-wrap">{rowActions(row)}</ActionsSlot>}
+            </span>
           );
           return (
-            <li key={rowKey(row)} className="hl-surface relative list-none rounded-2xl">
-              {rowActions && <ActionsSlot className="absolute top-3 right-3 z-10">{rowActions(row)}</ActionsSlot>}
-              {onRowSelect ? (
-                <button
-                  type="button"
-                  onClick={() => onRowSelect(row)}
-                  aria-label={rowSelectLabel?.(row)}
-                  className={cn("block w-full rounded-2xl p-4 text-left focus-visible:ring-2 focus-visible:ring-[var(--hl-ring)]", rowActions && "pr-14")}
-                >
-                  {head}
-                  {detailList}
-                </button>
-              ) : (
-                <div className={cn("p-4", rowActions && "pr-14")}>
-                  {head}
-                  {detailList}
-                </div>
+            <li key={rowKey(row)} className="hl-surface relative list-none rounded-2xl p-4">
+              {/* Title, then the status and actions. They wrap under the title when the row is too
+                  narrow, so a long name, a pill and wide buttons never draw over one another. */}
+              <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                <span className="flex min-w-0 flex-[1_1_10rem] flex-col">
+                  {onRowSelect ? (
+                    // The open button's ::after covers the whole card, so a tap anywhere opens the
+                    // row; the actions sit above it and keep their own clicks.
+                    <button
+                      type="button"
+                      onClick={() => onRowSelect(row)}
+                      aria-label={rowSelectLabel?.(row)}
+                      className="min-w-0 text-left outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-[var(--hl-ring)]"
+                    >
+                      {titleContent}
+                    </button>
+                  ) : (
+                    titleContent
+                  )}
+                  {subtitle && (
+                    <Text as="span" size="sm" tone="muted" truncate>
+                      {subtitle.cell(row)}
+                    </Text>
+                  )}
+                </span>
+                {aside}
+              </div>
+              {details.length > 0 && (
+                <dl className="m-0 mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
+                  {details.map((c) => (
+                    <div key={c.id} className="min-w-0">
+                      <dt className="text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--color-text-light)]">{c.header}</dt>
+                      <dd className="m-0 text-[13px] [overflow-wrap:anywhere] text-[var(--color-text)]">{c.cell(row)}</dd>
+                    </div>
+                  ))}
+                </dl>
               )}
             </li>
           );
