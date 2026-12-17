@@ -3,7 +3,6 @@ import { Mail, MailCheck } from "lucide-react";
 import { AuthLayout, Banner, Button, Form, LinkButton, Text, TextField, TextLink } from "@/ui-new/ds";
 import { bindText, requiredEmail } from "../shared/bindField";
 import { AuthNotice } from "./AuthNotice";
-import { AuthPromise } from "./AuthPromise";
 import { useForgotPassword } from "./useAccountRequests";
 
 /** Ask for a link to choose a new password. */
@@ -15,7 +14,7 @@ export default function ForgotPasswordScreen() {
     <AuthLayout
       title={request.sent ? "Check your email" : "Forgot your password?"}
       description={request.sent ? undefined : "We'll email you a link to choose a new one."}
-      promise={<AuthPromise />}
+     
       footer={!request.sent && <TextLink to="/login" weight="semibold">Back to sign in</TextLink>}
     >
       {request.sent ? (

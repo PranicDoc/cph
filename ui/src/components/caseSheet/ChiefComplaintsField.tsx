@@ -16,11 +16,14 @@ import {
   periodError,
 } from "@/lib/chiefComplaints";
 
-const ROW_GRID = "md:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_2.5rem]";
+// One row per problem on every screen size, so a phone reads the same as a desktop. The columns are
+// narrower on a phone so the problem keeps most of the width.
+const ROW_GRID =
+  "grid-cols-[minmax(0,1fr)_3.75rem_6rem_2.25rem] gap-1.5 md:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_2.5rem] md:gap-3";
 
 /**
  * The chief complaint as a table: problem, duration, period. A blank problem is skipped on save; a problem
- * needs both a duration and a period. Up to 10 rows. On a phone each row stacks into a card.
+ * needs both a duration and a period. Up to 10 rows. The same columns show on a phone, a little narrower.
  */
 export function ChiefComplaintsField({
   value,
@@ -48,7 +51,7 @@ export function ChiefComplaintsField({
   return (
     <div className="space-y-3">
       <div className="rounded-lg border border-border">
-        <div className={`hidden gap-3 border-b border-border bg-muted/50 px-3 py-2 text-xs font-semibold text-muted-foreground md:grid ${ROW_GRID}`}>
+        <div className={`grid border-b border-border bg-muted/50 px-2 py-2 text-xs font-semibold text-muted-foreground md:px-3 ${ROW_GRID}`}>
           <span>Problem</span>
           <span>Duration</span>
           <span>Period</span>
@@ -62,10 +65,10 @@ export function ChiefComplaintsField({
           return (
             <div
               key={row.id ?? i}
-              className={`grid grid-cols-1 gap-3 border-b border-border p-3 last:border-b-0 ${ROW_GRID} ${missingDuration ? "bg-amber-50 dark:bg-amber-950/20" : ""}`}
+              className={`grid items-start border-b border-border p-2 last:border-b-0 md:p-3 ${ROW_GRID} ${missingDuration ? "bg-amber-50 dark:bg-amber-950/20" : ""}`}
             >
               <div className="space-y-1.5">
-                <Label className="text-xs md:sr-only" htmlFor={`cc-problem-${i}`}>Problem {i + 1}</Label>
+                <Label className="sr-only" htmlFor={`cc-problem-${i}`}>Problem {i + 1}</Label>
                 <Input
                   id={`cc-problem-${i}`}
                   value={row.problem}
@@ -82,7 +85,7 @@ export function ChiefComplaintsField({
                 )}
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs md:sr-only" htmlFor={`cc-duration-${i}`}>Duration {i + 1}</Label>
+                <Label className="sr-only" htmlFor={`cc-duration-${i}`}>Duration {i + 1}</Label>
                 <Input
                   id={`cc-duration-${i}`}
                   type="number"
@@ -96,16 +99,15 @@ export function ChiefComplaintsField({
                   onChange={(e) => update(i, { durationValue: e.target.value })}
                   onBlur={() => markVisited(i)}
                 />
-                {dErr && <p className="text-xs text-danger">{dErr}</p>}
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs md:sr-only" htmlFor={`cc-period-${i}`}>Period {i + 1}</Label>
+                <Label className="sr-only" htmlFor={`cc-period-${i}`}>Period {i + 1}</Label>
                 <Select
                   value={row.durationUnit || ""}
                   disabled={readOnly}
                   onValueChange={(v) => { update(i, { durationUnit: v as ChiefComplaintRow["durationUnit"] }); markVisited(i); }}
                 >
-                  <SelectTrigger id={`cc-period-${i}`} className="w-full" aria-invalid={!!pErr || undefined}>
+                  <SelectTrigger id={`cc-period-${i}`} className="w-full px-2 md:px-3" aria-invalid={!!pErr || undefined}>
                     <SelectValue placeholder="Select" />
                   </SelectTrigger>
                   <SelectContent>
@@ -114,10 +116,9 @@ export function ChiefComplaintsField({
                     ))}
                   </SelectContent>
                 </Select>
-                {pErr && <p className="text-xs text-danger">{pErr}</p>}
               </div>
               {!readOnly && (
-                <div className="flex items-start md:pt-0">
+                <div className="flex items-start justify-center">
                   <Button
                     type="button"
                     variant="ghost"
@@ -128,6 +129,13 @@ export function ChiefComplaintsField({
                   >
                     <X className="h-4 w-4" />
                   </Button>
+                </div>
+              )}
+              {(dErr || pErr) && (
+                // Under the whole row, so a narrow phone column never squeezes the message.
+                <div className="col-span-full space-y-0.5">
+                  {dErr && <p className="text-xs text-danger">{dErr}</p>}
+                  {pErr && <p className="text-xs text-danger">{pErr}</p>}
                 </div>
               )}
             </div>

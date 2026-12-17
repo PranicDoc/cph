@@ -29,6 +29,12 @@ export function TabBar({ items, pathname }: { items: NavDestination[]; pathname:
               <span>{item.label}</span>
               {item.unreadDot && <NavUnreadDot className="absolute top-1.5 right-3 ml-0" />}
               {item.newMark && !item.unreadDot && <NewMark className="absolute top-1.5 right-3" />}
+              {item.count?.tone === "attention" && item.count.value > 0 && (
+                <span className="hl-tab-badge">
+                  <span aria-hidden="true">{item.count.value}</span>
+                  <span className="sr-only">, {item.count.label}</span>
+                </span>
+              )}
             </Link>
           );
         })}

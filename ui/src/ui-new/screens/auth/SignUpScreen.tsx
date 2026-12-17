@@ -3,7 +3,6 @@ import { Mail, MailCheck } from "lucide-react";
 import { AuthLayout, Banner, Button, Form, TextField, TextLink } from "@/ui-new/ds";
 import { bindText, requiredEmail } from "../shared/bindField";
 import { AuthNotice } from "./AuthNotice";
-import { AuthPromise } from "./AuthPromise";
 import { useSignUp } from "./useAccountRequests";
 
 /** Start a healer account with an email; the rest happens from the verification link. */
@@ -15,7 +14,7 @@ export default function SignUpScreen() {
     <AuthLayout
       title={request.sent ? "Check your email" : "Create your account"}
       description={request.sent ? undefined : "Start with your email. We'll send a link to finish setting up."}
-      promise={<AuthPromise />}
+     
       footer={
         <>
           Already have an account? <TextLink to="/login" weight="semibold">Sign in</TextLink>

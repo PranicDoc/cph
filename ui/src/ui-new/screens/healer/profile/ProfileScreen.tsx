@@ -1,4 +1,4 @@
-import { Activity, KeyRound, Mail, Pencil, Phone, User, Wallet } from "lucide-react";
+import { Lock, Pencil, User } from "lucide-react";
 import { AutoRenewCard } from "@/components/AutoRenewCard";
 import { DeleteMyAccount } from "@/components/DeleteMyAccount";
 import { useCaseReviewEnabled } from "@/hooks/useCaseReviewEnabled";
@@ -7,6 +7,7 @@ import { AUTO_SUBMIT_LABEL, AUTO_SUBMIT_NOTE, GOOGLE_EMAIL_CHANGE_NOTE, NO_INSTR
 import { RevampToggle } from "@/revamp";
 import { CreditHistoryCard } from "@/ui-new/components/CreditHistoryCard";
 import { planEndLine } from "@/ui-new/lib/planEnd";
+import { planTimeLeft } from "@/ui-new/screens/shell/shellFacts";
 import { ToursCard } from "./ToursCard";
 import type { ProfilePageState } from "@/ui-new/pages/NewProfile";
 import {
@@ -16,16 +17,18 @@ import {
   Form,
   GoogleIcon,
   Grid,
-  IconButton,
+  Heading,
   IconTile,
   Inline,
   KeyValueList,
   Numeral,
   Page,
   PageHeader,
+  ProgressMeter,
   Skeleton,
   Stack,
   StatusPill,
+  Surface,
   SwitchRow,
   Tag,
   Text,
@@ -47,10 +50,11 @@ function PersonalDetails({ page }: { page: ProfilePageState }) {
   return (
     <Card
       title="Personal information"
-      icon={<User />}
       actions={
         !page.editing && (
-          <IconButton label="Edit personal information" icon={<Pencil />} onClick={page.enterEdit} disabled={page.isLoading} />
+          <Button intent="secondary" size="sm" icon={<Pencil />} aria-label="Edit personal information" onClick={page.enterEdit} disabled={page.isLoading}>
+            Edit
+          </Button>
         )
       }
     >
@@ -106,27 +110,11 @@ function PersonalDetails({ page }: { page: ProfilePageState }) {
         </Form>
       ) : (
         <KeyValueList
-          columns={1}
+          columns={2}
           items={[
             { label: "Full name", value: page.displayName || "—" },
-            {
-              label: "Email",
-              value: (
-                <Inline gap="xs">
-                  <Mail className="size-3.5 text-[var(--color-text-light)]" aria-hidden="true" />
-                  {page.displayEmail || "—"}
-                </Inline>
-              ),
-            },
-            {
-              label: "Phone",
-              value: (
-                <Inline gap="xs">
-                  <Phone className="size-3.5 text-[var(--color-text-light)]" aria-hidden="true" />
-                  {page.displayPhone || "—"}
-                </Inline>
-              ),
-            },
+            { label: "Email", value: page.displayEmail || "—" },
+            { label: "Phone", value: page.displayPhone || "—" },
           ]}
         />
       )}
@@ -137,18 +125,17 @@ function PersonalDetails({ page }: { page: ProfilePageState }) {
 function Password({ page }: { page: ProfilePageState }) {
   const label = page.hasPassword ? "Change password" : "Set password";
   return (
-    <Card
-      title="Password"
-      icon={<KeyRound />}
-      description={page.hasPassword ? "Use at least 8 characters." : "You sign in with Google. Set a password to sign in with email too."}
-      actions={
-        !page.pwEditing && (
-          <Button intent="secondary" size="sm" onClick={() => page.setPwEditing(true)} disabled={page.isLoading}>
+    <Card title={label}>
+      <Text size="sm" tone="muted">
+        {page.hasPassword ? "Use at least 8 characters." : "You sign in with Google. Set a password to sign in with email too."}
+      </Text>
+      {!page.pwEditing && (
+        <Inline>
+          <Button intent="secondary" icon={<Lock />} onClick={() => page.setPwEditing(true)} disabled={page.isLoading}>
             {label}
           </Button>
-        )
-      }
-    >
+        </Inline>
+      )}
       {page.pwEditing && (
         <Form onSubmit={page.savePw} aria-label={label}>
           {page.hasPassword && (
@@ -192,29 +179,64 @@ function Password({ page }: { page: ProfilePageState }) {
 function Plan({ page }: { page: ProfilePageState }) {
   const { data: account, isLoading } = useCreditAccount();
   const credits = account ? account.free_balance + account.paid_balance : null;
+  const { periodLeft } = planTimeLeft(account?.plan_expires_at, account?.plan_cycle);
   return (
-    <Card
-      title="Plan and credits"
-      icon={<Wallet />}
-      actions={account?.plan_tier && <Tag tone="brand">{account.plan_tier.toUpperCase()}</Tag>}
-      footer={<Button intent="primary" onClick={page.openUpgrade}>Upgrade plan</Button>}
-    >
+    <Card title="Plan and billing" actions={account?.plan_tier && <Tag tone="brand">{account.plan_tier.toUpperCase()}</Tag>}>
       {isLoading ? (
         <Rows count={2} />
       ) : (
-        <Stack gap="2xs">
+        <Stack gap="sm" align="start">
           <Inline gap="xs" align="baseline">
             <Numeral className="text-3xl font-semibold">{credits ?? "—"}</Numeral>
             <Text as="span" tone="muted">
               credits left
             </Text>
           </Inline>
+          {periodLeft != null && <ProgressMeter label="Plan period left" value={Math.round(periodLeft * 100)} max={100} />}
           <Text size="sm" tone="muted">
             {planEndLine(account?.plan_expires_at)}
           </Text>
+          <Button intent="primary" onClick={page.openUpgrade}>
+            Upgrade plan
+          </Button>
         </Stack>
       )}
     </Card>
+  );
+}
+
+/** "ADVANCED" as "Advanced", for the level the server sends in capitals. */
+const levelLabel = (level?: string | null) => (level ? level.charAt(0).toUpperCase() + level.slice(1).toLowerCase().replace(/_/g, " ") : "");
+
+function AccountDetails({ page }: { page: ProfilePageState }) {
+  return (
+    <Card title="Account details" actions={<StatusPill tone="neutral">Read only</StatusPill>}>
+      {page.isLoading ? <Rows count={1} /> : <KeyValueList columns={1} items={[{ label: "Healing level", value: levelLabel(page.displayLevel) || "—" }]} />}
+    </Card>
+  );
+}
+
+/** Who is signed in, as a banner across the page. A person icon stands in for a photo. */
+function Identity({ page }: { page: ProfilePageState }) {
+  const line = ["Healer", levelLabel(page.displayLevel)].filter(Boolean).join(" · ");
+  return (
+    <Surface material="hero" padding="lg">
+      <Inline gap="md" wrap={false}>
+        <IconTile icon={<User />} tone="brand" size="lg" />
+        <Stack gap="2xs" className="min-w-0">
+          {page.isLoading ? (
+            <Skeleton className="h-7 w-48 rounded-lg" />
+          ) : (
+            <Heading level={2} size="lg" className="truncate !text-[22px]">
+              {page.displayName || "Your profile"}
+            </Heading>
+          )}
+          <Text size="sm" tone="muted">
+            {line}
+          </Text>
+        </Stack>
+      </Inline>
+    </Surface>
   );
 }
 
@@ -222,7 +244,6 @@ function GoogleAccount({ page }: { page: ProfilePageState }) {
   return (
     <Card
       title="Google account"
-      icon={<GoogleIcon className="size-4" />}
       actions={
         !page.isLoading &&
         (page.hasGoogleLinked ? <StatusPill tone="success">Connected</StatusPill> : <StatusPill tone="neutral">Not linked</StatusPill>)
@@ -277,48 +298,41 @@ function CaseReview({ page }: { page: ProfilePageState }) {
   );
 }
 
-/** The healer's profile: details, sign-in, plan and preferences, plus the switch for the new look. */
+/** The healer's profile: who they are, their details and plan, sign-in, then preferences and the switch for the new look. */
 export default function ProfileScreen({ page }: { page: ProfilePageState }) {
   const caseReviewEnabled = useCaseReviewEnabled();
   return (
-    <Page width="default">
-      <PageHeader
-        eyebrow="Account"
-        title={page.displayName || "Profile"}
-        description="Your details, sign-in and plan."
-        meta={
-          page.displayLevel && (
-            <Inline gap="xs">
-              <IconTile icon={<Activity />} tone="brand" size="sm" />
-              <Text as="span" size="sm" tone="muted">
-                Healing level: {page.displayLevel}
-              </Text>
-            </Inline>
-          )
-        }
-      />
-      <TourTarget id="revamp-toggle">
-        <RevampToggle />
-      </TourTarget>
+    <Page width="wide">
+      <PageHeader title="Profile" description="Your details and plan." />
+      <Identity page={page} />
+      {/* One column on phones, in the mockup's order; two columns from lg, details left and plan right. */}
+      <Grid gap="md" className="grid-cols-1 items-start lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <TourTarget id="profile-details" className="lg:col-start-1 lg:row-start-1 max-lg:order-2">
+          <PersonalDetails page={page} />
+        </TourTarget>
+        <TourTarget id="profile-plan" className="lg:col-start-2 lg:row-start-1 max-lg:order-1">
+          <Plan page={page} />
+        </TourTarget>
+        <Stack gap="md" className="lg:col-start-1 lg:row-start-2 max-lg:order-3">
+          <Password page={page} />
+          <AccountDetails page={page} />
+        </Stack>
+        <Stack gap="md" className="lg:col-start-2 lg:row-start-2 max-lg:order-4">
+          <GoogleAccount page={page} />
+          <AutoRenewCard className="surface card" />
+        </Stack>
+      </Grid>
       <Grid columns={2} gap="md" className="items-start">
         <Stack gap="md">
-          <TourTarget id="profile-details">
-            <PersonalDetails page={page} />
+          <TourTarget id="revamp-toggle">
+            <RevampToggle />
           </TourTarget>
-          <Password page={page} />
-          <GoogleAccount page={page} />
-        </Stack>
-        <Stack gap="md">
-          <TourTarget id="profile-plan">
-            <Plan page={page} />
-          </TourTarget>
-          <AutoRenewCard className="surface card" />
-          <CreditHistoryCard />
           {caseReviewEnabled && <CaseReview page={page} />}
           <TourTarget id="profile-tours">
             <ToursCard />
           </TourTarget>
         </Stack>
+        <CreditHistoryCard />
       </Grid>
       <DeleteMyAccount name={page.displayName} email={page.displayEmail} />
     </Page>

@@ -7,6 +7,8 @@ import { PatientRowActions } from "./PatientRowActions";
 import type { PatientCaseActions } from "./usePatientCaseActions";
 
 const formatDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString() : null);
+/** "12 Dec", as the phone list shows the latest case. */
+const shortDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : null);
 
 function PatientName({ patient }: { patient: ComputedPatient }) {
   return (
@@ -18,7 +20,7 @@ function PatientName({ patient }: { patient: ComputedPatient }) {
 
 /** Patient ID and latest case date, the line under the name on a phone card. */
 function PhoneSummary({ patient }: { patient: ComputedPatient }) {
-  const caseDate = formatDate(patient.caseDate);
+  const caseDate = shortDate(patient.caseDate);
   return (
     <>
       {patient.patientCode && (
@@ -58,9 +60,9 @@ const columns: TableColumn<ComputedPatient>[] = [
     ),
     phoneCell: (p) => <PhoneSummary patient={p} />,
   },
-  { id: "dob", header: "Born", width: "11%", cell: (p) => <Muted>{p.dob}</Muted> },
-  { id: "gender", header: "Gender", width: "9%", cell: (p) => <Muted>{p.gender}</Muted> },
-  { id: "contact", header: "Phone", width: "13%", cell: (p) => <Muted>{p.contact}</Muted> },
+  { id: "dob", phone: "hidden", header: "Born", width: "11%", cell: (p) => <Muted>{p.dob}</Muted> },
+  { id: "gender", phone: "hidden", header: "Gender", width: "9%", cell: (p) => <Muted>{p.gender}</Muted> },
+  { id: "contact", phone: "hidden", header: "Phone", width: "13%", cell: (p) => <Muted>{p.contact}</Muted> },
   { id: "caseDate", header: "Latest case", width: "12%", phone: "hidden", cell: (p) => <Muted>{formatDate(p.caseDate)}</Muted> },
   { id: "status", header: "Status", width: "10%", phone: "trailing", cell: (p) => <CaseStatusPill status={p.status} /> },
 ];
@@ -91,6 +93,7 @@ export function PatientsTable({
       loading={loading}
       onRowSelect={actions.open}
       rowSelectLabel={(p) => `Open ${p.fullName}`}
+      phoneLayout="list"
       rowActions={(p) => <PatientRowActions patient={p} actions={actions} review={p.healingCaseId ? reviews?.[p.healingCaseId] : undefined} />}
       empty={
         filtered ? (

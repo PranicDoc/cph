@@ -1,5 +1,4 @@
 import { useForm } from "@tanstack/react-form";
-import { Lock, Mail } from "lucide-react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -14,7 +13,6 @@ import {
   TextField,
   TextLink,
 } from "@/ui-new/ds";
-import { AuthPromise } from "./AuthPromise";
 import { useSignIn } from "./useSignIn";
 
 const firstError = (errors: unknown[]) => (errors.length > 0 ? String(errors[0]) : undefined);
@@ -33,7 +31,7 @@ export default function SignInScreen() {
     <AuthLayout
       title="Welcome back"
       description="Sign in to your healing practice."
-      promise={<AuthPromise />}
+     
       footer={
         <>
           New healer? <TextLink to="/signup" weight="semibold">Create an account</TextLink>
@@ -50,12 +48,11 @@ export default function SignInScreen() {
         >
           {(field) => (
             <TextField
-              label="Email address"
+              label="Email"
               type="email"
               autoComplete="email"
               inputMode="email"
               placeholder="you@example.com"
-              leadingIcon={<Mail />}
               required
               value={field.state.value}
               onChange={(e) => field.handleChange(e.target.value)}
@@ -77,9 +74,7 @@ export default function SignInScreen() {
               type="password"
               autoComplete="current-password"
               placeholder="Your password"
-              leadingIcon={<Lock />}
               required
-              labelAside={<TextLink to="/forgot-password">Forgot password?</TextLink>}
               value={field.state.value}
               onChange={(e) => field.handleChange(e.target.value)}
               onBlur={field.handleBlur}
@@ -87,9 +82,13 @@ export default function SignInScreen() {
             />
           )}
         </form.Field>
-        <form.Field name="rememberMe">
-          {(field) => <CheckboxRow label="Remember my email on this device" checked={field.state.value} onCheckedChange={field.handleChange} />}
-        </form.Field>
+        {/* Under the password: keep the email on this device, and the way back in if the password is lost. */}
+        <Inline justify="between" wrap={false} className="-mt-1">
+          <form.Field name="rememberMe">
+            {(field) => <CheckboxRow label="Remember my email" checked={field.state.value} onCheckedChange={field.handleChange} />}
+          </form.Field>
+          <TextLink to="/forgot-password">Forgot password?</TextLink>
+        </Inline>
 
         {auth.error && <Banner tone="danger">{auth.error}</Banner>}
 

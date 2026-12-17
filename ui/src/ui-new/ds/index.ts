@@ -46,6 +46,10 @@ export { ProgressMeter } from "./data/ProgressMeter";
 export { DocumentText } from "./data/DocumentText";
 export { ColorSwatch } from "./data/ColorSwatch";
 export { BulletList } from "./data/BulletList";
+export { QueueList, type QueueItem } from "./data/QueueList";
+export { ColumnChart, type ColumnDatum } from "./data/ColumnChart";
+export { RankBars } from "./data/RankBars";
+export { CompactTile } from "./data/CompactTile";
 
 export { Banner } from "./feedback/Banner";
 
@@ -71,7 +75,7 @@ export { ConfirmDialog } from "./overlays/ConfirmDialog";
 export { Skeleton } from "@/components/ui/skeleton";
 
 export { AppFrame } from "./navigation/AppFrame";
-export { SideNav, NavItemLink, SignedInAs, NewMark } from "./navigation/SideNav";
+export { SideNav, NavItemLink, NavCount, SidePlanCard, SignedInAs, NewMark } from "./navigation/SideNav";
 export { TopBar, MobileHeader, Breadcrumbs } from "./navigation/TopBar";
 export { TabBar } from "./navigation/TabBar";
 export { StepNavRow } from "./navigation/StepNavRow";
