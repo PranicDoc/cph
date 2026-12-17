@@ -557,7 +557,7 @@ export default function CaseSummary() {
 
         <div className="bg-card border border-border rounded-xl p-4">
           <SectionHeading icon={<Stethoscope className="w-4 h-4" />} label="Case Details" />
-          <InfoRow label="Chief Complaints" value={<ChiefComplaintsView complaints={data.chiefComplaints} />} />
+          <InfoRow label="Medical Diagnosis" value={<ChiefComplaintsView complaints={data.chiefComplaints} />} />
           <InfoRow label="Presenting Illness" value={<PresentingIllnessView complaints={data.chiefComplaints} />} />
           {data.labFindings && data.labFindings.length > 0 && (
             <div className="flex flex-col sm:flex-row sm:items-start gap-0.5 sm:gap-4 py-1.5 border-b border-border">

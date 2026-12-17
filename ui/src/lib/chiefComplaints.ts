@@ -41,7 +41,7 @@ export type ChiefComplaintRow = {
 
 export const emptyComplaintRow = (): ChiefComplaintRow => ({ problem: "", durationValue: "", durationUnit: "" });
 
-export const CHIEF_COMPLAINT_REQUIRED = "Chief complaint is required";
+export const CHIEF_COMPLAINT_REQUIRED = "Medical diagnosis is required";
 export const DURATION_REQUIRED = "Enter a duration";
 export const PERIOD_REQUIRED = "Select a period";
 

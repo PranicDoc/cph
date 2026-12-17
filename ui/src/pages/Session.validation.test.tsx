@@ -81,7 +81,7 @@ describe("Session step 0 — mandatory fields before Start Session", () => {
     await user.click(await screen.findByRole("button", { name: /^next: presenting illness$/i }));
 
     // The chief complaint table shows its own error, and the form does not move on to Save.
-    expect((await screen.findAllByText(/chief complaint is required/i)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/medical diagnosis is required/i)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /^save$/i })).not.toBeInTheDocument();
     expect(api.patch).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -103,7 +103,7 @@ describe("Session step 0 — mandatory fields before Start Session", () => {
     await waitFor(() => {
       expect(screen.getByText(/select at least one protocol/i)).toBeInTheDocument();
     });
-    expect(screen.queryByText(/chief complaint is required/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/medical diagnosis is required/i)).not.toBeInTheDocument();
     expect(api.patch).not.toHaveBeenCalled();
   });
 });

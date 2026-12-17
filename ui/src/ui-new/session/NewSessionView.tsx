@@ -62,7 +62,7 @@ export default function NewSessionView({ sessionData, protocols, onEdit, onEditS
             </button>
           </div>
           <div className="row2" style={{ gap: 22 }}>
-            <Field title="Chief complaint" wide><ChiefComplaintsView complaints={sessionData.chiefComplaints} /></Field>
+            <Field title="Medical diagnosis" wide><ChiefComplaintsView complaints={sessionData.chiefComplaints} /></Field>
             <Field title="Presenting illness" wide><PresentingIllnessView complaints={sessionData.chiefComplaints} /></Field>
             <Field title="Symptoms">
               {symptoms.length ? (

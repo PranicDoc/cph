@@ -160,7 +160,7 @@ export default function NewCaseSummary({ data, onBack }: { data: CaseSummaryData
           <div className="surface card">
             <CardTitle icon={<FileText style={{ width: 16, height: 16 }} />}>Case details</CardTitle>
             <div className="row2" style={{ gap: "18px 24px" }}>
-              <Item label="Chief complaints" wide><ChiefComplaintsView complaints={data.chiefComplaints} /></Item>
+              <Item label="Medical diagnosis" wide><ChiefComplaintsView complaints={data.chiefComplaints} /></Item>
               <Item label="Presenting illness" wide><PresentingIllnessView complaints={data.chiefComplaints} /></Item>
               <Item label="Complementary treatments">
                 {yesNo(data.complementaryTreatments)}

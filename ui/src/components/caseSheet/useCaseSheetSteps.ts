@@ -2,7 +2,7 @@ import { createContext, useState } from "react";
 import type { ChiefComplaintRow } from "@/lib/chiefComplaints";
 import { chiefComplaintsError, needsPatternDescription } from "@/lib/chiefComplaints";
 
-export const CASE_SHEET_STEPS = ["Chief complaints", "Presenting illness", "Lab findings and more"] as const;
+export const CASE_SHEET_STEPS = ["Medical diagnosis", "Presenting illness", "Lab findings and more"] as const;
 export const LAST_STEP = CASE_SHEET_STEPS.length - 1;
 
 /** How many moves were refused for a missing pattern description; each one makes the illness step point it out. */

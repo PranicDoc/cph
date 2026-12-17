@@ -38,10 +38,10 @@ final class ChiefComplaintRules {
                         row.problemHistory()));
             }
         }
-        if (rows.isEmpty()) throw new IllegalArgumentException("Chief complaint is required");
+        if (rows.isEmpty()) throw new IllegalArgumentException("Medical diagnosis is required");
         if (rows.size() > TextLimits.MAX_CHIEF_COMPLAINTS) {
             throw new IllegalArgumentException(
-                    "A case can list at most " + TextLimits.MAX_CHIEF_COMPLAINTS + " chief complaints");
+                    "A case can list at most " + TextLimits.MAX_CHIEF_COMPLAINTS + " problems in the medical diagnosis");
         }
         return rows;
     }

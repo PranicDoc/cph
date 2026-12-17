@@ -69,7 +69,7 @@ describe("ChiefComplaintsField", () => {
 describe("PresentingIllnessField", () => {
   it("asks for a complaint first when no problem is complete", () => {
     render(<IllnessHarness initial={[{ problem: "Pain", durationValue: "", durationUnit: "" }]} />);
-    expect(screen.getByText(/add a chief complaint/i)).toBeInTheDocument();
+    expect(screen.getByText(/add a medical diagnosis/i)).toBeInTheDocument();
     expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
   });
 
