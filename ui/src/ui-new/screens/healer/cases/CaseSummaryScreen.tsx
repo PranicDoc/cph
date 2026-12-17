@@ -216,7 +216,7 @@ export default function CaseSummaryScreen() {
             <KeyValueList
               columns={1}
               items={[
-                { key: "complaints", label: "Chief complaints", value: <ChiefComplaintsView complaints={data.chiefComplaints} /> },
+                { key: "complaints", label: "Medical diagnosis", value: <ChiefComplaintsView complaints={data.chiefComplaints} /> },
                 { key: "illness", label: "Presenting illness", value: <PresentingIllnessView complaints={data.chiefComplaints} /> },
               ]}
             />

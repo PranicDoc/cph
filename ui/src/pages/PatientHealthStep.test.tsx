@@ -13,7 +13,7 @@ describe("PatientHealthStep: three steps", () => {
     expect(screen.queryByRole("button", { name: /next: declaration/i })).not.toBeInTheDocument();
 
     await user.click(next);
-    expect(await screen.findByText(/chief complaint is required/i)).toBeVisible();
+    expect(await screen.findByText(/medical diagnosis is required/i)).toBeVisible();
 
     await user.type(screen.getByLabelText(/problem 1/i, { selector: "input" }), "Knee pain");
     await user.type(screen.getByLabelText(/duration 1/i, { selector: "input" }), "2");

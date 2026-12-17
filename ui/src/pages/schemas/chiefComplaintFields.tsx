@@ -18,7 +18,7 @@ export function caseSheetComplaintFields(
       fields: [
         {
           name: "chiefComplaints",
-          label: "Chief complaints",
+          label: "Medical diagnosis",
           type: "custom",
           required: true,
           helpText: `Add each problem and how long it has been going on. At least one problem is needed, up to ${MAX_CHIEF_COMPLAINTS}. Empty rows are skipped. On the PDF each one prints as "problem since 3 months".`,

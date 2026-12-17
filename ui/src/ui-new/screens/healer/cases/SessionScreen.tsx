@@ -91,7 +91,7 @@ function CaseDetailsCard({ healingCase, protocols, onEdit }: { healingCase: Heal
         <KeyValueList
           columns={1}
           items={[
-            { key: "complaint", label: "Chief complaint", value: <ChiefComplaintsView complaints={healingCase.chiefComplaints} /> },
+            { key: "complaint", label: "Medical diagnosis", value: <ChiefComplaintsView complaints={healingCase.chiefComplaints} /> },
             { key: "illness", label: "Presenting illness", value: <PresentingIllnessView complaints={healingCase.chiefComplaints} /> },
           ]}
         />
@@ -227,7 +227,7 @@ function NextStepCard({
 /** What the case needs before it can be saved: the same checks the form enforces. */
 function ChecklistCard({ values }: { values: SessionStep0Values & { labFindings?: unknown[] | null } }) {
   const items = [
-    { label: "Chief complaint", done: hasChiefComplaint(values), note: "Required" },
+    { label: "Medical diagnosis", done: hasChiefComplaint(values), note: "Required" },
     { label: "At least one protocol", done: hasProtocol(values), note: "Required" },
     { label: "Lab findings", done: (values.labFindings?.length ?? 0) > 0, note: "Optional" },
   ];

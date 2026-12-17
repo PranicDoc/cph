@@ -169,7 +169,7 @@ export default function Session() {
 
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FieldDisplay
-              label="Chief Complaint"
+              label="Medical Diagnosis"
               value={<ChiefComplaintsView complaints={sessionData.chiefComplaints} />}
             />
             <div className="space-y-1 sm:col-span-2">

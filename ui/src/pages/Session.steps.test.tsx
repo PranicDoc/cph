@@ -73,7 +73,7 @@ describe("Session: the case details are three steps", () => {
 
     await user.click(button(nextToIllness));
 
-    expect(await screen.findByText(/chief complaint is required/i)).toBeVisible();
+    expect(await screen.findByText(/medical diagnosis is required/i)).toBeVisible();
     expect(button(nextToIllness)).toBeVisible();
 
     await user.click(button(/3\s*lab findings and more/i));
@@ -104,7 +104,7 @@ describe("Session: the case details are three steps", () => {
 
     await user.click(button(/back to presenting illness/i));
     expect(screen.getByRole("radio", { name: "Sudden" })).toHaveAttribute("aria-checked", "true");
-    await user.click(button(/back to chief complaints/i));
+    await user.click(button(/back to medical diagnosis/i));
     expect(screen.getByDisplayValue("Neck pain")).toBeVisible();
 
     await user.click(button(/3\s*lab findings and more/i));

@@ -6,7 +6,7 @@ type Values = SessionStep0Values & { labFindings?: unknown[] | null };
 /** Right-hand checklist on the edit screen: the same required fields the form already enforces. */
 export function BeforeYouContinue({ values }: { values: Values }) {
   const items = [
-    { label: "Chief complaint", done: hasChiefComplaint(values), required: true },
+    { label: "Medical diagnosis", done: hasChiefComplaint(values), required: true },
     { label: "At least one protocol", done: hasProtocol(values), required: true },
     { label: "Lab findings (optional)", done: (values.labFindings?.length ?? 0) > 0, required: false },
   ];

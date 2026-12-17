@@ -763,8 +763,8 @@ class CaseServiceTest {
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> caseService.updateCaseDetails(request, null));
-        assertTrue(ex.getMessage().toLowerCase().contains("chief complaint"),
-                "blank chief complaint must be rejected with a clear message, was: " + ex.getMessage());
+        assertTrue(ex.getMessage().toLowerCase().contains("medical diagnosis"),
+                "blank medical diagnosis must be rejected with a clear message, was: " + ex.getMessage());
         verify(caseRepository, never()).findById(any());
         verify(healingCaseMapper, never()).toEntity(any(), any());
     }

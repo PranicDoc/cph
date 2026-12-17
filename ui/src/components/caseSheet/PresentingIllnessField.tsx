@@ -108,7 +108,7 @@ export function PresentingIllnessField({
   if (eligible.length === 0) {
     return (
       <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
-        Add a chief complaint with how long you have had it, and you can describe it here.
+        Add a medical diagnosis with how long you have had it, and you can describe it here.
       </p>
     );
   }
@@ -151,7 +151,7 @@ export function PresentingIllnessField({
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="w-full space-y-1.5 sm:max-w-md">
-          <LabelWithTip htmlFor="pi-problem" tip="These are the problems from the chief complaints. Pick one, then answer the questions below. All answers are optional, except that choosing Pattern needs a description.">
+          <LabelWithTip htmlFor="pi-problem" tip="These are the problems from the medical diagnosis. Pick one, then answer the questions below. All answers are optional, except that choosing Pattern needs a description.">
             Choose a problem
           </LabelWithTip>
           <Select value={String(position)} onValueChange={(v) => setSelected(Number(v))}>
