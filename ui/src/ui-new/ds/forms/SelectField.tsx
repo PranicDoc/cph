@@ -51,7 +51,7 @@ export function SelectField({
           disabled={disabled}
           searchable={searchable}
           aria-label={typeof label === "string" ? label : undefined}
-          className={cn(controlClass, "justify-between")}
+          className={cn(controlClass, "flex items-center justify-between gap-2 text-left")}
         />
       )}
     </Field>

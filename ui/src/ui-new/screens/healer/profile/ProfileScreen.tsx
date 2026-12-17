@@ -198,7 +198,7 @@ function Plan({ page }: { page: ProfilePageState }) {
       title="Plan and credits"
       icon={<Wallet />}
       actions={account?.plan_tier && <Tag tone="brand">{account.plan_tier.toUpperCase()}</Tag>}
-      footer={<Button onClick={page.openUpgrade}>Upgrade plan</Button>}
+      footer={<Button intent="primary" onClick={page.openUpgrade}>Upgrade plan</Button>}
     >
       {isLoading ? (
         <Rows count={2} />

@@ -36,7 +36,7 @@ export function PatientFiltersSheet({
           <Button intent="ghost" disabled={filters.activeCount === 0} onClick={filters.reset}>
             Reset to defaults
           </Button>
-          <Button onClick={() => onOpenChange(false)}>Done</Button>
+          <Button intent="primary" onClick={() => onOpenChange(false)}>Done</Button>
         </>
       }
     >

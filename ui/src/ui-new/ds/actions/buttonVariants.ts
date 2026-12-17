@@ -1,11 +1,12 @@
 import { cva } from "class-variance-authority";
 
 /**
- * Healing Ark button look. One primary action per view; secondary for the rest; ghost inside
+ * Healing Ark button look. The base classes centre the label, so a link drawn as a button (LinkButton)
+ * lines up exactly like a real button. One primary action per view; secondary for the rest; ghost inside
  * toolbars and rows; danger only for acts that delete or cannot be undone.
  */
 export const hlButton = cva(
-  "rounded-[10px] font-medium tracking-[-0.005em] transition-[background,box-shadow,transform,color] active:translate-y-px disabled:opacity-55 [&_svg]:size-4",
+  "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-[10px] font-medium tracking-[-0.005em] outline-none transition-[background,box-shadow,transform,color] focus-visible:ring-2 focus-visible:ring-[var(--hl-ring)] active:translate-y-px disabled:opacity-55 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       intent: {

@@ -2,7 +2,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Banner, Button, EmptyState, ResponsiveTable, SegmentedControl, StatCard, StatusPill, TextField, type TableColumn } from ".";
+import { MemoryRouter } from "react-router-dom";
+import { Banner, Button, EmptyState, LinkButton, ResponsiveTable, SegmentedControl, SelectField, StatCard, StatusPill, TextField, type TableColumn } from ".";
 
 type Person = { id: string; name: string; sessions: number };
 const people: Person[] = [
@@ -187,5 +188,61 @@ describe("error outlines", () => {
       </Field>
     );
     expect(container.querySelector('[data-invalid="true"]')).toBeNull();
+  });
+});
+
+describe("Clear fields and solid main buttons", () => {
+  it("draws text fields and selects with their own edge, which the shared CSS leaves alone", () => {
+    render(
+      <>
+        <TextField label="Package name" />
+        <SelectField label="Unit" value="DAYS" onChange={() => {}} options={[{ value: "DAYS", label: "Days" }]} />
+      </>
+    );
+    const input = screen.getByLabelText("Package name");
+    expect(input).toHaveClass("hl-control", "ring-1", "ring-[var(--hl-field-line)]");
+    // The select keeps its label and chevron on one line.
+    expect(screen.getByRole("combobox", { name: "Unit" })).toHaveClass("hl-control", "flex", "items-center");
+  });
+
+  it("makes a form's submit button primary unless the screen picks another look", () => {
+    render(
+      <>
+        <Button type="submit">Save</Button>
+        <Button type="submit" intent="secondary">Save draft</Button>
+        <Button>Cancel</Button>
+      </>
+    );
+    expect(screen.getByRole("button", { name: "Save" }).className).toContain("var(--color-primary)");
+    expect(screen.getByRole("button", { name: "Save draft" }).className).not.toContain("var(--color-primary)");
+    expect(screen.getByRole("button", { name: "Cancel" }).className).not.toContain("var(--color-primary)");
+  });
+
+  it("keeps the icon inside a link drawn as a button, and centres a LinkButton's label", () => {
+    render(
+      <MemoryRouter>
+        <Button asChild intent="primary" icon={<svg data-testid="plus" />}>
+          <a href="/registration">New patient</a>
+        </Button>
+        <LinkButton to="/reviews/1" size="sm">
+          Open review
+        </LinkButton>
+      </MemoryRouter>
+    );
+    const newPatient = screen.getByRole("link", { name: "New patient" });
+    expect(within(newPatient).getByTestId("plus")).toBeInTheDocument();
+    expect(newPatient.className).toContain("var(--color-primary)");
+    expect(screen.getByRole("link", { name: "Open review" })).toHaveClass("inline-flex", "items-center", "justify-center");
+  });
+
+  it("lets a banner's actions move under its message on a narrow screen", () => {
+    render(
+      <Banner tone="danger" title="Danger zone" actions={<Button>Delete master data</Button>}>
+        Permanently removes the chosen master data for everyone.
+      </Banner>
+    );
+    const message = screen.getByText("Danger zone").parentElement!;
+    expect(message).toHaveClass("flex-[1_1_14rem]");
+    expect(message.parentElement).toHaveClass("flex-wrap");
   });
 });

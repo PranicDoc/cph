@@ -125,8 +125,10 @@ export function ResponsiveTable<T>({
     return (
       <Stack as="ul" gap="xs" aria-label={label} className={cn("m-0 p-0", className)} data-tour="list">
         {sorted.map((row, rowIndex) => {
+          // Block, so a long name or a description inside the title wraps within its column
+          // instead of running under the status and actions.
           const titleContent = (
-            <Text as="span" weight="semibold" truncate>
+            <Text as="span" weight="semibold" className="block min-w-0 [overflow-wrap:anywhere]">
               {title.cell(row)}
             </Text>
           );
@@ -153,7 +155,7 @@ export function ResponsiveTable<T>({
                       type="button"
                       onClick={() => onRowSelect(row)}
                       aria-label={rowSelectLabel?.(row)}
-                      className="min-w-0 text-left outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-[var(--hl-ring)]"
+                      className="block w-full min-w-0 text-left outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-[var(--hl-ring)]"
                     >
                       {titleContent}
                     </button>
@@ -161,7 +163,7 @@ export function ResponsiveTable<T>({
                     titleContent
                   )}
                   {subtitle && (
-                    <Text as="span" size="sm" tone="muted" truncate>
+                    <Text as="span" size="sm" tone="muted" className="line-clamp-2 [overflow-wrap:anywhere]">
                       {subtitle.cell(row)}
                     </Text>
                   )}

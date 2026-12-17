@@ -76,7 +76,7 @@ export function TopupPacksSection() {
       description="Sold to healers with an active paid plan."
       actions={
         can("PACKAGES", "CREATE") && (
-          <Button intent="secondary" icon={<Plus />} onClick={() => setSheet("new")}>
+          <Button intent="primary" icon={<Plus />} onClick={() => setSheet("new")}>
             New top-up pack
           </Button>
         )

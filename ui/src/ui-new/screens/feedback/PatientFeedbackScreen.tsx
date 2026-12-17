@@ -70,7 +70,7 @@ export default function PatientFeedbackScreen() {
         {nothingRated && <Banner tone="warning">Rate at least one symptom to send your feedback.</Banner>}
         {fb.submitError && <Banner tone="danger">{fb.submitError}</Banner>}
         <FormActions>
-          <Button trailingIcon={<Send />} loading={fb.isSubmitting} disabled={fb.isLoading} onClick={send}>
+          <Button intent="primary" trailingIcon={<Send />} loading={fb.isSubmitting} disabled={fb.isLoading} onClick={send}>
             Send feedback
           </Button>
         </FormActions>

@@ -317,7 +317,7 @@ export default function LegalDocumentsScreen() {
         description="Publish and manage versioned policy content for every consent form in the registry."
         actions={
           canCreate && (
-            <Button icon={<Plus />} onClick={() => setShowAddType(true)}>
+            <Button intent="primary" icon={<Plus />} onClick={() => setShowAddType(true)}>
               Add consent form
             </Button>
           )

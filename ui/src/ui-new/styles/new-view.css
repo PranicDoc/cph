@@ -19,6 +19,9 @@ html[data-ui="new"] {
   --hl-field: rgba(255, 255, 255, 0.92);
   --hl-hair: rgba(45, 43, 53, 0.1);
   --hl-hair-strong: rgba(45, 43, 53, 0.18);
+  /* Edge of a field you type in or pick from: strong enough to read as a box at a glance. */
+  --hl-field-line: rgba(45, 43, 53, 0.32);
+  --hl-field-line-hover: rgba(45, 43, 53, 0.48);
   --hl-primary-soft: rgba(108, 63, 197, 0.14);
   --hl-ring: rgba(108, 63, 197, 0.34);
   --hl-accent-text: #5b30b0;
@@ -46,7 +49,7 @@ html[data-ui="new"] {
   --color-accent: #e6dcf7;
   --color-accent-foreground: #1d1b26;
   --color-destructive: #c4271b;
-  --color-input: rgba(45, 43, 53, 0.18);
+  --color-input: rgba(45, 43, 53, 0.32);
   --color-ring: rgba(108, 63, 197, 0.34);
   --secondary: #efe9fa;
   --foreground: #1d1b26;
@@ -66,9 +69,11 @@ html[data-ui="new"][data-theme="dark"] {
   --hl-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 14px 40px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
   --hl-shadow-sheet: 0 1px 0 rgba(255, 255, 255, 0.12) inset, 0 34px 90px rgba(0, 0, 0, 0.65), 0 8px 20px rgba(0, 0, 0, 0.35);
   --hl-scrim: rgba(4, 2, 12, 0.55);
-  --hl-field: rgba(255, 255, 255, 0.06);
+  --hl-field: rgba(255, 255, 255, 0.08);
   --hl-hair: rgba(255, 255, 255, 0.09);
   --hl-hair-strong: rgba(255, 255, 255, 0.18);
+  --hl-field-line: rgba(255, 255, 255, 0.32);
+  --hl-field-line-hover: rgba(255, 255, 255, 0.5);
   --hl-primary-soft: rgba(150, 110, 240, 0.18);
   --hl-ring: rgba(170, 135, 255, 0.45);
   --hl-accent-text: #c2abff;
@@ -96,7 +101,7 @@ html[data-ui="new"][data-theme="dark"] {
   --color-accent: #33284f;
   --color-accent-foreground: #f3f1fa;
   --color-destructive: #ff8a80;
-  --color-input: rgba(255, 255, 255, 0.18);
+  --color-input: rgba(255, 255, 255, 0.32);
   --color-ring: rgba(170, 135, 255, 0.45);
   --secondary: #2a2145;
   --foreground: #f3f1fa;
@@ -155,7 +160,8 @@ html[data-ui="new"] .hl-sheet {
   }
 }
 
-html[data-ui="new"] :focus-visible {
+/* Fields (.hl-control) draw their own focus ring, so a field with an error stays red while typed in. */
+html[data-ui="new"] :focus-visible:not(.hl-control) {
   outline: none;
   box-shadow: 0 0 0 3px var(--hl-ring);
 }
@@ -309,11 +315,13 @@ html[data-ui="new"] [data-slot="dropdown-menu-item"][data-highlighted],
 html[data-ui="new"] [data-slot="select-item"][data-highlighted] { background: var(--hl-primary-soft); color: var(--hl-accent-text); }
 
 /* Form controls. */
-html[data-ui="new"] [data-slot="input"],
-html[data-ui="new"] [data-slot="textarea"],
-html[data-ui="new"] [data-slot="select-trigger"] {
+/* Design-system fields (.hl-control) draw their own edge, focus and error rings, so these
+   shared-component rules leave them alone. */
+html[data-ui="new"] [data-slot="input"]:not(.hl-control),
+html[data-ui="new"] [data-slot="textarea"]:not(.hl-control),
+html[data-ui="new"] [data-slot="select-trigger"]:not(.hl-control) {
   background: var(--hl-field);
-  border-color: var(--hl-hair-strong);
+  border-color: var(--hl-field-line);
   border-width: 1px;
   border-radius: 0.75rem;
   color: var(--color-text);
@@ -327,7 +335,7 @@ html[data-ui="new"] [data-slot="badge"] { border-radius: 999px; }
 html[data-ui="new"] input[type="date"],
 html[data-ui="new"] .hl-date-field {
   background: var(--hl-field);
-  border-color: var(--hl-hair-strong);
+  border-color: var(--hl-field-line);
   border-width: 1px;
   border-radius: 0.75rem;
   color: var(--color-text);
@@ -518,8 +526,8 @@ html[data-ui="new"] .hl-cmdk-empty { padding: 18px 12px; color: var(--color-text
   html[data-ui="new"] .bg-card.shadow { padding-left: 20px; padding-right: 20px; }
 }
 /* inputs drawn inside another field (tag input, search boxes) stay borderless */
-html[data-ui="new"] [data-slot="input"].border-0 { border-width: 0; background: transparent; border-radius: 0; box-shadow: none; }
-html[data-ui="new"] .border-2.rounded-lg.flex-wrap:has(> [data-slot="input"].border-0) { border-width: 1px; border-color: var(--hl-hair-strong); border-radius: 0.75rem; background: var(--hl-field); }
+html[data-ui="new"] [data-slot="input"].border-0:not(.hl-control) { border-width: 0; background: transparent; border-radius: 0; box-shadow: none; }
+html[data-ui="new"] .border-2.rounded-lg.flex-wrap:has(> [data-slot="input"].border-0) { border-width: 1px; border-color: var(--hl-field-line); border-radius: 0.75rem; background: var(--hl-field); }
 /* session edit form: one column, as in the SessionEdit mockup */
 html[data-ui="new"] .hlx .session-form .grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 html[data-ui="new"] .hlx .session-form .grid > * { grid-column: auto; grid-row: auto; }

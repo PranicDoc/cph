@@ -77,9 +77,13 @@ export function Field({ label, help, error, required, hideLabel, labelAside, id,
   );
 }
 
-/** Class for text-like controls, so Input, Textarea and Select triggers share one look. A control with an error keeps a red outline, focused or not. */
+/**
+ * Class for text-like controls, so Input, Textarea and Select triggers share one look: a clear edge
+ * that darkens on hover and turns brand-coloured on focus. A control with an error keeps a red
+ * outline, focused or not. `hl-control` tells the shared-component CSS to leave these alone.
+ */
 export const controlClass =
-  "h-10 w-full rounded-[10px] border-0 bg-[var(--hl-field)] px-3 text-sm text-[var(--color-text)] shadow-none ring-1 ring-inset ring-[var(--hl-hair-strong)] placeholder:text-[var(--color-text-light)]/70 focus-visible:ring-2 focus-visible:ring-[var(--hl-ring)] aria-invalid:ring-2 aria-invalid:ring-[var(--color-danger)] aria-invalid:focus-visible:ring-[var(--color-danger)] disabled:opacity-55";
+  "hl-control h-10 w-full rounded-[10px] border-0 bg-[var(--hl-field)] px-3 text-sm text-[var(--color-text)] shadow-none outline-none ring-1 ring-inset ring-[var(--hl-field-line)] transition-[box-shadow] placeholder:text-[var(--color-text-light)]/70 hover:ring-[var(--hl-field-line-hover)] focus-visible:ring-2 focus-visible:ring-[var(--hl-accent-text)] aria-invalid:ring-2 aria-invalid:ring-[var(--color-danger)] aria-invalid:focus-visible:ring-[var(--color-danger)] disabled:opacity-55";
 
 /** The same red outline, drawn around a control that can't take it itself. */
 export const invalidFrameClass = "outline outline-2 outline-offset-2 outline-[var(--color-danger)]";
