@@ -5,7 +5,6 @@ import { AuthLayout, Banner, Button, Form, LinkButton, TextField } from "@/ui-ne
 import { bindText } from "../shared/bindField";
 import { StatusScreen } from "../shared/StatusScreen";
 import { AuthNotice } from "./AuthNotice";
-import { AuthPromise } from "./AuthPromise";
 import { useResetPassword } from "./useAccountRequests";
 
 const MIN_LENGTH = 8;
@@ -24,7 +23,7 @@ export default function ResetPasswordScreen() {
   if (request.linkInvalid) return <StatusScreen variant="resetExpired" />;
 
   return (
-    <AuthLayout title={request.done ? "Password updated" : "Choose a new password"} promise={<AuthPromise />}>
+    <AuthLayout title={request.done ? "Password updated" : "Choose a new password"}>
       {request.done ? (
         <AuthNotice icon={<ShieldCheck />} action={<LinkButton to="/login" block>Go to sign in</LinkButton>}>
           You can now sign in with your new password.

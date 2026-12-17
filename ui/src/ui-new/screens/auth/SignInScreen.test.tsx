@@ -43,9 +43,9 @@ describe("SignInScreen", () => {
     vi.mocked(api.post).mockResolvedValue({ data: { token: "t" } });
     const user = userEvent.setup();
     renderScreen();
-    await user.type(screen.getByLabelText(/Email address/), "asha@example.com");
+    await user.type(screen.getByLabelText(/^Email/), "asha@example.com");
     await user.type(screen.getByLabelText(/^Password/), "secret");
-    await user.click(screen.getByRole("checkbox", { name: "Remember my email on this device" }));
+    await user.click(screen.getByRole("checkbox", { name: "Remember my email" }));
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     expect(api.post).toHaveBeenCalledWith("/api/v1/auth/login", { email: "asha@example.com", password: "secret" });
     expect(login).toHaveBeenCalledWith({ token: "t" });
@@ -57,7 +57,7 @@ describe("SignInScreen", () => {
     vi.mocked(api.post).mockRejectedValue({ response: { data: { detail: "Wrong email or password" } } });
     const user = userEvent.setup();
     renderScreen();
-    await user.type(screen.getByLabelText(/Email address/), "asha@example.com");
+    await user.type(screen.getByLabelText(/^Email/), "asha@example.com");
     await user.type(screen.getByLabelText(/^Password/), "nope");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/Wrong email or password|try again/i);

@@ -4,7 +4,6 @@ import { useSearchParams } from "react-router-dom";
 import { AuthLayout, Banner, Button, Form, TextField } from "@/ui-new/ds";
 import { bindText, required } from "../shared/bindField";
 import { StatusScreen } from "../shared/StatusScreen";
-import { AuthPromise } from "./AuthPromise";
 import { useAcceptInvite } from "./useAccountRequests";
 
 const MIN_LENGTH = 6;
@@ -21,7 +20,7 @@ export default function AcceptInviteScreen() {
   if (invite.linkInvalid) return <StatusScreen variant="inviteExpired" />;
 
   return (
-    <AuthLayout title="Set up your account" description="You've been invited to Healing Ark. Finish a few details to start." promise={<AuthPromise />}>
+    <AuthLayout title="Set up your account" description="You've been invited to Healing Ark. Finish a few details to start.">
       <Form onSubmit={form.handleSubmit} aria-label="Set up your account">
         <form.Field name="fullName" validators={{ onBlur: nameRule, onSubmit: nameRule }}>
           {(field) => <TextField label="Full name" autoComplete="name" leadingIcon={<User />} required {...bindText(field)} />}
