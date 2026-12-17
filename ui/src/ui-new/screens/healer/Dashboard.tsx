@@ -2,7 +2,6 @@ import { FileText, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CaseListTable } from "@/components/CaseListTable";
-import { ChartPeriodPicker } from "@/components/ChartPeriodPicker";
 import { CreditUsageChart } from "@/components/CreditUsageChart";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { FollowupTable } from "@/components/FollowupTable";
@@ -26,6 +25,7 @@ import {
   Button,
   Card,
   ColumnChart,
+  CompactSelect,
   CompactTile,
   EmptyState,
   Grid,
@@ -93,7 +93,7 @@ function UpNext({ healerId }: { healerId: string }) {
             </Inline>
             <Inline justify="between" align="end" gap="md">
               <Stack gap="xs" className="min-w-0">
-                <Heading level={2} size="lg" className="truncate">{fullName(first)}</Heading>
+                <Heading level={2} size="xl" className="truncate !text-[24px] md:!text-[30px] !leading-tight">{fullName(first)}</Heading>
                 <Inline gap="xs">
                   <StatusPill tone={first.status === "ACTIVE" ? "success" : "warning"}>
                     {first.status === "ACTIVE" ? "Case in progress" : "Draft case"}
@@ -205,7 +205,7 @@ function PracticeStats() {
   return (
     <Grid columns={4} gap="md">
       <StatCard loading={isLoading} label="Active patients" value={fmt(data?.activePatients ?? 0)} hint="in your practice" />
-      <StatCard loading={isLoading} label="Sessions this month" value={fmt(data?.sessionsThisMonth ?? 0)} hint={plural(pdfs, "PDF made this month", "PDFs made this month")} />
+      <StatCard loading={isLoading} label="Sessions this month" value={fmt(data?.sessionsThisMonth ?? 0)} hint={plural(pdfs, "PDF made", "PDFs made")} />
       {approved.data !== undefined ? (
         <StatCard loading={isLoading} label="Approved cases" value={fmt(approved.data)} hint="approved by a reviewer" valueTestId="approved-cases-value" />
       ) : (
@@ -241,13 +241,13 @@ function SessionsPerDay({ healerId }: { healerId: string }) {
   );
 }
 
-/** The protocols used most, for a period the healer can change (30 days to start). */
+/** The protocols used most in the last 7, 30 or 90 days (30 to start). */
 function TopProtocols({ healerId }: { healerId: string }) {
-  const [period, setPeriod] = useState<ChartPeriod>({ period: "30d" });
-  const { data, isLoading, isError, refetch } = useTopProtocols(healerId, period);
+  const [period, setPeriod] = useState<ChartPeriod["period"]>("30d");
+  const { data, isLoading, isError, refetch } = useTopProtocols(healerId, { period });
   const rows = (data ?? []).slice(0, 5).map((d) => ({ label: d.protocol, value: d.count }));
   return (
-    <Card title="Top protocols" titleLevel={2} actions={<ChartPeriodPicker value={period} onChange={setPeriod} />}>
+    <Card title="Top protocols" titleLevel={2} actions={<CompactSelect label="Last" value={period} onChange={(v) => setPeriod(v as ChartPeriod["period"])} options={PERIODS} />}>
       {isLoading ? (
         <Stack gap="sm" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-6 w-full rounded" />)}
@@ -265,6 +265,12 @@ function TopProtocols({ healerId }: { healerId: string }) {
     </Card>
   );
 }
+
+const PERIODS = [
+  { value: "7d", label: "7 days" },
+  { value: "30d", label: "30 days" },
+  { value: "90d", label: "90 days" },
+];
 
 const SHEET_TITLES: Record<QueueSheet, string> = { cases: "Cases in progress", reports: "Closed cases that need a PDF", followups: "Follow-ups" };
 
