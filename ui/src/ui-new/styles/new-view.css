@@ -22,6 +22,8 @@ html[data-ui="new"] {
   /* Edge of a field you type in or pick from: strong enough to read as a box at a glance. */
   --hl-field-line: rgba(45, 43, 53, 0.32);
   --hl-field-line-hover: rgba(45, 43, 53, 0.48);
+  --hl-search: #ffffff;
+  --hl-search-shadow: 0 4px 14px rgba(56, 36, 112, 0.12);
   --hl-primary-soft: rgba(108, 63, 197, 0.14);
   --hl-ring: rgba(108, 63, 197, 0.34);
   --hl-accent-text: #5b30b0;
@@ -74,6 +76,8 @@ html[data-ui="new"][data-theme="dark"] {
   --hl-hair-strong: rgba(255, 255, 255, 0.18);
   --hl-field-line: rgba(255, 255, 255, 0.32);
   --hl-field-line-hover: rgba(255, 255, 255, 0.5);
+  --hl-search: rgba(255, 255, 255, 0.13);
+  --hl-search-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
   --hl-primary-soft: rgba(150, 110, 240, 0.18);
   --hl-ring: rgba(170, 135, 255, 0.45);
   --hl-accent-text: #c2abff;
@@ -221,7 +225,7 @@ html[data-ui="new"][data-theme="light"] .hl-side .hl-nav-group { color: rgba(255
 
 html[data-ui="new"] .hl-side-foot { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px; border-top: 1px solid var(--hl-hair); }
 html[data-ui="new"][data-theme="light"] .hl-side .hl-side-foot { border-top-color: rgba(255, 255, 255, 0.16); }
-html[data-ui="new"] .hl-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--hl-primary-soft); color: var(--hl-accent-text); display: grid; place-items: center; font-weight: 650; font-size: 13px; flex: none; }
+html[data-ui="new"] .hl-avatar { width: 32px; height: 32px; border-radius: 10px; background: var(--hl-primary-soft); color: var(--hl-accent-text); display: grid; place-items: center; font-weight: 650; font-size: 13px; flex: none; }
 html[data-ui="new"][data-theme="light"] .hl-side .hl-avatar { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
 html[data-ui="new"] .hl-main-col { flex: 1; min-width: 0; min-height: 100vh; display: flex; flex-direction: column; padding: 14px 22px 40px 22px; gap: 20px; }
@@ -332,7 +336,7 @@ html[data-ui="new"] [data-slot="button"] { border-radius: 0.75rem; }
 html[data-ui="new"] [data-slot="badge"] { border-radius: 999px; }
 
 /* Date fields and calendars: fixed theme colours, never the page's inherited text or the library's blue. */
-html[data-ui="new"] input[type="date"],
+html[data-ui="new"] input[type="date"]:not(.hl-control),
 html[data-ui="new"] .hl-date-field {
   background: var(--hl-field);
   border-color: var(--hl-field-line);
@@ -340,6 +344,11 @@ html[data-ui="new"] .hl-date-field {
   border-radius: 0.75rem;
   color: var(--color-text);
 }
+/* Date fields drawn as design-system controls: text on the left, the picker icon on the right,
+   the same height as the selects beside them (iOS otherwise centres the value and shrinks the box). */
+html[data-ui="new"] input[type="date"].hl-control { display: flex; align-items: center; text-align: left; -webkit-appearance: none; appearance: none; }
+html[data-ui="new"] input[type="date"].hl-control::-webkit-date-and-time-value { text-align: left; }
+html[data-ui="new"] input[type="date"].hl-control::-webkit-calendar-picker-indicator { margin-left: auto; cursor: pointer; opacity: 0.85; }
 html[data-ui="new"] .hl-date-field input { color: var(--color-text); }
 html[data-ui="new"] .hl-date-field input::placeholder { color: var(--color-text-light); opacity: 0.8; }
 html[data-ui="new"] .rdp-root {

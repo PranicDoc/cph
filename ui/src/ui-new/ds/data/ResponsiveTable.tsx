@@ -23,6 +23,8 @@ export type TableColumn<T> = {
    * "detail" (the default) lists under it, "hidden" leaves it off.
    */
   phone?: "title" | "subtitle" | "trailing" | "detail" | "hidden";
+  /** What the phone card shows for this column, when it should differ from the desktop cell. */
+  phoneCell?: (row: T) => ReactNode;
 };
 
 type ResponsiveTableProps<T> = {
@@ -129,12 +131,12 @@ export function ResponsiveTable<T>({
           // instead of running under the status and actions.
           const titleContent = (
             <Text as="span" weight="semibold" className="block min-w-0 [overflow-wrap:anywhere]">
-              {title.cell(row)}
+              {(title.phoneCell ?? title.cell)(row)}
             </Text>
           );
           const aside = (trailing || rowActions) && (
             <span className="pointer-events-none relative z-10 ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-              {trailing && <span className="shrink-0">{trailing.cell(row)}</span>}
+              {trailing && <span className="shrink-0">{(trailing.phoneCell ?? trailing.cell)(row)}</span>}
               {rowActions && (
                 <ActionsSlot className="pointer-events-auto flex-wrap" tour={rowIndex === 0 ? "row-actions" : undefined}>
                   {rowActions(row)}
@@ -164,7 +166,7 @@ export function ResponsiveTable<T>({
                   )}
                   {subtitle && (
                     <Text as="span" size="sm" tone="muted" className="line-clamp-2 [overflow-wrap:anywhere]">
-                      {subtitle.cell(row)}
+                      {(subtitle.phoneCell ?? subtitle.cell)(row)}
                     </Text>
                   )}
                 </span>
@@ -175,7 +177,7 @@ export function ResponsiveTable<T>({
                   {details.map((c) => (
                     <div key={c.id} className="min-w-0">
                       <dt className="text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--color-text-light)]">{c.header}</dt>
-                      <dd className="m-0 text-[13px] [overflow-wrap:anywhere] text-[var(--color-text)]">{c.cell(row)}</dd>
+                      <dd className="m-0 text-[13px] [overflow-wrap:anywhere] text-[var(--color-text)]">{(c.phoneCell ?? c.cell)(row)}</dd>
                     </div>
                   ))}
                 </dl>

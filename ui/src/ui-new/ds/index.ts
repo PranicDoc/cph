@@ -34,7 +34,6 @@ export { LinkButton } from "./actions/LinkButton";
 export { StatusPill, Tag } from "./data/StatusPill";
 export { IconTile } from "./data/IconTile";
 export { StatCard } from "./data/StatCard";
-export { PersonAvatar } from "./data/PersonAvatar";
 export { EmptyState } from "./data/EmptyState";
 export { KeyValueList, type KeyValueItem } from "./data/KeyValueList";
 export { List, ListRow } from "./data/ListRow";

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { Ellipsis, Moon, Sun } from "lucide-react";
+import { Ellipsis, Moon, Sun, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import UserProfileIcon from "../../components/UserProfile";
@@ -40,14 +40,6 @@ function groupItems(items: ShellNavItem[], order: string[] = [""]): [string, She
   return keys.map((k) => [k, byGroup.get(k)!]);
 }
 
-function initials(name: string): string {
-  return name
-    .split(" ")
-    .map((p) => p[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
 
 function ThemeButton() {
   const { resolvedTheme, setTheme } = useUiVersion();
@@ -162,7 +154,7 @@ export function NewShell({ items, groupOrder, sectionLabel }: NewShellProps) {
           ))}
         </nav>
         <div className="hl-side-foot">
-          <span className="hl-avatar" aria-hidden="true">{initials(name)}</span>
+          <span className="hl-avatar" aria-hidden="true"><UserRound className="size-[18px]" /></span>
           <div className="min-w-0">
             <div className="truncate text-[13.5px] font-semibold">{name}</div>
           </div>

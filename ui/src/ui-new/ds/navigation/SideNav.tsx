@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { UserRound } from "lucide-react";
 import { NavUnreadDot } from "@/components/NavUnreadDot";
 import { BrandMark } from "../../components/BrandMark";
 import { groupDestinations, isCurrent, navTourId, type NavDestination } from "./types";
@@ -57,18 +58,12 @@ export function SideNav({
   );
 }
 
-/** Initials and name of the signed-in person, for the sidebar foot. */
+/** Name of the signed-in person, beside a plain person icon, for the sidebar foot. */
 export function SignedInAs({ name }: { name: string }) {
-  const initials = name
-    .split(" ")
-    .map((p) => p[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
   return (
     <>
       <span className="hl-avatar" aria-hidden="true">
-        {initials}
+        <UserRound className="size-[18px]" />
       </span>
       <span className="min-w-0 truncate text-[13.5px] font-semibold">{name}</span>
     </>

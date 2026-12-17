@@ -7,7 +7,7 @@ import {
   type MedicalHistoryDetails,
   type PatientDetails,
 } from "@/hooks/usePatientEdit";
-import { Banner, Button, Card, EmptyState, Form, FormActions, LinkButton, Page, PageHeader, PersonAvatar, Skeleton, Stack } from "@/ui-new/ds";
+import { Banner, Button, Card, EmptyState, Form, FormActions, LinkButton, Page, PageHeader, Skeleton, Stack } from "@/ui-new/ds";
 import { SchemaForm } from "../../shared/SchemaForm";
 
 function HistoryForm(props: { patient: PatientDetails; history: MedicalHistoryDetails | null; declaration: DeclarationDateDetails | null }) {
@@ -45,7 +45,6 @@ export default function PatientEditScreen() {
       <PageHeader
         eyebrow={<LinkButton to="/patients" intent="link" icon={<ArrowLeft />}>Patients</LinkButton>}
         title="Edit medical history"
-        meta={patient && <PersonAvatar name={name} size="sm" />}
         description={name || undefined}
       />
       {isError ? (

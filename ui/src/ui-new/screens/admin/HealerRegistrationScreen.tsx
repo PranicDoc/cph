@@ -14,7 +14,6 @@ import {
   Page,
   PageHeader,
   Pagination,
-  PersonAvatar,
   ResponsiveTable,
   Section,
   SegmentedControl,
@@ -98,10 +97,7 @@ function HealersSection({ currentUserId, canSetActive }: { currentUserId?: strin
       phone: "title",
       sortValue: (h) => h.fullName,
       cell: (h) => (
-        <Inline gap="sm" wrap={false} className="min-w-0">
-          <PersonAvatar name={h.fullName} size="sm" />
-          <Text as="span" weight="medium" truncate>{h.fullName}</Text>
-        </Inline>
+        <Text as="span" weight="medium" truncate>{h.fullName}</Text>
       ),
     },
     { id: "email", header: "Email", phone: "subtitle", sortValue: (h) => h.email, cell: (h) => <Text as="span" size="sm" tone="muted" truncate>{h.email}</Text> },
