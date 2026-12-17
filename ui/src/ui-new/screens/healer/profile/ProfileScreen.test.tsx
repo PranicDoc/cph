@@ -65,7 +65,8 @@ function renderScreen(page: ProfilePageState) {
 describe("ProfileScreen (revamp)", () => {
   it("shows details, credits and the switch back to the current look", () => {
     renderScreen(state());
-    expect(screen.getByRole("heading", { level: 1, name: /Asha Rao/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Profile" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /Asha Rao/ })).toBeInTheDocument();
     expect(screen.getByText("asha@example.com")).toBeInTheDocument();
     expect(screen.getByText("15")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Try the new look" })).toBeInTheDocument();

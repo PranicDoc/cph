@@ -83,7 +83,7 @@ export default function SignInScreen() {
           )}
         </form.Field>
         {/* Under the password: keep the email on this device, and the way back in if the password is lost. */}
-        <Inline justify="between" className="-mt-1 w-full gap-y-2">
+        <Inline justify="between" wrap={false} className="-mt-1">
           <form.Field name="rememberMe">
             {(field) => <CheckboxRow label="Remember my email" checked={field.state.value} onCheckedChange={field.handleChange} />}
           </form.Field>

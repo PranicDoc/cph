@@ -49,6 +49,11 @@ type ResponsiveTableProps<T> = {
    * above the row's open button, so clicking them never opens the row.
    */
   rowActions?: (row: T) => ReactNode;
+  /**
+   * How phones show the rows: "cards" (default) gives each row its own card with its details;
+   * "list" puts the rows in one card, split by hairlines, with only the title, subtitle and status.
+   */
+  phoneLayout?: "cards" | "list";
   className?: string;
 };
 
@@ -87,6 +92,7 @@ export function ResponsiveTable<T>({
   rowSelectLabel,
   initialSort,
   rowActions,
+  phoneLayout = "cards",
   className,
 }: ResponsiveTableProps<T>) {
   const isPhone = useIsPhone();
@@ -114,7 +120,8 @@ export function ResponsiveTable<T>({
     const title = columns.find((c) => c.phone === "title") ?? columns[0];
     const subtitle = columns.find((c) => c.phone === "subtitle");
     const trailing = columns.find((c) => c.phone === "trailing");
-    const details = columns.filter((c) => c !== title && c !== subtitle && c !== trailing && c.phone !== "hidden");
+    const asList = phoneLayout === "list";
+    const details = asList ? [] : columns.filter((c) => c !== title && c !== subtitle && c !== trailing && c.phone !== "hidden");
     if (loading) {
       return (
         <Stack gap="xs" aria-busy="true" aria-label={label} data-tour="list">
@@ -125,7 +132,13 @@ export function ResponsiveTable<T>({
       );
     }
     return (
-      <Stack as="ul" gap="xs" aria-label={label} className={cn("m-0 p-0", className)} data-tour="list">
+      <Stack
+        as="ul"
+        gap={asList ? "none" : "xs"}
+        aria-label={label}
+        className={cn("m-0 p-0", asList && "hl-surface overflow-hidden rounded-2xl", className)}
+        data-tour="list"
+      >
         {sorted.map((row, rowIndex) => {
           // Block, so a long name or a description inside the title wraps within its column
           // instead of running under the status and actions.
@@ -145,7 +158,13 @@ export function ResponsiveTable<T>({
             </span>
           );
           return (
-            <li key={rowKey(row)} className="hl-surface relative list-none rounded-2xl p-4">
+            <li
+              key={rowKey(row)}
+              className={cn(
+                "relative list-none",
+                asList ? "border-b border-[var(--hl-hair)] px-4 py-3.5 last:border-b-0" : "hl-surface rounded-2xl p-4"
+              )}
+            >
               {/* Title, then the status and actions. They wrap under the title when the row is too
                   narrow, so a long name, a pill and wide buttons never draw over one another. */}
               <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
@@ -157,7 +176,10 @@ export function ResponsiveTable<T>({
                       type="button"
                       onClick={() => onRowSelect(row)}
                       aria-label={rowSelectLabel?.(row)}
-                      className="block w-full min-w-0 text-left outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-[var(--hl-ring)]"
+                      className={cn(
+                        "block w-full min-w-0 text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-[var(--hl-ring)]",
+                        asList ? "focus-visible:after:ring-inset" : "after:rounded-2xl"
+                      )}
                     >
                       {titleContent}
                     </button>
