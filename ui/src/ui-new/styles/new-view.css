@@ -811,12 +811,9 @@ html[data-ui="new"][data-theme="light"] .hl-on-ground:not(:is(.hl-surface, .hl-g
 }
 /* Light theme: main buttons on the purple page background get a deeper fill and a light edge,
    so they stand apart from the background behind them. */
-html[data-ui="new"][data-theme="light"] .hl-ground-actions:not(:is(.hl-surface, .hl-glass, .hl-sheet, .hl-hero, .surface, [role="dialog"]) .hl-ground-actions) {
-  --color-primary: #3f1c8f;
-  --color-primary-light: #5326b3;
-}
 html[data-ui="new"][data-theme="light"] .hl-ground-actions:not(:is(.hl-surface, .hl-glass, .hl-sheet, .hl-hero, .surface, [role="dialog"]) .hl-ground-actions) > :is(button, a) {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55) inset, 0 6px 18px rgba(40, 16, 96, 0.35);
+  outline: 1.5px solid rgba(255, 255, 255, 0.8);
+  outline-offset: -1.5px;
 }
 html[data-ui="new"][data-theme="light"] .hlx .hl-on-ground:not(:is(.hl-surface, .hl-glass, .hl-sheet, .hl-hero, .surface, [role="dialog"]) .hl-on-ground) :is(h1, h2, h3) {
   color: #ffffff;
