@@ -143,7 +143,7 @@ export function ProtocolChakraColors({
           Chakras & Colors
         </Heading>
         {editing === null && rules.canCreate && (
-          <Button size="sm" icon={<Plus />} onClick={() => setEditing("new")}>
+          <Button size="sm" intent="primary" icon={<Plus />} onClick={() => setEditing("new")}>
             Add Chakra
           </Button>
         )}

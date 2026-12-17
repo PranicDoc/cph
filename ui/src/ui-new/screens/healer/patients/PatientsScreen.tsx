@@ -51,10 +51,10 @@ export default function PatientsScreen() {
         description="Everyone you have registered, with the state of their latest case."
         actions={
           <>
-            <Button intent="secondary" icon={<Link2 />} onClick={() => setLinkOpen(true)}>
+            <Button intent="primary" icon={<Link2 />} onClick={() => setLinkOpen(true)}>
               Self-registration link
             </Button>
-            <Button asChild icon={<Plus />}>
+            <Button asChild intent="primary" icon={<Plus />}>
               <Link to="/registration">New patient</Link>
             </Button>
           </>

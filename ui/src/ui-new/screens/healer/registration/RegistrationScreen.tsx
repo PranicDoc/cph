@@ -109,7 +109,7 @@ function Steps({ reg }: { reg: Registration }) {
                 ? "Thank you for registering. Your healer will review your health details before the session."
                 : "The patient's details, medical history and signed declaration are saved."
             }
-            actions={!reg.isSelfRegister && <Button onClick={reg.startAnother}>Register another patient</Button>}
+            actions={!reg.isSelfRegister && <Button intent="primary" onClick={reg.startAnother}>Register another patient</Button>}
           />
         </Surface>
       )}

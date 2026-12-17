@@ -122,7 +122,7 @@ export default function RolesScreen() {
           <Text as="span" weight="semibold">
             {r.name}
           </Text>
-          <Text as="span" size="sm" tone="muted">
+          <Text as="span" size="sm" tone="muted" className="line-clamp-2 font-normal">
             {r.description && r.description.trim() ? r.description : "—"}
           </Text>
         </Stack>

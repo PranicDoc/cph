@@ -103,7 +103,7 @@ export default function ManualFeedbackScreen() {
         <Button intent="ghost" onClick={fb.backToPatients}>
           Cancel
         </Button>
-        <Button onClick={fb.submit} loading={fb.saving} disabled={fb.locked}>
+        <Button intent="primary" onClick={fb.submit} loading={fb.saving} disabled={fb.locked}>
           {fb.isEditing ? "Update feedback" : "Save feedback"}
         </Button>
       </FormActions>

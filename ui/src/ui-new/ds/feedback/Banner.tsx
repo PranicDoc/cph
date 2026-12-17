@@ -40,11 +40,15 @@ export function Banner({
       className={cn("rounded-2xl px-4 py-3.5 [&>svg]:mt-0.5 [&>svg]:size-[18px] [&>svg]:shrink-0", toneSoft[tone], className)}
     >
       {icons[tone]}
-      <Stack gap="2xs" className="min-w-0 flex-1">
-        {title && <Text weight="semibold" className="text-inherit">{title}</Text>}
-        {children && <Text size="sm" className="text-[var(--color-text)]">{children}</Text>}
-      </Stack>
-      {actions && <Inline gap="xs" className="shrink-0">{actions}</Inline>}
+      {/* The message keeps at least 14rem; on a narrow screen the actions move under it rather than
+          squeezing it to a word per line or drawing over the title. */}
+      <Inline align="center" gap="sm" className="min-w-0 flex-1 gap-y-3">
+        <Stack gap="2xs" className="min-w-0 flex-[1_1_14rem]">
+          {title && <Text weight="semibold" className="text-inherit">{title}</Text>}
+          {children && <Text size="sm" className="text-[var(--color-text)]">{children}</Text>}
+        </Stack>
+        {actions && <Inline gap="xs" className="max-w-full">{actions}</Inline>}
+      </Inline>
     </Inline>
   );
 }
