@@ -1,0 +1,371 @@
+import type { TourDef, TourStep } from "./types";
+
+/**
+ * One short tour per signed-in screen of the new look. Steps point at data-tour marks that the
+ * design-system parts already carry (page, page-actions, search, filters, list, row-actions, form,
+ * steps, aside, viewer, action-bar, nav…), plus a few TourTarget marks on screens. A step whose
+ * mark is not on screen is left out, so one script fits a screen whether or not, say, it has rows
+ * yet. Raise a tour's version when its screen changes enough that people should see it again.
+ */
+
+const nav = (title: string, body: string): TourStep => ({ target: ["nav", "nav-more"], title, body });
+const page = (title: string, body: string): TourStep => ({ target: "page", title, body });
+
+export const HEALER_TOURS: TourDef[] = [
+  {
+    id: "dashboard",
+    version: 1,
+    title: "Dashboard",
+    area: "healer",
+    paths: ["/"],
+    steps: [
+      { title: "Welcome to HealingARK", body: "Here is a quick look around. It takes under a minute, and you can skip it at any time." },
+      nav("Move between screens", "Patients, PDF reports, reviews and your profile are always one tap away here."),
+      { target: "global-search", title: "Find anything", body: "Search for a patient or jump straight to a screen from here." },
+      { target: "page-actions", title: "Add a new patient", body: "Start a new patient's registration from here. It takes their details, medical history and the signed declaration." },
+      { target: "stats", title: "Your practice at a glance", body: "Your key numbers, updated as you work." },
+      { target: "section-queue", title: "Your work queue", body: "Open cases, reports waiting to be made and follow-ups that are due. Tap a row to pick it up." },
+      { target: "date-range", title: "Choose the period", body: "Trends, insights and credit use below follow the period you pick here." },
+      { target: "tour-help", title: "See a tour again", body: "Each screen has its own short tour. Tap here to replay the one for the screen you're on." },
+      { target: "account-menu", title: "Your account", body: "Your profile, settings and sign out are in this menu." },
+    ],
+  },
+  {
+    id: "patients",
+    version: 1,
+    title: "Patients",
+    area: "healer",
+    paths: ["/patients"],
+    steps: [
+      page("Your patient directory", "Every patient you've registered, with the state of their latest case."),
+      { target: "search", title: "Search patients", body: "Search by name, phone or patient ID. The Filters button next to it narrows the list further." },
+      { target: "list", title: "Your patients", body: "The pills show where each case stands. Tap a patient to open their case." },
+      { target: "row-actions", title: "More for each patient", body: "Everything else you can do for a patient, such as editing their medical history, is in this menu." },
+      { target: "page-actions", title: "Add a patient", body: "Register a new patient yourself, or share your self-registration link so they can fill it in." },
+    ],
+  },
+  {
+    id: "patient-edit",
+    version: 1,
+    title: "Medical history",
+    area: "healer",
+    paths: ["/patients/:id/edit"],
+    steps: [
+      page("Edit medical history", "Changes here are saved to every case of this patient."),
+      { target: "form", title: "Update the details", body: "Fields with a problem turn red and say what to fix." },
+      { target: "form-actions", title: "Save when you're done", body: "Nothing changes until you save." },
+    ],
+  },
+  {
+    id: "registration",
+    version: 1,
+    title: "New patient",
+    area: "healer",
+    paths: ["/registration"],
+    steps: [
+      page("Register a new patient", "Registration has a few short steps: details, medical history and the signed declaration."),
+      { target: "steps", title: "Where you are", body: "This bar shows which step you're on and how many are left." },
+      { target: "form", title: "Fill in this step", body: "Required fields are marked. If something is missing, the field turns red and says what to fix." },
+      { target: "form-actions", title: "Go on or go back", body: "Move between steps here. What you've typed stays while you move." },
+    ],
+  },
+  {
+    id: "pdf-list",
+    version: 1,
+    title: "PDF reports",
+    area: "healer",
+    paths: ["/pdf-list"],
+    steps: [
+      page("Your PDF reports", "Reports for closed and continued cases appear here as soon as they're ready."),
+      { target: "search", title: "Find a report", body: "Search by patient name." },
+      { target: "list", title: "Your reports", body: "Each report shows its patient, case and date." },
+      { target: "row-actions", title: "Download or send for review", body: "Download a report, or send it to your instructor for review when reviews are on." },
+    ],
+  },
+  {
+    id: "session",
+    version: 1,
+    title: "Session",
+    area: "healer",
+    paths: ["/session/:healingCaseId"],
+    steps: [
+      page("A healing session", "The patient and case you're working on are shown here."),
+      { target: "steps", title: "Session steps", body: "The session moves step by step. This shows where you are." },
+      { target: ["form", "main"], title: "Record the session", body: "Fill in what you did in this session. Problems are marked in red with what to fix." },
+      { target: "aside", title: "Before you continue", body: "This checklist shows what's still needed before you can move on." },
+      { target: "form-actions", title: "Save and continue", body: "Save this step to move to the next one." },
+    ],
+  },
+  {
+    id: "case-summary",
+    version: 1,
+    title: "Case summary",
+    area: "healer",
+    paths: ["/cases/:healingCaseId/summary"],
+    steps: [
+      page("The whole case on one page", "Patient details, symptoms, medications and every session of this case."),
+      { target: "main", title: "Case details", body: "Scroll for the medical history at the start of the case, symptoms, medications and sessions." },
+      { target: "aside", title: "Status and next steps", body: "Whether the case is open or closed, and how it was closed." },
+    ],
+  },
+  {
+    id: "manual-feedback",
+    version: 1,
+    title: "Feedback",
+    area: "healer",
+    paths: ["/cases/:healingCaseId/feedback"],
+    steps: [
+      page("Record the patient's feedback", "Use this when the patient tells you how they feel instead of using the feedback link."),
+      { target: "filters", title: "Interim or final", body: "One interim feedback per session and one final feedback per case." },
+      { target: "form", title: "Rate each symptom", body: "0 means the symptom is gone and 10 is the worst. Add any comments below." },
+      { target: "form-actions", title: "Save the feedback", body: "It's added to the case and its report." },
+    ],
+  },
+  {
+    id: "close-case",
+    version: 1,
+    title: "Close case",
+    area: "healer",
+    paths: ["/cases/:healingCaseId/close"],
+    steps: [
+      page("Close this case", "Closing takes a few steps. You can come back and finish later."),
+      { target: "step-list", title: "Steps to close", body: "Work through each step. Done steps are ticked." },
+      { target: ["form", "main"], title: "Fill in the open step", body: "Problems are marked in red with what to fix." },
+      { target: ["form-actions", "action-bar"], title: "Save each step", body: "When every step is done, you can close the case and its report is made." },
+    ],
+  },
+  {
+    id: "profile",
+    version: 1,
+    title: "Profile",
+    area: "healer",
+    paths: ["/profile"],
+    steps: [
+      page("Your profile", "Your details, sign-in, plan and preferences."),
+      { target: "revamp-toggle", title: "Switch the look", body: "Turn the new look on or off here. Your choice is kept on this device." },
+      { target: "profile-tours", title: "Tours", body: "Turn screen tours on or off, or see them all again." },
+      { target: "profile-details", title: "Your details", body: "Your name and contact details." },
+      { target: "profile-plan", title: "Your plan and credits", body: "Your current plan and credits." },
+    ],
+  },
+  {
+    id: "whats-new",
+    version: 1,
+    title: "What's new",
+    area: "healer",
+    paths: ["/whats-new"],
+    steps: [
+      page("What's new in HealingARK", "Every change you'll notice in the app is listed here, newest first."),
+      { target: "whats-new-latest", title: "The latest update", body: "What changed and what it means for you." },
+    ],
+  },
+  {
+    id: "reviews",
+    version: 1,
+    title: "Review queue",
+    area: "healer",
+    paths: ["/reviews"],
+    steps: [
+      page("Your review queue", "Case sheets your healers sent you to review."),
+      { target: ["filters", "toolbar"], title: "Filter the queue", body: "Narrow the queue by review state." },
+      { target: "list", title: "Submissions", body: "Each row shows the healer, the case and its review state." },
+      { target: "row-actions", title: "Open a review", body: "Open a case sheet to approve it or ask for changes." },
+    ],
+  },
+  {
+    id: "review-viewer",
+    version: 1,
+    title: "Review",
+    area: "healer",
+    paths: ["/reviews/:submissionId"],
+    steps: [
+      page("Reviewing a case sheet", "Who sent it and when."),
+      { target: "viewer", title: "The case sheet", body: "Read the whole sheet here. Earlier versions are listed when there are any." },
+      { target: "action-bar", title: "Approve or ask for changes", body: "Approving locks this version. Asking for changes sends your note to the healer." },
+    ],
+  },
+  {
+    id: "submissions",
+    version: 1,
+    title: "My submissions",
+    area: "healer",
+    paths: ["/submissions"],
+    steps: [
+      page("Your submissions", "Case sheets you sent to your instructor. The status tells you what to do next."),
+      { target: "page-actions", title: "Send a case for review", body: "Pick a report from your PDFs to send it." },
+      { target: "list", title: "Their status", body: "Waiting, approved or changes requested, with the latest version." },
+      { target: "row-actions", title: "Open or resubmit", body: "Open a submission to see your instructor's note, or send it again after changes." },
+    ],
+  },
+  {
+    id: "submission-detail",
+    version: 1,
+    title: "Submission",
+    area: "healer",
+    paths: ["/submissions/:submissionId"],
+    steps: [
+      page("Your submission", "Its status and when you sent it."),
+      { target: "viewer", title: "What you sent", body: "The case sheet as your instructor sees it." },
+      { target: "action-bar", title: "Next step", body: "When changes are asked for, update the case and send it again from here." },
+    ],
+  },
+];
+
+export const ADMIN_TOURS: TourDef[] = [
+  {
+    id: "admin-accounts",
+    version: 1,
+    title: "Credit accounts",
+    area: "admin",
+    paths: ["/admin", "/admin/accounts"],
+    steps: [
+      { title: "Welcome to the admin screens", body: "A quick look around. You can skip it at any time." },
+      nav("Admin screens", "Accounts, packages, coupons, master data, people and access, all from here."),
+      page("Credit accounts", "Credit balances and plans for every healer and clinic."),
+      { target: ["filters", "toolbar"], title: "Filter accounts", body: "Show all accounts, only healers or only clinics." },
+      { target: "list", title: "Every account", body: "Balance and plan for each one. Open a row to see its transactions." },
+      { target: "page-actions", title: "Account actions", body: "Set a custom plan, erase a healer or refresh the cache from here." },
+      { target: "tour-help", title: "See a tour again", body: "Each screen has its own short tour. Tap here to replay it." },
+    ],
+  },
+  {
+    id: "admin-transactions",
+    version: 1,
+    title: "Transactions",
+    area: "admin",
+    paths: ["/admin/accounts/:ownerType/:ownerId/transactions"],
+    steps: [
+      page("Transactions", "Every credit in and out of this account."),
+      { target: ["filters", "toolbar"], title: "Credits or debits", body: "Show everything, only credits or only debits." },
+      { target: "list", title: "History", body: "Every movement on this account." },
+    ],
+  },
+  {
+    id: "admin-global-config",
+    version: 1,
+    title: "Credit config",
+    area: "admin",
+    paths: ["/admin/global-config"],
+    steps: [
+      page("Global credit config", "Changes apply to all clinics and refresh within about 2 minutes."),
+      { target: "form", title: "Credit costs", body: "Set what each action costs. Problems show in red on the field." },
+      { target: "form-actions", title: "Save", body: "Nothing changes until you save." },
+    ],
+  },
+  {
+    id: "admin-packages",
+    version: 1,
+    title: "Packages",
+    area: "admin",
+    paths: ["/admin/packages"],
+    steps: [
+      page("Credit packages", "The plans healers can buy. Changes apply to new purchases only."),
+      { target: "page-actions", title: "Add a package", body: "Create a new plan from here." },
+      { target: "list", title: "Packages", body: "Every plan and what it includes." },
+      { target: "row-actions", title: "Edit a package", body: "Change a package from here." },
+    ],
+  },
+  {
+    id: "admin-coupons",
+    version: 1,
+    title: "Coupons",
+    area: "admin",
+    paths: ["/admin/coupons"],
+    steps: [
+      page("Coupons", "Discount codes healers can use when they buy a plan."),
+      { target: "page-actions", title: "Add a coupon", body: "Create a new code here." },
+      { target: "list", title: "Codes", body: "Every code and its discount." },
+      { target: "row-actions", title: "Manage a code", body: "Change a code from here." },
+    ],
+  },
+  {
+    id: "admin-master-data",
+    version: 1,
+    title: "Master data",
+    area: "admin",
+    paths: ["/admin/master-data"],
+    steps: [
+      page("Master data", "Colours, chakras and protocols used in every case."),
+      { target: "filters", title: "Choose a list", body: "Switch between colours, chakras and protocols." },
+      { target: "list", title: "Entries", body: "Every entry in the chosen list." },
+      { target: "row-actions", title: "Change an entry", body: "Change an entry from here." },
+    ],
+  },
+  {
+    id: "admin-healer-registration",
+    version: 1,
+    title: "Healer invites",
+    area: "admin",
+    paths: ["/admin/healer-registration"],
+    steps: [
+      page("Healer invites", "Invite healers or staff by email. They get a secure link to set up their account."),
+      { target: "form", title: "Send an invite", body: "Enter their email to send them a secure sign-up link." },
+      { target: "section-invites", title: "Invites you sent", body: "Filter by status to see which ones are still waiting." },
+      { target: "section-healers", title: "Healers", body: "Activate or deactivate existing accounts." },
+    ],
+  },
+  {
+    id: "admin-legal-documents",
+    version: 1,
+    title: "Legal documents",
+    area: "admin",
+    paths: ["/admin/legal-documents"],
+    steps: [
+      page("Legal documents", "Versioned policies for every consent form."),
+      { target: "filters", title: "Choose a document", body: "Switch between the documents people agree to." },
+      { target: "page-actions", title: "Publish a version", body: "Add a new version. People are asked to accept it the next time they sign in." },
+    ],
+  },
+  {
+    id: "admin-roles",
+    version: 1,
+    title: "Roles",
+    area: "admin",
+    paths: ["/admin/roles"],
+    steps: [
+      page("Roles and permissions", "Who can do what in the admin screens."),
+      { target: "search", title: "Find a role", body: "Search by name." },
+      { target: "list", title: "Roles", body: "Every role you can manage." },
+      { target: "page-actions", title: "New role", body: "Create a role and choose what it can do." },
+    ],
+  },
+  {
+    id: "admin-role-form",
+    version: 1,
+    title: "Role",
+    area: "admin",
+    paths: ["/admin/roles/new", "/admin/roles/:id/edit"],
+    steps: [
+      page("Name the role", "Give it a clear name, then choose what it can do."),
+      { target: "search", title: "Find a permission", body: "Search the list of permissions." },
+      { target: ["form", "main"], title: "Choose permissions", body: "Tick what this role can see and change." },
+      { target: "form-actions", title: "Save the role", body: "People with this role get the change straight away." },
+    ],
+  },
+  {
+    id: "admin-reviewer-links",
+    version: 1,
+    title: "Reviewer links",
+    area: "admin",
+    paths: ["/admin/reviewer-assignments"],
+    steps: [
+      page("Reviewer links", "Choose who reviews each healer's cases."),
+      { target: "list", title: "Healers and reviewers", body: "Each healer and who reviews their cases." },
+      { target: "row-actions", title: "Change a reviewer", body: "Change who reviews a healer from here." },
+    ],
+  },
+  {
+    id: "admin-all-reviews",
+    version: 1,
+    title: "All reviews",
+    area: "admin",
+    paths: ["/admin/all-reviews"],
+    steps: [
+      page("All reviews", "Every submitted case sheet, whoever it's assigned to."),
+      { target: ["filters", "toolbar"], title: "Filter", body: "Narrow the list." },
+      { target: "list", title: "Submissions", body: "Open one to see the case sheet and its history." },
+    ],
+  },
+];
+
+export const ALL_TOURS: TourDef[] = [...HEALER_TOURS, ...ADMIN_TOURS];

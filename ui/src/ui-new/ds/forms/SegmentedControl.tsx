@@ -37,6 +37,7 @@ export function SegmentedControl<V extends string>({
   return (
     <div
       role="radiogroup"
+      data-tour="filters"
       aria-label={label}
       onKeyDown={move}
       className={cn("inline-flex rounded-xl bg-[var(--hl-field)] p-1 ring-1 ring-inset ring-[var(--hl-hair)]", block && "flex w-full", className)}

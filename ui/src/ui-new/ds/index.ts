@@ -46,6 +46,7 @@ export { DisclosureList, type DisclosureItem } from "./data/DisclosureList";
 export { ProgressMeter } from "./data/ProgressMeter";
 export { DocumentText } from "./data/DocumentText";
 export { ColorSwatch } from "./data/ColorSwatch";
+export { BulletList } from "./data/BulletList";
 
 export { Banner } from "./feedback/Banner";
 
@@ -71,12 +72,13 @@ export { ConfirmDialog } from "./overlays/ConfirmDialog";
 export { Skeleton } from "@/components/ui/skeleton";
 
 export { AppFrame } from "./navigation/AppFrame";
-export { SideNav, NavItemLink, SignedInAs } from "./navigation/SideNav";
+export { SideNav, NavItemLink, SignedInAs, NewMark } from "./navigation/SideNav";
 export { TopBar, MobileHeader, Breadcrumbs } from "./navigation/TopBar";
 export { TabBar } from "./navigation/TabBar";
 export { StepNavRow } from "./navigation/StepNavRow";
 export { ThemeToggle } from "./navigation/ThemeToggle";
-export { currentDestination, groupDestinations, isCurrent, type NavDestination } from "./navigation/types";
+export { currentDestination, groupDestinations, isCurrent, navTourId, type NavDestination } from "./navigation/types";
 
 export { BrandLogo } from "./brand/BrandLogo";
 export { GoogleIcon } from "./brand/GoogleIcon";
+export { TourCoach, TourTarget, type TourRect } from "./overlays/TourCoach";

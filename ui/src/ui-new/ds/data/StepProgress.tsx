@@ -15,7 +15,7 @@ export function StepProgress({ steps, current, className }: { steps: string[]; c
           {steps[position]}
         </Text>
       </Inline>
-      <ol aria-label="Progress" className="m-0 flex list-none gap-1.5 p-0">
+      <ol data-tour="steps" aria-label="Progress" className="m-0 flex list-none gap-1.5 p-0">
         {steps.map((label, i) => (
           <li
             key={label}

@@ -15,6 +15,7 @@ export function Form({
 }: Omit<ComponentPropsWithoutRef<"form">, "onSubmit"> & { onSubmit: () => void; gap?: Space }) {
   return (
     <form
+      data-tour="form"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();

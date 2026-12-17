@@ -69,6 +69,7 @@ const router = createBrowserRouter(
             <Route path="cases/:healingCaseId/feedback" Component={RevampScreens.ManualFeedback} />
             <Route path="cases/:healingCaseId/close" Component={RevampScreens.CloseCase} />
             <Route path="profile" Component={RevampScreens.Profile} />
+            <Route path="whats-new" Component={RevampScreens.WhatsNew} />
             <Route element={<CaseReviewRoute />}>
               <Route path="reviews" Component={RevampScreens.ReviewQueue} />
               <Route path="reviews/:submissionId" Component={RevampScreens.ReviewViewer} />

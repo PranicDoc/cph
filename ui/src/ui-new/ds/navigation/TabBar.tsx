@@ -5,8 +5,8 @@ import { NavUnreadDot } from "@/components/NavUnreadDot";
 import { cn } from "@/lib/utils";
 import { ResponsiveSheet } from "../overlays/ResponsiveSheet";
 import { Stack } from "../layout/Stack";
-import { NavItemLink } from "./SideNav";
-import { isCurrent, type NavDestination } from "./types";
+import { NavItemLink, NewMark } from "./SideNav";
+import { isCurrent, navTourId, type NavDestination } from "./types";
 
 const MAX_TABS = 5;
 
@@ -20,22 +20,24 @@ export function TabBar({ items, pathname }: { items: NavDestination[]; pathname:
 
   return (
     <>
-      <nav aria-label="Main" className="hl-mtabs hl-glass flex md:hidden">
+      <nav aria-label="Main" className="hl-mtabs hl-glass flex md:hidden" data-tour="nav">
         {tabs.map((item) => {
           const Icon = item.icon;
           return (
-            <Link key={item.path} to={item.path} aria-current={isCurrent(item, pathname) ? "page" : undefined} className="hl-mtab relative">
+            <Link key={item.path} to={item.path} aria-current={isCurrent(item, pathname) ? "page" : undefined} className="hl-mtab relative" data-tour={navTourId(item.path)}>
               <Icon className="size-[18px]" aria-hidden="true" />
               <span>{item.label}</span>
               {item.unreadDot && <NavUnreadDot className="absolute top-1.5 right-3 ml-0" />}
+              {item.newMark && !item.unreadDot && <NewMark className="absolute top-1.5 right-3" />}
             </Link>
           );
         })}
         {needsMore && (
-          <button type="button" className={cn("hl-mtab relative", restActive && "is-active")} aria-haspopup="dialog" onClick={() => setMoreOpen(true)}>
+          <button type="button" className={cn("hl-mtab relative", restActive && "is-active")} aria-haspopup="dialog" onClick={() => setMoreOpen(true)} data-tour="nav-more">
             <Ellipsis className="size-[18px]" aria-hidden="true" />
             <span>More</span>
             {rest.some((i) => i.unreadDot) && <NavUnreadDot className="absolute top-1.5 right-3 ml-0" />}
+            {rest.some((i) => i.newMark) && <NewMark className="absolute top-1.5 right-3" />}
           </button>
         )}
       </nav>
