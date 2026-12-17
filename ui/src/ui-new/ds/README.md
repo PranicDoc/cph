@@ -13,7 +13,7 @@ they do. When a screen needs something the library lacks, add or extend a compon
 | `typography/` | Heading, Text, Numeral |
 | `surfaces/` | Surface (solid, glass, sheet, inset, outline), Card |
 | `actions/` | Button, IconButton, TextLink |
-| `data/` | ResponsiveTable, StatCard, StatusPill, Tag, ListRow, KeyValueList, EmptyState, PersonAvatar, Pagination, LoadMoreTrigger |
+| `data/` | ResponsiveTable, StatCard, StatusPill, Tag, ListRow, KeyValueList, EmptyState, Pagination, LoadMoreTrigger |
 | `forms/` | Form, Field, TextField, TextAreaField, SelectField, SearchField, SwitchRow, CheckboxRow, SegmentedControl, CopyField |
 | `feedback/` | Banner |
 | `overlays/` | ResponsiveSheet (dialog on desktop, bottom sheet on phones), ActionMenu, ConfirmDialog |

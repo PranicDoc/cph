@@ -110,6 +110,21 @@ describe("ResponsiveTable", () => {
     expect(onSelect).toHaveBeenCalledWith(people[1]);
   });
 
+  it("uses a column's phone cell on phone cards and its normal cell on desktop", () => {
+    const withCode: TableColumn<Person>[] = [
+      columns[0],
+      { id: "code", header: "Code", phone: "subtitle", cell: (p) => `C-${p.id}`, phoneCell: (p) => `C-${p.id} · ${p.sessions} sessions` },
+    ];
+    mockPhone(true);
+    const { unmount } = render(<ResponsiveTable label="Patients" columns={withCode} rows={people} rowKey={(p) => p.id} />);
+    expect(screen.getByText("C-1 · 4 sessions")).toBeInTheDocument();
+    unmount();
+    mockPhone(false);
+    render(<ResponsiveTable label="Patients" columns={withCode} rows={people} rowKey={(p) => p.id} />);
+    expect(screen.getByText("C-1")).toBeInTheDocument();
+    expect(screen.queryByText("C-1 · 4 sessions")).not.toBeInTheDocument();
+  });
+
   it("keeps the status and actions in the card's flow on phones, so they never cover the title", async () => {
     mockPhone(true);
     const onSelect = vi.fn();

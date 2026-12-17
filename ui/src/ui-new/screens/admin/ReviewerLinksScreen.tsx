@@ -10,7 +10,7 @@ import {
   type ReviewerAssignment,
 } from "@/hooks/admin/useReviewerAssignments";
 import { AssignReviewerDialog } from "@/pages/admin/AssignReviewerDialog";
-import { Button, EmptyState, Inline, Page, PageHeader, PersonAvatar, ResponsiveTable, Stack, Text, type TableColumn } from "@/ui-new/ds";
+import { Button, EmptyState, Inline, Page, PageHeader, ResponsiveTable, Stack, Text, type TableColumn } from "@/ui-new/ds";
 
 type HealerRow = { id: string; fullName: string; email: string; link?: ReviewerAssignment };
 
@@ -40,7 +40,6 @@ export default function ReviewerLinksScreen() {
       sortValue: (r) => r.fullName,
       cell: (r) => (
         <Inline gap="sm" align="center" wrap={false}>
-          <PersonAvatar name={r.fullName} size="sm" />
           <Stack gap="none" className="min-w-0">
             <Text as="span" weight="medium">
               {r.fullName}

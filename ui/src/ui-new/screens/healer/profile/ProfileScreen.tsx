@@ -23,7 +23,6 @@ import {
   Numeral,
   Page,
   PageHeader,
-  PersonAvatar,
   Skeleton,
   Stack,
   StatusPill,
@@ -285,12 +284,7 @@ export default function ProfileScreen({ page }: { page: ProfilePageState }) {
     <Page width="default">
       <PageHeader
         eyebrow="Account"
-        title={
-          <Inline as="span" gap="sm" wrap={false}>
-            <PersonAvatar name={page.displayName || "?"} size="lg" />
-            {page.displayName || "Profile"}
-          </Inline>
-        }
+        title={page.displayName || "Profile"}
         description="Your details, sign-in and plan."
         meta={
           page.displayLevel && (

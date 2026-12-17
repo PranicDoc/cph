@@ -3,11 +3,9 @@ import { SubmitForReviewButton } from "@/pages/reviews/SubmitForReviewButton";
 import {
   Button,
   EmptyState,
-  Inline,
   LoadMoreTrigger,
   Page,
   PageHeader,
-  PersonAvatar,
   ResponsiveTable,
   SearchField,
   Stack,
@@ -27,12 +25,9 @@ const columns: TableColumn<PdfReport>[] = [
     phone: "title",
     sortValue: (r) => r.patientName,
     cell: (r) => (
-      <Inline gap="sm" wrap={false}>
-        <PersonAvatar name={r.patientName} size="sm" />
-        <Text as="span" weight="medium" truncate>
-          {r.patientName}
-        </Text>
-      </Inline>
+      <Text as="span" weight="medium" truncate>
+        {r.patientName}
+      </Text>
     ),
   },
   {

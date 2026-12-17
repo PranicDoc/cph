@@ -1,7 +1,7 @@
 import { Users } from "lucide-react";
 import type { ComputedPatient } from "@/context/PatientContext";
 import type { CaseReviewStatusResponse } from "@/types/review";
-import { Button, EmptyState, PersonAvatar, ResponsiveTable, Inline, Text, type TableColumn } from "@/ui-new/ds";
+import { Button, EmptyState, ResponsiveTable, Text, type TableColumn } from "@/ui-new/ds";
 import { CaseStatusPill } from "../../shared/CaseStatusPill";
 import { PatientRowActions } from "./PatientRowActions";
 import type { PatientCaseActions } from "./usePatientCaseActions";
@@ -10,12 +10,25 @@ const formatDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateStr
 
 function PatientName({ patient }: { patient: ComputedPatient }) {
   return (
-    <Inline gap="sm" wrap={false}>
-      <PersonAvatar name={patient.fullName} size="sm" />
-      <Text as="span" weight="medium" truncate>
-        {patient.fullName}
-      </Text>
-    </Inline>
+    <Text as="span" weight="medium" truncate>
+      {patient.fullName}
+    </Text>
+  );
+}
+
+/** Patient ID and latest case date, the line under the name on a phone card. */
+function PhoneSummary({ patient }: { patient: ComputedPatient }) {
+  const caseDate = formatDate(patient.caseDate);
+  return (
+    <>
+      {patient.patientCode && (
+        <Text as="span" size="sm" numeric weight="medium">
+          {patient.patientCode}
+        </Text>
+      )}
+      {patient.patientCode && " · "}
+      {caseDate ? `Last case ${caseDate}` : "No case yet"}
+    </>
   );
 }
 
@@ -43,11 +56,12 @@ const columns: TableColumn<ComputedPatient>[] = [
         {p.patientCode ?? "—"}
       </Text>
     ),
+    phoneCell: (p) => <PhoneSummary patient={p} />,
   },
   { id: "dob", header: "Born", width: "11%", cell: (p) => <Muted>{p.dob}</Muted> },
   { id: "gender", header: "Gender", width: "9%", cell: (p) => <Muted>{p.gender}</Muted> },
   { id: "contact", header: "Phone", width: "13%", cell: (p) => <Muted>{p.contact}</Muted> },
-  { id: "caseDate", header: "Latest case", width: "12%", cell: (p) => <Muted>{formatDate(p.caseDate)}</Muted> },
+  { id: "caseDate", header: "Latest case", width: "12%", phone: "hidden", cell: (p) => <Muted>{formatDate(p.caseDate)}</Muted> },
   { id: "status", header: "Status", width: "10%", phone: "trailing", cell: (p) => <CaseStatusPill status={p.status} /> },
 ];
 
