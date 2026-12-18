@@ -1,0 +1,46 @@
+{
+  "items": {
+    "dashboard": "டாஷ்போர்டு",
+    "patients": "நோயாளிகள்",
+    "pdfs": "PDFகள்",
+    "reviews": "மதிப்பாய்வுகள்",
+    "submissions": "சமர்ப்பிப்புகள்",
+    "profile": "சுயவிவரம்",
+    "whats_new": "புதியவை",
+    "accounts": "கணக்குகள்",
+    "global_config": "பொது அமைப்புகள்",
+    "packages": "தொகுப்புகள்",
+    "coupons": "கூப்பன்கள்",
+    "master_data": "முதன்மைத் தரவு",
+    "healer_registration": "ஹீலர் பதிவு",
+    "legal_documents": "சட்ட ஆவணங்கள்",
+    "roles": "பாத்திரங்கள் & அனுமதிகள்",
+    "reviewer_links": "மதிப்பாய்வாளர் இணைப்புகள்",
+    "all_reviews": "அனைத்து மதிப்பாய்வுகள்"
+  },
+  "groups": {
+    "access": "அணுகல்",
+    "content": "உள்ளடக்கம்",
+    "reviews": "மதிப்பாய்வுகள்"
+  },
+  "admin_section": "நிர்வாகம்",
+  "more": "மேலும்",
+  "main": "முதன்மை",
+  "sidebar": "பக்கப்பட்டி",
+  "breadcrumb": "வழித்தடம்",
+  "search": {
+    "open": "தேடு அல்லது செல்",
+    "shortcut": "Ctrl K",
+    "icon": "தேடு",
+    "title": "தேடல்",
+    "description": "பக்கங்களையும் நோயாளிகளையும் தேடுங்கள்",
+    "placeholder": "பக்கங்களையும் நோயாளிகளையும் தேடுங்கள்",
+    "no_match": "\"{{query}}\" உடன் பொருந்துவது எதுவும் இல்லை.",
+    "page": "பக்கம்",
+    "pages": "பக்கங்கள்",
+    "patients": "நோயாளிகள்",
+    "open_case": "திறந்த கேஸ்",
+    "open_case_status": "திறந்த கேஸ் · {{status}}",
+    "no_case": "இன்னும் கேஸ் இல்லை"
+  }
+}

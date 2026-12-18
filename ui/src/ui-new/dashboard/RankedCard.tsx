@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ChartPeriodPicker } from "../../components/ChartPeriodPicker";
 import { useTopProtocols } from "../../hooks/useTopProtocols";
 import { useTopSymptoms } from "../../hooks/useTopSymptoms";
@@ -24,6 +25,7 @@ function Card({ title, rows, isLoading, isError, onRetry, period, onPeriod }: {
   period: ChartPeriod;
   onPeriod: (p: ChartPeriod) => void;
 }) {
+  const { t } = useTranslation();
   const max = Math.max(0, ...(rows ?? []).map((r) => r.count));
   return (
     <div className="surface card">
@@ -40,11 +42,11 @@ function Card({ title, rows, isLoading, isError, onRetry, period, onPeriod }: {
       )}
       {!isLoading && isError && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <p className="err" style={{ margin: 0 }}>Unable to load data — try refreshing.</p>
-          <button className="btn btn-secondary" type="button" onClick={onRetry}>Retry</button>
+          <p className="err" style={{ margin: 0 }}>{t("states.load_data_failed")}</p>
+          <button className="btn btn-secondary" type="button" onClick={onRetry}>{t("actions.retry")}</button>
         </div>
       )}
-      {!isLoading && !isError && rows?.length === 0 && <p className="muted" style={{ padding: "24px 0", textAlign: "center" }}>No data for this period</p>}
+      {!isLoading && !isError && rows?.length === 0 && <p className="muted" style={{ padding: "24px 0", textAlign: "center" }}>{t("states.no_data_period")}</p>}
       {!isLoading && !isError && rows && rows.length > 0 &&
         rows.map((r) => (
           <div key={r.label} className="hbar" title={`${r.label}: ${r.count}`}>
@@ -58,13 +60,15 @@ function Card({ title, rows, isLoading, isError, onRetry, period, onPeriod }: {
 }
 
 export function TopProtocolsList({ healerId, initialPeriod }: { healerId: string; initialPeriod?: ChartPeriod }) {
+  const { t } = useTranslation("dashboard");
   const [period, setPeriod] = useState<ChartPeriod>(initialPeriod ?? { period: "30d" });
   const q = useTopProtocols(healerId, period);
-  return <Card title="Top protocols" rows={q.data?.map((d) => ({ label: d.protocol, count: d.count }))} isLoading={q.isLoading} isError={q.isError} onRetry={() => q.refetch()} period={period} onPeriod={setPeriod} />;
+  return <Card title={t("charts.top_protocols")} rows={q.data?.map((d) => ({ label: d.protocol, count: d.count }))} isLoading={q.isLoading} isError={q.isError} onRetry={() => q.refetch()} period={period} onPeriod={setPeriod} />;
 }
 
 export function TopSymptomsList({ healerId, initialPeriod }: { healerId: string; initialPeriod?: ChartPeriod }) {
+  const { t } = useTranslation("dashboard");
   const [period, setPeriod] = useState<ChartPeriod>(initialPeriod ?? { period: "30d" });
   const q = useTopSymptoms(healerId, period);
-  return <Card title="Top symptoms" rows={q.data?.map((d) => ({ label: d.symptom, count: d.count }))} isLoading={q.isLoading} isError={q.isError} onRetry={() => q.refetch()} period={period} onPeriod={setPeriod} />;
+  return <Card title={t("charts.top_symptoms")} rows={q.data?.map((d) => ({ label: d.symptom, count: d.count }))} isLoading={q.isLoading} isError={q.isError} onRetry={() => q.refetch()} period={period} onPeriod={setPeriod} />;
 }

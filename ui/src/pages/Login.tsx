@@ -1,5 +1,6 @@
 import { AuthLogo } from "../components/AuthLogo";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate, Navigate } from "react-router-dom";
 import api from "../lib/axios";
@@ -11,9 +12,36 @@ import { extractDetail } from "../lib/utils";
 import { Button } from "@/components/ui/button";
 import { useUiVersion } from "../ui-version";
 import { BrandMark } from "../ui-new/components/BrandMark";
+import { LanguageSwitcher } from "../components/language/LanguageSwitcher";
+import type { FormSchema } from "../components/DynamicFormEngine";
+
+const FIELD_TEXT: Record<string, { label: string; placeholder?: string }> = {
+  email: { label: "email_label", placeholder: "email_placeholder" },
+  password: { label: "password_label", placeholder: "password_placeholder" },
+  rememberMe: { label: "remember_me" },
+};
 
 export default function Login() {
   const { isNewView } = useUiVersion();
+  const { t, i18n } = useTranslation("auth", { keyPrefix: "sign_in" });
+  // The form's labels in the reader's language; the fields themselves are the shared login schema.
+  const schema = useMemo<FormSchema>(
+    () =>
+      loginSchema.map((section) => ({
+        ...section,
+        fields: section.fields.map((field) => {
+          const text = FIELD_TEXT[field.name];
+          if (!text) return field;
+          return {
+            ...field,
+            label: t(text.label),
+            ...(text.placeholder ? { placeholder: t(text.placeholder) } : {}),
+          };
+        }),
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- relabel when the language changes
+    [t, i18n.language],
+  );
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { login, isAuthenticated } = useAuth();
@@ -50,7 +78,7 @@ export default function Login() {
         navigate("/");
       } catch (err: any) {
         const errMsg = extractDetail(err);
-        setError(errMsg ?? "Retry After Sometime");
+        setError(errMsg ?? t("try_later"));
       } finally {
         setIsSubmitting(false);
       }
@@ -67,7 +95,10 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <div className="relative min-h-screen bg-background flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+      <div className="absolute right-4 top-4">
+        <LanguageSwitcher />
+      </div>
       {!isNewView && (
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex justify-center">
@@ -75,16 +106,16 @@ export default function Login() {
         </div>
 
         <h2 className="mt-6 text-center text-3xl font-extrabold text-text">
-          Sign in to your account
+          {t("classic_title")}
         </h2>
 
         <p className="mt-2 text-center text-sm text-text-light">
-          Or{" "}
+          {t("or")}{" "}
           <Link
             to="/signup"
             className="font-medium text-primary hover:text-primary-dark"
           >
-            create a new account
+            {t("create_new_account")}
           </Link>
         </p>
       </div>
@@ -98,8 +129,8 @@ export default function Login() {
                 <BrandMark size={32} />
                 <span className="text-base font-semibold">HealingARK</span>
               </div>
-              <h2 className="text-[22px] font-semibold">Welcome back</h2>
-              <p className="mt-1 text-sm text-text-light">Sign in to your healing practice.</p>
+              <h2 className="text-[22px] font-semibold">{t("welcome_back")}</h2>
+              <p className="mt-1 text-sm text-text-light">{t("subtitle")}</p>
             </div>
           )}
           <form
@@ -110,7 +141,7 @@ export default function Login() {
             }}
             className="space-y-6"
           >
-            <DynamicFormEngine form={loginForm} schema={loginSchema} />
+            <DynamicFormEngine form={loginForm} schema={schema} />
 
             {error && (
               <div className="text-danger text-sm bg-danger/10 p-3 rounded-lg border border-danger/20">
@@ -120,7 +151,7 @@ export default function Login() {
 
             <div className="-mt-2 text-right">
               <Link to="/forgot-password" className="text-sm font-medium text-primary hover:text-primary-dark">
-                Forgot password?
+                {t("forgot_password")}
               </Link>
             </div>
 
@@ -132,7 +163,7 @@ export default function Login() {
                   disabled={!canSubmit || isSubmitting || isFormSubmitting}
                   className="w-full py-2.5 h-auto"
                 >
-                  {isSubmitting ? "Signing in..." : "Sign in"}
+                  {isSubmitting ? t("submitting") : t("submit")}
                 </Button>
               )}
             />
@@ -145,7 +176,7 @@ export default function Login() {
 
               <div className="relative flex justify-center text-sm">
                 <span className="bg-card px-2 text-text-light">
-                  OR
+                  {t("divider")}
                 </span>
               </div>
             </div>
@@ -163,15 +194,15 @@ export default function Login() {
                 className="w-5 h-5"
               />
               <span className="font-medium text-gray-700">
-                Continue with Google
+                {t("google")}
               </span>
             </Button>
           </form>
           {isNewView && (
             <p className="mt-6 text-center text-sm text-text-light">
-              New healer?{" "}
+              {t("new_healer")}{" "}
               <Link to="/signup" className="font-semibold text-primary">
-                Create an account
+                {t("create_account")}
               </Link>
             </p>
           )}

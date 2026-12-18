@@ -1,0 +1,45 @@
+{
+  "actions": {
+    "retry": "फिर कोशिश करें",
+    "cancel": "रद्द करें",
+    "apply_range": "अवधि लागू करें",
+    "previous": "पिछला",
+    "next": "अगला",
+    "resend": "फिर से भेजें",
+    "sending": "भेज रहे हैं…"
+  },
+  "states": {
+    "load_failed": "लोड नहीं हो सका — पेज रीफ़्रेश करें।",
+    "load_data_failed": "डेटा लोड नहीं हो सका — पेज रीफ़्रेश करें।",
+    "no_data": "कोई डेटा उपलब्ध नहीं है।",
+    "no_data_period": "इस अवधि का कोई डेटा नहीं है",
+    "unavailable": "उपलब्ध नहीं"
+  },
+  "pager": {
+    "previous_page": "पिछला पेज",
+    "next_page": "अगला पेज",
+    "page_of": "{{page}} / {{total}}",
+    "showing": "{{total}} में से {{from}}-{{to}} दिखाए जा रहे हैं"
+  },
+  "period": {
+    "7d": "7 दिन",
+    "30d": "30 दिन",
+    "90d": "90 दिन",
+    "custom": "कस्टम",
+    "date_range": "तारीख़ की अवधि:"
+  },
+  "theme": {
+    "switch": "थीम बदलें",
+    "heading": "थीम",
+    "dark": "डार्क",
+    "light": "लाइट",
+    "system": "सिस्टम"
+  },
+  "account": {
+    "upgrade_plan": "प्लान अपग्रेड करें",
+    "admin": "एडमिन",
+    "settings": "सेटिंग्स",
+    "share_feedback": "फ़ीडबैक दें",
+    "logout": "लॉग आउट"
+  }
+}

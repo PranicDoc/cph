@@ -1,0 +1,8 @@
+{
+  "label": "Language",
+  "change": "Change language",
+  "picker_title": "Choose your language",
+  "picker_description": "Healing Ark will show its screens in this language. You can change it any time with the language button at the top of the screen.",
+  "continue": "Continue",
+  "partial_note": "Some screens are still in English while their translation is being finished."
+}

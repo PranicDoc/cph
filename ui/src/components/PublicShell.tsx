@@ -1,5 +1,6 @@
 import { Outlet } from "react-router-dom";
 import { BrandMark } from "../ui-new/components/BrandMark";
+import { LanguageSwitcher } from "./language/LanguageSwitcher";
 
 export default function PublicShell() {
   return (
@@ -8,6 +9,7 @@ export default function PublicShell() {
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center gap-3">
           <BrandMark size={40} />
           <span className="text-2xl font-bold">HealingARK</span>
+          <LanguageSwitcher className="ml-auto text-white hover:bg-white/10 hover:text-white" />
         </div>
       </header>
 

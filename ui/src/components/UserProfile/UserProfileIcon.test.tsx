@@ -65,7 +65,15 @@ describe("UserProfileIcon, view items", () => {
     await openMenu();
     await screen.findByRole("menuitem", { name: /upgrade plan/i });
     expect(screen.queryByText(/share feedback/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitemradio", { name: "Dark" })).not.toBeInTheDocument();
+  });
+
+  it("lists the languages in their own script in every view", async () => {
+    view();
+    await openMenu();
+    expect(await screen.findByRole("menuitemradio", { name: "English" })).toBeChecked();
+    expect(screen.getByRole("menuitemradio", { name: "தமிழ்" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: "हिन्दी" })).toBeInTheDocument();
   });
 
   it("links feedback to the HealingARK mailbox in the new view", async () => {

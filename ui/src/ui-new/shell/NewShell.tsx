@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { Ellipsis, Moon, Sun, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -10,6 +11,8 @@ import type { SidebarNavItem } from "../../components/Sidebar";
 import { NavUnreadDot } from "../../components/NavUnreadDot";
 import { BrandMark } from "../components/BrandMark";
 import { GlobalSearch } from "./GlobalSearch";
+import { LanguageSwitcher } from "../../components/language/LanguageSwitcher";
+import { useNavGroupLabel, useTranslatedNavItems } from "../../i18n/useNavLabels";
 
 export interface ShellNavItem extends SidebarNavItem {
   /** Heading the item sits under in the sidebar. Items without one come first. */
@@ -43,11 +46,12 @@ function groupItems(items: ShellNavItem[], order: string[] = [""]): [string, She
 
 function ThemeButton() {
   const { resolvedTheme, setTheme } = useUiVersion();
+  const { t } = useTranslation();
   const Icon = resolvedTheme === "dark" ? Sun : Moon;
   return (
     <button
       type="button"
-      aria-label="Switch theme"
+      aria-label={t("theme.switch")}
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       className="hl-icon-btn"
     >
@@ -57,6 +61,7 @@ function ThemeButton() {
 }
 
 function MobileTabs({ items, pathname }: { items: ShellNavItem[]; pathname: string }) {
+  const { t } = useTranslation("nav");
   const [moreOpen, setMoreOpen] = useState(false);
   const needsMore = items.length > MAX_TABS;
   const tabs = needsMore ? items.slice(0, MAX_TABS - 1) : items;
@@ -65,7 +70,7 @@ function MobileTabs({ items, pathname }: { items: ShellNavItem[]; pathname: stri
 
   return (
     <>
-      <nav aria-label="Main" className="hl-mtabs hl-glass flex md:hidden">
+      <nav aria-label={t("main")} className="hl-mtabs hl-glass flex md:hidden">
         {tabs.map((item) => (
           <Link
             key={item.path}
@@ -85,7 +90,7 @@ function MobileTabs({ items, pathname }: { items: ShellNavItem[]; pathname: stri
             onClick={() => setMoreOpen(true)}
           >
             <Ellipsis className="size-[18px]" aria-hidden="true" />
-            <span>More</span>
+            <span>{t("more")}</span>
             {rest.some((i) => i.unreadDot) && <NavUnreadDot className="absolute right-3 top-1.5 ml-0" />}
           </button>
         )}
@@ -93,7 +98,7 @@ function MobileTabs({ items, pathname }: { items: ShellNavItem[]; pathname: stri
       {needsMore && (
         <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
           <DialogContent className="hl-sheet max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:max-w-full max-sm:rounded-b-none gap-1 p-4">
-            <DialogTitle className="px-2 pb-2 text-base font-semibold">More</DialogTitle>
+            <DialogTitle className="px-2 pb-2 text-base font-semibold">{t("more")}</DialogTitle>
             {rest.map((item) => (
               <Link
                 key={item.path}
@@ -119,7 +124,10 @@ function MobileTabs({ items, pathname }: { items: ShellNavItem[]; pathname: stri
  * floating tab bar on phones. It only supplies chrome; the page is whatever the route renders
  * into the Outlet, so routes, data and permissions are exactly the classic ones.
  */
-export function NewShell({ items, groupOrder, sectionLabel }: NewShellProps) {
+export function NewShell({ items: rawItems, groupOrder, sectionLabel }: NewShellProps) {
+  const { t } = useTranslation("nav");
+  const groupLabel = useNavGroupLabel();
+  const items = useTranslatedNavItems(rawItems);
   const { pathname } = useLocation();
   const { user } = useAuth();
   const name = user?.fullName ?? "";
@@ -134,10 +142,10 @@ export function NewShell({ items, groupOrder, sectionLabel }: NewShellProps) {
           <BrandMark />
           <span>HealingARK</span>
         </Link>
-        <nav aria-label="Sidebar" className="flex flex-col gap-1">
+        <nav aria-label={t("sidebar")} className="flex flex-col gap-1">
           {groupItems(items, groupOrder).map(([group, groupItemsList]) => (
             <div key={group || "main"} className="flex flex-col gap-1">
-              {group && <h2 className="hl-nav-group">{group}</h2>}
+              {group && <h2 className="hl-nav-group">{groupLabel(group)}</h2>}
               {groupItemsList.map((item) => (
                 <Link
                   key={item.path}
@@ -163,7 +171,7 @@ export function NewShell({ items, groupOrder, sectionLabel }: NewShellProps) {
 
       <div className="hl-main-col">
         <div className="hl-topbar hl-glass hidden md:flex">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm">
+          <nav aria-label={t("breadcrumb")} className="flex items-center gap-2 text-sm">
             {sectionLabel && (
               <>
                 <span className="text-text-light">{sectionLabel}</span>
@@ -174,6 +182,7 @@ export function NewShell({ items, groupOrder, sectionLabel }: NewShellProps) {
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <GlobalSearch items={items} variant="bar" />
+            <LanguageSwitcher variant="icon" className="hl-icon-btn" />
             <ThemeButton />
             <UserProfileIcon />
           </div>
@@ -183,6 +192,7 @@ export function NewShell({ items, groupOrder, sectionLabel }: NewShellProps) {
           <BrandMark size={32} />
           <span className="flex-1 truncate font-semibold">{current?.label ?? "HealingARK"}</span>
           <GlobalSearch items={items} variant="icon" />
+          <LanguageSwitcher variant="icon" className="hl-icon-btn" />
           <ThemeButton />
           <UserProfileIcon />
         </header>

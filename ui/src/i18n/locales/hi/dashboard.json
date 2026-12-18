@@ -1,0 +1,65 @@
+{
+  "greeting": {
+    "morning": "सुप्रभात, {{name}}",
+    "afternoon": "शुभ दोपहर, {{name}}",
+    "evening": "शुभ संध्या, {{name}}",
+    "fallback": "डैशबोर्ड"
+  },
+  "subtitle": "एक नज़र में आपकी प्रैक्टिस।",
+  "new_patient": "नया मरीज़",
+  "load_failed": "डैशबोर्ड का डेटा लोड नहीं हो सका — पेज रीफ़्रेश करें।",
+  "refresh": "डैशबोर्ड रीफ़्रेश करें",
+  "kpi": {
+    "active_patients": "सक्रिय मरीज़",
+    "sessions_this_month": "इस महीने के सत्र",
+    "credits_remaining": "बचे हुए क्रेडिट",
+    "pdfs_this_month": "इस महीने के PDF",
+    "approved_cases": "स्वीकृत केस"
+  },
+  "sections": {
+    "work_queue": "काम की सूची",
+    "trends": "रुझान",
+    "insights": "जानकारियाँ",
+    "credit_usage": "क्रेडिट का उपयोग"
+  },
+  "cases": {
+    "title": "सक्रिय और ड्राफ़्ट केस",
+    "search_placeholder": "मरीज़ खोजें...",
+    "search_label": "मरीज़ के नाम से केस खोजें",
+    "col_patient": "मरीज़",
+    "col_status": "स्थिति",
+    "col_last_session": "पिछला सत्र",
+    "status_draft": "ड्राफ़्ट",
+    "status_active": "सक्रिय",
+    "empty_search": "आपकी खोज से कोई केस मेल नहीं खाता",
+    "empty": "कोई सक्रिय या ड्राफ़्ट केस नहीं"
+  },
+  "reports": {
+    "title": "बाकी रिपोर्ट",
+    "search_label": "मरीज़ के नाम से बाकी रिपोर्ट खोजें",
+    "col_closed_on": "बंद होने की तारीख़",
+    "col_report_status": "रिपोर्ट की स्थिति",
+    "pdf_missing": "PDF नहीं है",
+    "empty_search": "आपकी खोज से कोई रिपोर्ट मेल नहीं खाती",
+    "empty": "सभी रिपोर्ट पूरी हैं"
+  },
+  "followups": {
+    "title": "फ़ॉलो-अप ज़रूरी",
+    "col_link_sent": "लिंक भेजा गया",
+    "col_type": "प्रकार",
+    "final": "अंतिम",
+    "interim": "अंतरिम",
+    "sent": "फ़ीडबैक फ़ॉर्म भेजा गया",
+    "resend_failed": "फ़ीडबैक फ़ॉर्म दोबारा नहीं भेजा जा सका",
+    "empty": "कोई बाकी फ़ीडबैक सूचना नहीं"
+  },
+  "charts": {
+    "session_trends": "सत्रों का रुझान",
+    "patient_growth": "मरीज़ों की बढ़ोतरी",
+    "credit_usage": "क्रेडिट का उपयोग",
+    "credits_remaining": "बचे हुए क्रेडिट",
+    "total_consumed": "कुल उपयोग",
+    "top_protocols": "मुख्य प्रोटोकॉल",
+    "top_symptoms": "मुख्य लक्षण"
+  }
+}

@@ -1,5 +1,6 @@
 import { createColumnHelper } from "@tanstack/react-table";
 import { useMutation } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { extractDetail } from "../lib/utils";
 import { format, parseISO } from "date-fns";
@@ -12,6 +13,7 @@ import { useUiVersion } from "../ui-version";
 import { useFollowups } from "../hooks/useFollowups";
 import api from "../lib/axios";
 import type { FollowupPatient } from "../types/workqueue";
+import { useDateLocale } from "../i18n/dates";
 
 interface Props {
   healerId: string;
@@ -20,6 +22,9 @@ interface Props {
 const PAGE_SIZE = 5;
 
 export function FollowupTable({ healerId }: Props) {
+  const { t } = useTranslation("dashboard");
+  const { t: tc } = useTranslation("common");
+  const locale = useDateLocale();
   const { isNewView } = useUiVersion();
   const [page, setPage] = useState(0);
   const { data, isLoading, isError, refetch } = useFollowups(healerId);
@@ -27,8 +32,8 @@ export function FollowupTable({ healerId }: Props) {
     mutationKey: ["resend-feedback"],
     mutationFn: ({ caseId, isFinal }: { caseId: string; isFinal: boolean }) =>
       api.post(`/api/v1/cases/${caseId}/resend-feedback?isFinal=${isFinal}`),
-    onSuccess: () => { toast.success("Feedback sent"); refetch(); },
-    onError: (e) => toast.error(extractDetail(e) || "Failed to resend feedback", { duration: 5000 }),
+    onSuccess: () => { toast.success(t("followups.sent")); refetch(); },
+    onError: (e) => toast.error(extractDetail(e) || t("followups.resend_failed"), { duration: 5000 }),
   });
 
   const columnHelper = createColumnHelper<FollowupPatient>();
@@ -36,19 +41,19 @@ export function FollowupTable({ healerId }: Props) {
   const columns = [
     columnHelper.accessor(
       (row) => `${row.patientFirstName} ${row.patientLastName}`,
-      { id: "patient", header: "Patient" }
+      { id: "patient", header: t("cases.col_patient") }
     ),
     columnHelper.accessor("sentAt", {
-      header: "Link Sent",
-      cell: (info) => format(parseISO(info.getValue()), "dd MMM yyyy HH:mm"),
+      header: t("followups.col_link_sent"),
+      cell: (info) => format(parseISO(info.getValue()), "dd MMM yyyy HH:mm", { locale }),
     }),
     columnHelper.accessor("isFinal", {
-      header: "Type",
+      header: t("followups.col_type"),
       cell: (info) =>
         info.getValue() ? (
-          <Badge className="bg-purple-100 text-purple-700">Final</Badge>
+          <Badge className="bg-purple-100 text-purple-700">{t("followups.final")}</Badge>
         ) : (
-          <Badge className="bg-blue-100 text-blue-700">Interim</Badge>
+          <Badge className="bg-blue-100 text-blue-700">{t("followups.interim")}</Badge>
         ),
     }),
     columnHelper.display({
@@ -63,7 +68,7 @@ export function FollowupTable({ healerId }: Props) {
             disabled={resendMutation.isPending}
             className="h-auto p-0 text-xs font-medium"
           >
-            {isSending ? "Sending…" : "Resend"}
+            {isSending ? tc("actions.sending") : tc("actions.resend")}
           </Button>
         );
       },
@@ -77,7 +82,7 @@ export function FollowupTable({ healerId }: Props) {
 
   return (
     <div className="rounded-2xl shadow-lg shadow-primary/20 bg-card p-6">
-      <p className="text-sm font-semibold text-text mb-4">Follow-Up Required</p>
+      <p className="text-sm font-semibold text-text mb-4">{t("followups.title")}</p>
       <DataTable<FollowupPatient>
         columns={columns}
         data={rows}
@@ -85,16 +90,20 @@ export function FollowupTable({ healerId }: Props) {
         isError={isError}
         refetch={refetch}
         emptyIcon={UserCheck}
-        emptyMessage="No pending feedback notifications"
+        emptyMessage={t("followups.empty")}
       />
       {isNewView && all.length > PAGE_SIZE && (
         <div className="flex items-center justify-between pt-4 text-sm">
           <span className="text-text-light">
-            Showing {current * PAGE_SIZE + 1}-{Math.min(all.length, (current + 1) * PAGE_SIZE)} of {all.length}
+            {tc("pager.showing", {
+              from: current * PAGE_SIZE + 1,
+              to: Math.min(all.length, (current + 1) * PAGE_SIZE),
+              total: all.length,
+            })}
           </span>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>Previous</Button>
-            <Button variant="outline" size="sm" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>Next</Button>
+            <Button variant="outline" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>{tc("actions.previous")}</Button>
+            <Button variant="outline" size="sm" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>{tc("actions.next")}</Button>
           </div>
         </div>
       )}

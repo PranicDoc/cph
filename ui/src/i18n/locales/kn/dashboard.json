@@ -1,0 +1,65 @@
+{
+  "greeting": {
+    "morning": "ಶುಭೋದಯ, {{name}}",
+    "afternoon": "ಶುಭ ಮಧ್ಯಾಹ್ನ, {{name}}",
+    "evening": "ಶುಭ ಸಂಜೆ, {{name}}",
+    "fallback": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್"
+  },
+  "subtitle": "ನಿಮ್ಮ ಪ್ರಾಕ್ಟೀಸ್ ಒಂದೇ ನೋಟದಲ್ಲಿ.",
+  "new_patient": "ಹೊಸ ರೋಗಿ",
+  "load_failed": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಡೇಟಾ ಲೋಡ್ ಆಗಲಿಲ್ಲ — ಪುಟವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ.",
+  "refresh": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ರಿಫ್ರೆಶ್ ಮಾಡಿ",
+  "kpi": {
+    "active_patients": "ಸಕ್ರಿಯ ರೋಗಿಗಳು",
+    "sessions_this_month": "ಈ ತಿಂಗಳ ಸೆಷನ್‌ಗಳು",
+    "credits_remaining": "ಉಳಿದ ಕ್ರೆಡಿಟ್‌ಗಳು",
+    "pdfs_this_month": "ಈ ತಿಂಗಳ PDFಗಳು",
+    "approved_cases": "ಅನುಮೋದಿತ ಕೇಸ್‌ಗಳು"
+  },
+  "sections": {
+    "work_queue": "ಕೆಲಸದ ಸಾಲು",
+    "trends": "ಪ್ರವೃತ್ತಿಗಳು",
+    "insights": "ಒಳನೋಟಗಳು",
+    "credit_usage": "ಕ್ರೆಡಿಟ್ ಬಳಕೆ"
+  },
+  "cases": {
+    "title": "ಸಕ್ರಿಯ ಮತ್ತು ಡ್ರಾಫ್ಟ್ ಕೇಸ್‌ಗಳು",
+    "search_placeholder": "ರೋಗಿಯನ್ನು ಹುಡುಕಿ...",
+    "search_label": "ರೋಗಿಯ ಹೆಸರಿನಿಂದ ಕೇಸ್‌ಗಳನ್ನು ಹುಡುಕಿ",
+    "col_patient": "ರೋಗಿ",
+    "col_status": "ಸ್ಥಿತಿ",
+    "col_last_session": "ಕೊನೆಯ ಸೆಷನ್",
+    "status_draft": "ಡ್ರಾಫ್ಟ್",
+    "status_active": "ಸಕ್ರಿಯ",
+    "empty_search": "ನಿಮ್ಮ ಹುಡುಕಾಟಕ್ಕೆ ಹೊಂದುವ ಕೇಸ್‌ಗಳಿಲ್ಲ",
+    "empty": "ಸಕ್ರಿಯ ಅಥವಾ ಡ್ರಾಫ್ಟ್ ಕೇಸ್‌ಗಳಿಲ್ಲ"
+  },
+  "reports": {
+    "title": "ಬಾಕಿ ವರದಿಗಳು",
+    "search_label": "ರೋಗಿಯ ಹೆಸರಿನಿಂದ ಬಾಕಿ ವರದಿಗಳನ್ನು ಹುಡುಕಿ",
+    "col_closed_on": "ಮುಚ್ಚಿದ ದಿನಾಂಕ",
+    "col_report_status": "ವರದಿಯ ಸ್ಥಿತಿ",
+    "pdf_missing": "PDF ಇಲ್ಲ",
+    "empty_search": "ನಿಮ್ಮ ಹುಡುಕಾಟಕ್ಕೆ ಹೊಂದುವ ವರದಿಗಳಿಲ್ಲ",
+    "empty": "ಎಲ್ಲಾ ವರದಿಗಳು ಸಿದ್ಧವಾಗಿವೆ"
+  },
+  "followups": {
+    "title": "ಫಾಲೋ-ಅಪ್ ಅಗತ್ಯ",
+    "col_link_sent": "ಲಿಂಕ್ ಕಳುಹಿಸಿದ ಸಮಯ",
+    "col_type": "ವಿಧ",
+    "final": "ಅಂತಿಮ",
+    "interim": "ಮಧ್ಯಂತರ",
+    "sent": "ಅಭಿಪ್ರಾಯ ಫಾರ್ಮ್ ಕಳುಹಿಸಲಾಗಿದೆ",
+    "resend_failed": "ಅಭಿಪ್ರಾಯ ಫಾರ್ಮ್ ಮತ್ತೆ ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ",
+    "empty": "ಬಾಕಿ ಇರುವ ಅಭಿಪ್ರಾಯ ಸೂಚನೆಗಳಿಲ್ಲ"
+  },
+  "charts": {
+    "session_trends": "ಸೆಷನ್ ಪ್ರವೃತ್ತಿಗಳು",
+    "patient_growth": "ರೋಗಿಗಳ ಬೆಳವಣಿಗೆ",
+    "credit_usage": "ಕ್ರೆಡಿಟ್ ಬಳಕೆ",
+    "credits_remaining": "ಉಳಿದ ಕ್ರೆಡಿಟ್‌ಗಳು",
+    "total_consumed": "ಒಟ್ಟು ಬಳಕೆ",
+    "top_protocols": "ಪ್ರಮುಖ ಪ್ರೋಟೋಕಾಲ್‌ಗಳು",
+    "top_symptoms": "ಪ್ರಮುಖ ಲಕ್ಷಣಗಳು"
+  }
+}

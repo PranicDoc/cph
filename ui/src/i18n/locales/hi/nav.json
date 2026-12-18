@@ -1,0 +1,46 @@
+{
+  "items": {
+    "dashboard": "डैशबोर्ड",
+    "patients": "मरीज़",
+    "pdfs": "PDF",
+    "reviews": "समीक्षाएँ",
+    "submissions": "सबमिशन",
+    "profile": "प्रोफ़ाइल",
+    "whats_new": "नया क्या है",
+    "accounts": "खाते",
+    "global_config": "ग्लोबल कॉन्फ़िग",
+    "packages": "पैकेज",
+    "coupons": "कूपन",
+    "master_data": "मास्टर डेटा",
+    "healer_registration": "हीलर पंजीकरण",
+    "legal_documents": "कानूनी दस्तावेज़",
+    "roles": "भूमिकाएँ और अनुमतियाँ",
+    "reviewer_links": "समीक्षक लिंक",
+    "all_reviews": "सभी समीक्षाएँ"
+  },
+  "groups": {
+    "access": "पहुँच",
+    "content": "सामग्री",
+    "reviews": "समीक्षाएँ"
+  },
+  "admin_section": "एडमिन",
+  "more": "और",
+  "main": "मुख्य",
+  "sidebar": "साइडबार",
+  "breadcrumb": "ब्रेडक्रम्ब",
+  "search": {
+    "open": "खोजें या सीधे जाएँ",
+    "shortcut": "Ctrl K",
+    "icon": "खोजें",
+    "title": "खोज",
+    "description": "पेज और मरीज़ खोजें",
+    "placeholder": "पेज और मरीज़ खोजें",
+    "no_match": "\"{{query}}\" से कुछ भी मेल नहीं खाता।",
+    "page": "पेज",
+    "pages": "पेज",
+    "patients": "मरीज़",
+    "open_case": "खुला केस",
+    "open_case_status": "खुला केस · {{status}}",
+    "no_case": "अभी कोई केस नहीं"
+  }
+}

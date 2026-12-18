@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "../../context/AuthContext";
+import { LANGUAGES, changeLanguage, isLanguageCode } from "../../i18n";
 import type { UserProfileIconProps } from "./types/user-profile";
 import { CreditCard, LogOut, MessageSquare, Settings, ShieldCheck } from "lucide-react";
 import { useUiVersion, type ThemeChoice } from "../../ui-version";
@@ -39,6 +41,7 @@ export function UserProfileIcon({
   onSettings,
   className = "",
 }: UserProfileIconProps) {
+  const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const { isNewView, theme, setTheme } = useUiVersion();
@@ -95,27 +98,27 @@ export function UserProfileIcon({
           <DropdownMenuGroup>
             <DropdownMenuItem onSelect={() => setShowUpgradeModal(true)}>
               <CreditCard className="w-4 h-4 text-gray-400" />
-              Upgrade Plan
+              {t("account.upgrade_plan")}
             </DropdownMenuItem>
             {adminPath && (
               <DropdownMenuItem asChild>
                 <Link to={adminPath}>
                   <ShieldCheck className="w-4 h-4 text-gray-400" />
-                  Admin
+                  {t("account.admin")}
                 </Link>
               </DropdownMenuItem>
             )}
             {onSettings && (
               <DropdownMenuItem onSelect={() => onSettings()}>
                 <Settings className="w-4 h-4 text-gray-400" />
-                Settings
+                {t("account.settings")}
               </DropdownMenuItem>
             )}
             {isNewView && (
               <DropdownMenuItem asChild>
                 <a href={FEEDBACK_HREF}>
                   <MessageSquare className="w-4 h-4 text-gray-400" />
-                  Share feedback
+                  {t("account.share_feedback")}
                 </a>
               </DropdownMenuItem>
             )}
@@ -124,25 +127,41 @@ export function UserProfileIcon({
               onSelect={() => logout()}
             >
               <LogOut className="w-4 h-4" />
-              Logout
+              {t("account.logout")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
           {isNewView && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">
-                Theme
+                {t("theme.heading")}
               </DropdownMenuLabel>
               <DropdownMenuRadioGroup
                 value={theme}
                 onValueChange={(v) => setTheme(v as ThemeChoice)}
               >
-                <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="system">System</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="dark">{t("theme.dark")}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="light">{t("theme.light")}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="system">{t("theme.system")}</DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
             </>
           )}
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">
+            {t("language:label")}
+          </DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={i18n.language}
+            onValueChange={(v) => {
+              if (isLanguageCode(v)) void changeLanguage(v);
+            }}
+          >
+            {LANGUAGES.map((language) => (
+              <DropdownMenuRadioItem key={language.code} value={language.code}>
+                <span lang={language.code}>{language.nativeName}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
 

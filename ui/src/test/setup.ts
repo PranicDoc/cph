@@ -1,6 +1,15 @@
 import "@testing-library/jest-dom/vitest";
 
+import { afterEach } from "vitest";
+import i18n, { initI18n } from "@/i18n";
 import { installIntersectionObserverMock } from "./intersectionObserverMock";
+
+// Components read their labels through react-i18next. English is bundled, so this is ready at once
+// and tests keep finding the English text. A test that switches language is put back afterwards.
+void initI18n();
+afterEach(async () => {
+  if (i18n.language !== "en") await i18n.changeLanguage("en");
+});
 
 // jsdom doesn't implement these — Radix components (Popover/Select/Command)
 // call them during pointer interaction and scroll-into-view handling.

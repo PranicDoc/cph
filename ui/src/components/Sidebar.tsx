@@ -4,9 +4,13 @@ import { X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "../lib/utils";
 import { NavUnreadDot } from "./NavUnreadDot";
+import { useTranslatedNavItems } from "../i18n/useNavLabels";
 
 export interface SidebarNavItem {
+  /** English label; also the fallback when a language has no translation for `labelKey`. */
   label: string;
+  /** Key in the "nav" translation file (src/i18n/locales/<language>/nav.json), e.g. "items.dashboard". */
+  labelKey?: string;
   path: string;
   icon: LucideIcon;
   exact?: boolean;
@@ -29,7 +33,8 @@ interface SidebarProps {
   onClose: () => void;
 }
 
-export default function Sidebar({ items, isOpen, onClose }: SidebarProps) {
+export default function Sidebar({ items: rawItems, isOpen, onClose }: SidebarProps) {
+  const items = useTranslatedNavItems(rawItems);
   const { pathname } = useLocation();
 
   const navLinks = (
