@@ -45,7 +45,6 @@ describe("AdminShell", () => {
       "Roles & Permissions",
       "Reviewer Links",
       "Global Config",
-      "Master Data",
       "Legal Documents",
     ]);
     expect(within(side).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Access", "Content"]);
@@ -70,7 +69,8 @@ describe("AdminShell", () => {
     const side = screen.getByRole("navigation", { name: "Sidebar" });
     const labels = within(side).getAllByRole("link").map((l) => l.textContent?.trim());
     // Reading credits (own account) does not open Accounts; that needs CREDIT_ACCOUNTS:ADMIN.
-    expect(labels).toEqual(["Healer Reg.", "Master Data", "Legal Documents"]);
+    // Master data lives in the healer app now, not in the admin sidebar.
+    expect(labels).toEqual(["Healer Reg.", "Legal Documents"]);
     expect(screen.queryByText("Admin", { selector: "div" })).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { Users, Package, Sliders, Database, UserPlus, FileText, ShieldCheck, UserCheck, ClipboardCheck, Ticket } from "lucide-react";
+import { Users, Package, Sliders, UserPlus, FileText, ShieldCheck, UserCheck, ClipboardCheck, Ticket } from "lucide-react";
 import type { SidebarNavItem } from "../components/Sidebar";
 
 export interface AdminNavItem extends SidebarNavItem {
@@ -15,7 +15,6 @@ export const adminNavItems: AdminNavItem[] = [
   { label: "Global Config", labelKey: "items.global_config", path: "/admin/global-config", icon: Sliders,  anyOf: ["GLOBAL_CONFIG"], group: "Content" },
   { label: "Packages", labelKey: "items.packages",      path: "/admin/packages",      icon: Package,  anyOf: ["PACKAGES"] },
   { label: "Coupons", labelKey: "items.coupons",       path: "/admin/coupons",       icon: Ticket,   anyOf: ["PACKAGES"], requiresFeature: "razorpayCheckout", superAdminOnly: true },
-  { label: "Master Data", labelKey: "items.master_data",   path: "/admin/master-data",         icon: Database,   anyOf: ["MASTER_DATA_COLORS", "MASTER_DATA_CHAKRAS", "MASTER_DATA_PROTOCOLS"], group: "Content" },
   { label: "Healer Reg.", labelKey: "items.healer_registration",  path: "/admin/healer-registration", icon: UserPlus,   anyOf: ["HEALER_REG"], group: "Access" },
   { label: "Legal Documents", labelKey: "items.legal_documents", path: "/admin/legal-documents", icon: FileText, anyOf: ["LEGAL_DOCUMENTS"], group: "Content" },
   { label: "Roles & Permissions", labelKey: "items.roles", path: "/admin/roles", icon: ShieldCheck, anyOf: ["ROLES"], group: "Access" },

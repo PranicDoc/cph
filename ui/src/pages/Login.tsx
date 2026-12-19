@@ -110,13 +110,7 @@ export default function Login() {
         </h2>
 
         <p className="mt-2 text-center text-sm text-text-light">
-          {t("or")}{" "}
-          <Link
-            to="/signup"
-            className="font-medium text-primary hover:text-primary-dark"
-          >
-            {t("create_new_account")}
-          </Link>
+          {t("invite_only")}
         </p>
       </div>
       )}
@@ -200,10 +194,7 @@ export default function Login() {
           </form>
           {isNewView && (
             <p className="mt-6 text-center text-sm text-text-light">
-              {t("new_healer")}{" "}
-              <Link to="/signup" className="font-semibold text-primary">
-                {t("create_account")}
-              </Link>
+              {t("invite_only")}
             </p>
           )}
         </div>

@@ -90,6 +90,22 @@ public class SecurityConfig {
                         // Metrics and any other actuator endpoint: in-network callers only (Prometheus
                         // scrapes cph:9918 directly); nothing that came through nginx or the tunnel.
                         .requestMatchers("/actuator/**").access(ProxiedRequests.insideTheNetworkOnly())
+                        // The admin app is for the super admin only (SUPADM), whatever a role grants: every
+                        // admin API, the healer-account and legal-document screens' APIs, and the master-data
+                        // operations that change everyone's data at once (wipe, bulk import, "unlock shared
+                        // entries"). Healers keep the rest of /api/v1/masterdata for their own rows. Listed
+                        // before the rules below so it is matched first.
+                        .requestMatchers(
+                                "/api/admin", "/api/admin/**",
+                                "/api/v1/admin", "/api/v1/admin/**",
+                                "/api/v1/healers", "/api/v1/healers/**",
+                                "/api/v1/consents/types", "/api/v1/consents/types/**",
+                                "/api/v1/masterdata/wipe",
+                                "/api/v1/masterdata/protocols/import",
+                                "/api/v1/masterdata/protocols/import-jobs",
+                                "/api/v1/masterdata/protocols/import-jobs/**",
+                                "/api/v1/masterdata/*/elevation"
+                        ).hasRole("SUPADM")
                         // CR-01 (2026-09-02 ruling): the patient self-service case surface is
                         // caller-class-restricted here, at the filter chain, because JwtAuthFilter
                         // grants ROLE_PATIENT for both SELF_REG and PATIENT_CASE tokens (JwtService

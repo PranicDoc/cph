@@ -416,10 +416,10 @@ class FilterChainConsentTypeControllerAuthorizationTest {
                 .isTrue();
     }
 
-    // ─── cell 2 — granted LEGAL_DOCUMENTS:UPDATE but NOT :ADMIN ──────────
+    // ─── cell 2 — legal documents are SUPADM-only: a grant no longer opens them ──
 
     @Test
-    void updateGrantWithoutAdminGrant_passesGate_butIsSuperAdminIsFalse() throws Exception {
+    void updateGrantWithoutAdminGrant_isRefusedForANonSupadm() throws Exception {
         authenticateAs("HEALER");
         when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
         when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
@@ -427,16 +427,11 @@ class FilterChainConsentTypeControllerAuthorizationTest {
                 .thenReturn(true);
         when(lookupService.hasPermission(any(), eq(Resource.LEGAL_DOCUMENTS), eq(Operation.ADMIN)))
                 .thenReturn(false);
-        when(consentTypeService.setActive(eq(TYPE_ID), eq(false), anyBoolean())).thenReturn(sampleResponse());
 
         mockMvc.perform(patch(TYPES + "/" + TYPE_ID + "/active?value=false").cookie(accessCookie()))
-                .andExpect(status().is(not(403)));
+                .andExpect(status().isForbidden());
 
-        var captor = forClass(Boolean.class);
-        verify(consentTypeService).setActive(eq(TYPE_ID), eq(false), captor.capture());
-        assertThat(captor.getValue())
-                .as("holding LEGAL_DOCUMENTS:UPDATE must NOT confer the system-row override")
-                .isFalse();
+        verifyNoInteractions(consentTypeService);
     }
 
     @Test
@@ -455,10 +450,10 @@ class FilterChainConsentTypeControllerAuthorizationTest {
                 .andExpect(status().isForbidden());
     }
 
-    // ─── cell 3 — granted LEGAL_DOCUMENTS:ADMIN (same caller) ───────────
+    // ─── cell 3 — even LEGAL_DOCUMENTS:ADMIN does not open them to a non-SUPADM ──
 
     @Test
-    void adminGrant_passesIsSuperAdminTrue() throws Exception {
+    void adminGrant_isStillRefusedForANonSupadm() throws Exception {
         authenticateAs("HEALER");
         when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
         when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
@@ -466,17 +461,11 @@ class FilterChainConsentTypeControllerAuthorizationTest {
                 .thenReturn(true);
         when(lookupService.hasPermission(any(), eq(Resource.LEGAL_DOCUMENTS), eq(Operation.ADMIN)))
                 .thenReturn(true);
-        when(consentTypeService.setActive(eq(TYPE_ID), eq(false), anyBoolean())).thenReturn(sampleResponse());
 
         mockMvc.perform(patch(TYPES + "/" + TYPE_ID + "/active?value=false").cookie(accessCookie()))
-                .andExpect(status().is(not(403)));
+                .andExpect(status().isForbidden());
 
-        var captor = forClass(Boolean.class);
-        verify(consentTypeService).setActive(eq(TYPE_ID), eq(false), captor.capture());
-        assertThat(captor.getValue())
-                .as("a non-SUPADM caller WITH LEGAL_DOCUMENTS:ADMIN now receives the system-row override "
-                        + "— the capability D-04 unlocks, previously unreachable for any non-SUPADM")
-                .isTrue();
+        verifyNoInteractions(consentTypeService);
     }
 
     // ─── cell 4 — ungranted (differs from cell 2 only in the UPDATE boolean) ──

@@ -16,6 +16,7 @@ import com.pranicdoc.cph.auth.dto.InitFeedbackSessionRequest;
 import com.pranicdoc.cph.auth.dto.InitSessionRequest;
 import com.pranicdoc.cph.auth.dto.LinkGoogleRequest;
 import com.pranicdoc.cph.auth.dto.LoginRequest;
+import com.pranicdoc.cph.auth.dto.MeResponse;
 import com.pranicdoc.cph.auth.dto.SignupRequest;
 import com.pranicdoc.cph.auth.dto.ReviewPreferencesRequest;
 import com.pranicdoc.cph.auth.dto.UiVersionRequest;
@@ -31,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -126,16 +128,20 @@ public class AuthController {
     }
 
     /**
-     * Get the currently authenticated healer profile.
+     * Who is signed in, and whether they may open the admin app ({@code adminAccess}: SUPADM only).
      * GET /api/v1/auth/me
      */
     @GetMapping("/me")
-    public ResponseEntity<?> getCurrentUser(Authentication authentication) {
+    public ResponseEntity<MeResponse> getCurrentUser(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-
-        return ResponseEntity.ok(authentication.getPrincipal());
+        String role = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .findFirst()
+                .map(a -> a.startsWith("ROLE_") ? a.substring(5) : a)
+                .orElse(null);
+        return ResponseEntity.ok(MeResponse.of(authentication.getName(), role));
     }
 
     /**

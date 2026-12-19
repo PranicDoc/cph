@@ -3,16 +3,18 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
-const { mockUseAuth, mockUseUiVersion, mockUseMyPermissions } = vi.hoisted(() => ({
+const { mockUseAuth, mockUseUiVersion, mockUseMyPermissions, mockUseAdminAccess } = vi.hoisted(() => ({
   mockUseAuth: vi.fn(),
   mockUseUiVersion: vi.fn(),
   mockUseMyPermissions: vi.fn(),
+  mockUseAdminAccess: vi.fn(),
 }));
 
 vi.mock("../../context/AuthContext", () => ({ useAuth: () => mockUseAuth() }));
 vi.mock("../../ui-version", () => ({ useUiVersion: () => mockUseUiVersion() }));
 vi.mock("../PlanPicker", () => ({ PlanPicker: () => <div>plan picker</div> }));
 vi.mock("../../hooks/useMyPermissions", () => ({ useMyPermissions: () => mockUseMyPermissions() }));
+vi.mock("../../hooks/useAdminAccess", () => ({ useAdminAccess: () => mockUseAdminAccess() }));
 
 import { UserProfileIcon } from "./UserProfileIcon";
 
@@ -51,6 +53,7 @@ describe("UserProfileIcon, view items", () => {
       logout: vi.fn(),
     });
     mockUseMyPermissions.mockReturnValue({ data: { grants: {} } });
+    mockUseAdminAccess.mockReturnValue({ adminAccess: false, isLoading: false, isError: false });
   });
 
   it("offers no way to switch views", async () => {
@@ -102,22 +105,24 @@ describe("UserProfileIcon, admin entry", () => {
     view();
   });
 
-  it("links a healer whose roles grant master data to the admin screen they can open", async () => {
-    mockUseMyPermissions.mockReturnValue({
-      data: { grants: { MASTER_DATA_PROTOCOLS: ["READ"] } },
-    });
+  it("links the super admin (adminAccess from /auth/me) to the first admin screen", async () => {
+    mockUseAdminAccess.mockReturnValue({ adminAccess: true, isLoading: false, isError: false });
+    mockUseMyPermissions.mockReturnValue({ data: { grants: { CREDIT_ACCOUNTS: ["ADMIN"] }, superAdmin: true } });
     await openMenu();
     const admin = await screen.findByRole("menuitem", { name: /admin/i });
-    expect(admin).toHaveAttribute("href", "/admin/master-data");
+    expect(admin).toHaveAttribute("href", "/admin/accounts");
   });
 
-  it("has no admin entry without any admin permission, or when already in the admin area", async () => {
-    mockUseMyPermissions.mockReturnValue({ data: { grants: { PATIENT: ["READ"] } } });
+  it("has no admin entry for a healer, even one whose roles grant admin resources", async () => {
+    mockUseAdminAccess.mockReturnValue({ adminAccess: false, isLoading: false, isError: false });
+    mockUseMyPermissions.mockReturnValue({ data: { grants: { MASTER_DATA_PROTOCOLS: ["READ"], PACKAGES: ["READ"], ROLES: ["READ"] } } });
     await openMenu();
+    await screen.findByRole("menuitem", { name: /logout/i });
     expect(screen.queryByRole("menuitem", { name: /admin/i })).toBeNull();
   });
 
   it("hides the admin entry inside the admin area", async () => {
+    mockUseAdminAccess.mockReturnValue({ adminAccess: true, isLoading: false, isError: false });
     mockUseMyPermissions.mockReturnValue({ data: { grants: { CREDIT_ACCOUNTS: ["READ"], GLOBAL_CONFIG: ["READ"], PACKAGES: ["READ"], MASTER_DATA_COLORS: ["READ"], HEALER_REG: ["READ"], LEGAL_DOCUMENTS: ["READ"], ROLES: ["READ"] } } });
     await openMenu("/admin/accounts");
     await screen.findByRole("menuitem", { name: /logout/i });

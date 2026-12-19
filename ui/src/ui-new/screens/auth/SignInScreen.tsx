@@ -35,7 +35,7 @@ export default function SignInScreen() {
       description={t("subtitle")}
       footer={
         <>
-          {t("new_healer")} <TextLink to="/signup" weight="semibold">{t("create_account")}</TextLink>
+          {t("invite_only")}
         </>
       }
     >

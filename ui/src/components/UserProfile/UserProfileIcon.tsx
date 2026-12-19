@@ -8,6 +8,7 @@ import { CreditCard, LogOut, MessageSquare, Settings, ShieldCheck } from "lucide
 import { useUiVersion, type ThemeChoice } from "../../ui-version";
 import { UpgradePlanDialog } from "../UpgradePlanDialog";
 import { useMyPermissions } from "../../hooks/useMyPermissions";
+import { useAdminAccess } from "../../hooks/useAdminAccess";
 import { adminNavItems } from "../../config/adminNavItems";
 import { firstAdminPath } from "../../lib/adminAccess";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -46,9 +47,10 @@ export function UserProfileIcon({
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const { isNewView, theme, setTheme } = useUiVersion();
   const { data: permissions } = useMyPermissions();
+  const { adminAccess } = useAdminAccess();
   const { pathname } = useLocation();
-  // Anyone whose roles open at least one admin screen gets a way in (no longer tied to the ADMIN role).
-  const adminPath = pathname.startsWith("/admin") ? null : firstAdminPath(permissions, adminNavItems);
+  // Only the super admin gets a way in (/auth/me's adminAccess); healers never see that admin exists.
+  const adminPath = !adminAccess || pathname.startsWith("/admin") ? null : firstAdminPath(permissions, adminNavItems);
 
   if (!user) return null;
 
