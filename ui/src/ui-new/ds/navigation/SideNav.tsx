@@ -42,9 +42,12 @@ export function SideNav({
   pathname,
   footer,
   homePath = "/",
+  groupLabel = (group) => group,
 }: {
   items: NavDestination[];
   groupOrder?: string[];
+  /** Shows a heading in the reader's language; headings stay as given without it. */
+  groupLabel?: (group: string) => string;
   pathname: string;
   footer?: ReactNode;
   homePath?: string;
@@ -58,7 +61,7 @@ export function SideNav({
       <nav aria-label="Sidebar" className="flex flex-col gap-1" data-tour="nav">
         {groupDestinations(items, groupOrder).map(([group, list]) => (
           <div key={group || "main"} className="flex flex-col gap-1">
-            {group && <h2 className="hl-nav-group">{group}</h2>}
+            {group && <h2 className="hl-nav-group">{groupLabel(group)}</h2>}
             {list.map((item) => (
               <NavItemLink key={item.path} item={item} pathname={pathname} />
             ))}

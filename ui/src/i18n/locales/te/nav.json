@@ -1,0 +1,46 @@
+{
+  "items": {
+    "dashboard": "డాష్‌బోర్డ్",
+    "patients": "రోగులు",
+    "pdfs": "PDFలు",
+    "reviews": "సమీక్షలు",
+    "submissions": "సమర్పణలు",
+    "profile": "ప్రొఫైల్",
+    "whats_new": "కొత్తవి",
+    "accounts": "ఖాతాలు",
+    "global_config": "గ్లోబల్ కాన్ఫిగ్",
+    "packages": "ప్యాకేజీలు",
+    "coupons": "కూపన్‌లు",
+    "master_data": "మాస్టర్ డేటా",
+    "healer_registration": "హీలర్ నమోదు",
+    "legal_documents": "చట్టపరమైన పత్రాలు",
+    "roles": "పాత్రలు & అనుమతులు",
+    "reviewer_links": "సమీక్షకుల లింక్‌లు",
+    "all_reviews": "అన్ని సమీక్షలు"
+  },
+  "groups": {
+    "access": "యాక్సెస్",
+    "content": "కంటెంట్",
+    "reviews": "సమీక్షలు"
+  },
+  "admin_section": "అడ్మిన్",
+  "more": "మరిన్ని",
+  "main": "ప్రధానం",
+  "sidebar": "సైడ్‌బార్",
+  "breadcrumb": "బ్రెడ్‌క్రంబ్",
+  "search": {
+    "open": "వెతకండి లేదా నేరుగా వెళ్లండి",
+    "shortcut": "Ctrl K",
+    "icon": "వెతకండి",
+    "title": "శోధన",
+    "description": "పేజీలు మరియు రోగులను వెతకండి",
+    "placeholder": "పేజీలు మరియు రోగులను వెతకండి",
+    "no_match": "\"{{query}}\"కి సరిపోయేది ఏదీ లేదు.",
+    "page": "పేజీ",
+    "pages": "పేజీలు",
+    "patients": "రోగులు",
+    "open_case": "తెరిచిన కేసు",
+    "open_case_status": "తెరిచిన కేసు · {{status}}",
+    "no_case": "ఇంకా కేసు లేదు"
+  }
+}

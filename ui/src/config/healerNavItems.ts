@@ -2,12 +2,12 @@ import { LayoutDashboard, Users, FileText, User, ClipboardCheck, Send, Database 
 import type { SidebarNavItem } from "../components/Sidebar";
 
 export const healerNavItems: SidebarNavItem[] = [
-  { label: "Dashboard", path: "/",         icon: LayoutDashboard, exact: true },
-  { label: "Patients",  path: "/patients", icon: Users,    anyOf: ["PATIENT"] },
-  { label: "PDFs",      path: "/pdf-list", icon: FileText, anyOf: ["PDF"] },
+  { label: "Dashboard", labelKey: "items.dashboard", path: "/",         icon: LayoutDashboard, exact: true },
+  { label: "Patients", labelKey: "items.patients",  path: "/patients", icon: Users,    anyOf: ["PATIENT"] },
+  { label: "PDFs", labelKey: "items.pdfs",      path: "/pdf-list", icon: FileText, anyOf: ["PDF"] },
   // The colours, chakras and protocols: shared entries plus the healer's own (edits are saved as theirs).
-  { label: "Master data", path: "/master-data", icon: Database, anyOf: ["MASTER_DATA_COLORS", "MASTER_DATA_CHAKRAS", "MASTER_DATA_PROTOCOLS"] },
-  { label: "Reviews",   path: "/reviews",  icon: ClipboardCheck, requires: { resource: "CASE", operation: "REVIEW" }, requiresFeature: "caseReview", unreadDot: true },
-  { label: "Submissions", path: "/submissions", icon: Send, anyOf: ["CASE"], verb: "UPDATE", requiresFeature: "caseReview", unreadDot: true },
-  { label: "Profile",   path: "/profile",  icon: User },
+  { label: "Master data", labelKey: "items.master_data", path: "/master-data", icon: Database, anyOf: ["MASTER_DATA_COLORS", "MASTER_DATA_CHAKRAS", "MASTER_DATA_PROTOCOLS"] },
+  { label: "Reviews", labelKey: "items.reviews",   path: "/reviews",  icon: ClipboardCheck, requires: { resource: "CASE", operation: "REVIEW" }, requiresFeature: "caseReview", unreadDot: true },
+  { label: "Submissions", labelKey: "items.submissions", path: "/submissions", icon: Send, anyOf: ["CASE"], verb: "UPDATE", requiresFeature: "caseReview", unreadDot: true },
+  { label: "Profile", labelKey: "items.profile",   path: "/profile",  icon: User },
 ];

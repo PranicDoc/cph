@@ -16,6 +16,7 @@ type ColumnClassMeta = {
   cellClassName?: string
 }
 import { ArrowUp, ArrowDown, ChevronsUpDown } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -153,7 +154,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     isError = false,
     refetch,
     emptyIcon: EmptyIcon,
-    emptyMessage = "No data available.",
+    emptyMessage,
     onRowClick,
     rowClassName,
     enableSorting = true,
@@ -166,6 +167,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     loadingRowCount = 3,
   } = props
 
+  const { t } = useTranslation()
   const [sorting, setSorting] = useState<SortingState>([])
 
   const table = useReactTable({
@@ -184,10 +186,10 @@ export function DataTable<T>(props: DataTableProps<T>) {
   if (isError) {
     return (
       <div className="bg-danger/10 border border-danger/20 rounded-xl px-4 py-4 flex items-center justify-between gap-4">
-        <p className="text-sm text-danger">Unable to load — try refreshing.</p>
+        <p className="text-sm text-danger">{t("states.load_failed")}</p>
         {refetch && (
           <Button size="sm" className="font-semibold" onClick={() => refetch()}>
-            Retry
+            {t("actions.retry")}
           </Button>
         )}
       </div>
@@ -198,7 +200,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     return (
       <div className="py-12 flex flex-col items-center justify-center gap-3">
         {EmptyIcon && <EmptyIcon className="w-10 h-10 text-text-light" />}
-        <p className="text-sm text-text-light">{emptyMessage}</p>
+        <p className="text-sm text-text-light">{emptyMessage ?? t("states.no_data")}</p>
       </div>
     )
   }

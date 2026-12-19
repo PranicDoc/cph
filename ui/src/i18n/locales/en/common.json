@@ -1,0 +1,45 @@
+{
+  "actions": {
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "apply_range": "Apply range",
+    "previous": "Previous",
+    "next": "Next",
+    "resend": "Resend",
+    "sending": "Sending…"
+  },
+  "states": {
+    "load_failed": "Unable to load — try refreshing.",
+    "load_data_failed": "Unable to load data — try refreshing.",
+    "no_data": "No data available.",
+    "no_data_period": "No data for this period",
+    "unavailable": "Unavailable"
+  },
+  "pager": {
+    "previous_page": "Previous page",
+    "next_page": "Next page",
+    "page_of": "{{page}} / {{total}}",
+    "showing": "Showing {{from}}-{{to}} of {{total}}"
+  },
+  "period": {
+    "7d": "7d",
+    "30d": "30d",
+    "90d": "90d",
+    "custom": "Custom",
+    "date_range": "Date range:"
+  },
+  "theme": {
+    "switch": "Switch theme",
+    "heading": "Theme",
+    "dark": "Dark",
+    "light": "Light",
+    "system": "System"
+  },
+  "account": {
+    "upgrade_plan": "Upgrade Plan",
+    "admin": "Admin",
+    "settings": "Settings",
+    "share_feedback": "Share feedback",
+    "logout": "Logout"
+  }
+}

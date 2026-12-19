@@ -1,0 +1,46 @@
+{
+  "items": {
+    "dashboard": "ഡാഷ്‌ബോർഡ്",
+    "patients": "രോഗികൾ",
+    "pdfs": "PDF-കൾ",
+    "reviews": "അവലോകനങ്ങൾ",
+    "submissions": "സമർപ്പണങ്ങൾ",
+    "profile": "പ്രൊഫൈൽ",
+    "whats_new": "പുതിയവ",
+    "accounts": "അക്കൗണ്ടുകൾ",
+    "global_config": "ഗ്ലോബൽ കോൺഫിഗ്",
+    "packages": "പാക്കേജുകൾ",
+    "coupons": "കൂപ്പണുകൾ",
+    "master_data": "മാസ്റ്റർ ഡാറ്റ",
+    "healer_registration": "ഹീലർ രജിസ്ട്രേഷൻ",
+    "legal_documents": "നിയമ രേഖകൾ",
+    "roles": "റോളുകളും അനുമതികളും",
+    "reviewer_links": "അവലോകകരുടെ ലിങ്കുകൾ",
+    "all_reviews": "എല്ലാ അവലോകനങ്ങളും"
+  },
+  "groups": {
+    "access": "ആക്സസ്",
+    "content": "ഉള്ളടക്കം",
+    "reviews": "അവലോകനങ്ങൾ"
+  },
+  "admin_section": "അഡ്മിൻ",
+  "more": "കൂടുതൽ",
+  "main": "പ്രധാനം",
+  "sidebar": "സൈഡ്‌ബാർ",
+  "breadcrumb": "ബ്രെഡ്ക്രംബ്",
+  "search": {
+    "open": "തിരയുക അല്ലെങ്കിൽ നേരിട്ട് പോകുക",
+    "shortcut": "Ctrl K",
+    "icon": "തിരയുക",
+    "title": "തിരയൽ",
+    "description": "പേജുകളും രോഗികളെയും തിരയുക",
+    "placeholder": "പേജുകളും രോഗികളെയും തിരയുക",
+    "no_match": "\"{{query}}\" എന്നതുമായി ഒന്നും പൊരുത്തപ്പെടുന്നില്ല.",
+    "page": "പേജ്",
+    "pages": "പേജുകൾ",
+    "patients": "രോഗികൾ",
+    "open_case": "തുറന്ന കേസ്",
+    "open_case_status": "തുറന്ന കേസ് · {{status}}",
+    "no_case": "ഇതുവരെ കേസില്ല"
+  }
+}

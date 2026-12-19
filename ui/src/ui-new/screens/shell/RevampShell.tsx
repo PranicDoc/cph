@@ -1,6 +1,9 @@
 import { Compass, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { LanguageSwitcher } from "@/components/language/LanguageSwitcher";
+import { useNavGroupLabel, useTranslatedNavItems } from "@/i18n/useNavLabels";
 import { UpgradePlanDialog } from "@/components/UpgradePlanDialog";
 import { useCreditAccount } from "@/hooks/useCreditAccount";
 import { useDashboardSummary } from "@/hooks/useDashboardSummary";
@@ -47,6 +50,7 @@ function HeaderTools({ items, variant }: { items: ShellNavItem[]; variant: "bar"
         <GlobalSearch items={items} variant={variant} />
       </TourTarget>
       <TourHelpButton />
+      <LanguageSwitcher variant="icon" />
       <ThemeToggle />
       <TourTarget id="account-menu" inline>
         <UserProfileIcon />
@@ -70,7 +74,9 @@ interface RevampShellProps {
  * floating tab bar on phones. It only supplies chrome; the page is whatever the route renders
  * into the Outlet, so routes, data and permissions are exactly the classic ones.
  */
-function RevampShell({ items, groupOrder, sectionLabel, sidebarExtra }: RevampShellProps) {
+function RevampShell({ items: rawItems, groupOrder, sectionLabel, sidebarExtra }: RevampShellProps) {
+  const items = useTranslatedNavItems(rawItems);
+  const groupLabel = useNavGroupLabel();
   const { pathname } = useLocation();
   const { user } = useAuth();
   const current = currentDestination(items, pathname);
@@ -82,6 +88,7 @@ function RevampShell({ items, groupOrder, sectionLabel, sidebarExtra }: RevampSh
         <SideNav
           items={items}
           groupOrder={groupOrder}
+          groupLabel={groupLabel}
           pathname={pathname}
           footer={
             <>
@@ -164,7 +171,7 @@ function HealerShellWithUpdates() {
   const unread = hasUnreadWhatsNew(tours?.state.whatsNewRead);
   const items: ShellNavItem[] = [
     ...visibleNavItems(permissions, healerNavItems).map((item) => ({ ...item, count: counts[item.path] })),
-    { label: "What's new", path: "/whats-new", icon: Sparkles, newMark: unread },
+    { label: "What's new", labelKey: "items.whats_new", path: "/whats-new", icon: Sparkles, newMark: unread },
   ];
   return <RevampShell items={items} sidebarExtra={<HealerPlanCard />} />;
 }
@@ -173,10 +180,11 @@ const ADMIN_GROUP_ORDER = ["", "Access", "Content"];
 
 /** The revamped chrome for the admin app (routes under "/admin"). */
 export function RevampAdminShell() {
+  const { t } = useTranslation("nav");
   const { data: permissions } = useMyPermissions();
   return (
     <TourProvider area="admin">
-      <RevampShell items={visibleNavItems(permissions, adminNavItems)} groupOrder={ADMIN_GROUP_ORDER} sectionLabel="Admin" />
+      <RevampShell items={visibleNavItems(permissions, adminNavItems)} groupOrder={ADMIN_GROUP_ORDER} sectionLabel={t("admin_section")} />
     </TourProvider>
   );
 }

@@ -79,7 +79,13 @@
 body {
   background-color: var(--color-background);
   color: var(--color-text);
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  /* The Noto families cover Tamil, Hindi, Telugu, Kannada and Malayalam text (src/i18n/fonts.ts). */
+  font-family: 'Segoe UI', "Noto Sans Tamil Variable", "Noto Sans Devanagari Variable", "Noto Sans Telugu Variable", "Noto Sans Kannada Variable", "Noto Sans Malayalam Variable", system-ui, -apple-system, sans-serif;
+}
+
+/* Tight tracking suits Latin type but crowds Indian scripts. */
+html:not([lang="en"]) body {
+  letter-spacing: normal;
 }
 
 /* Razorpay opens over our modal dialogs, which switch off clicks on everything outside them. */

@@ -119,11 +119,16 @@ html[data-ui="new"][data-theme="dark"] {
 }
 
 html[data-ui="new"] body {
-  font-family: "Inter Variable", "Inter", -apple-system, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: "Inter Variable", "Inter", -apple-system, "Segoe UI Variable", "Segoe UI",
+    "Noto Sans Tamil Variable", "Noto Sans Devanagari Variable", "Noto Sans Telugu Variable", "Noto Sans Kannada Variable", "Noto Sans Malayalam Variable", system-ui, sans-serif;
   letter-spacing: -0.006em;
   background: var(--hl-ground);
   background-attachment: fixed;
   min-height: 100vh;
+}
+
+html[data-ui="new"]:not([lang="en"]) body {
+  letter-spacing: normal;
 }
 
 /* Materials: glass for navigation and top layers, more opaque surfaces for data. */

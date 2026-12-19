@@ -1,4 +1,6 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { AlertTriangle, Plus, RefreshCw } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useDashboardSummary } from "../../hooks/useDashboardSummary";
@@ -13,20 +15,22 @@ import { PendingReportsTable } from "../../components/PendingReportsTable";
 import { CaseListTable } from "../../components/CaseListTable";
 import { FollowupTable } from "../../components/FollowupTable";
 
-function greeting(firstName?: string): string {
+function greeting(t: TFunction<"dashboard">, firstName?: string): string {
+  if (!firstName) return t("greeting.fallback");
   const hour = new Date().getHours();
-  const prefix = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  return firstName ? `${prefix}, ${firstName}` : "Dashboard";
+  const key = hour < 12 ? "greeting.morning" : hour < 17 ? "greeting.afternoon" : "greeting.evening";
+  return t(key, { name: firstName });
 }
 
 function Kpi({ label, value, unavailable, valueTestId }: { label: string; value: number | null | undefined; unavailable?: boolean; valueTestId?: string }) {
+  const { t } = useTranslation();
   return (
     <div className="surface kpi">
       <div className="k-l">{label}</div>
       <div className="k-v" data-testid={valueTestId}>{unavailable ? "—" : (value?.toLocaleString() ?? "—")}</div>
       {unavailable && (
         <div className="k-d warn-text" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <AlertTriangle className="ico" style={{ width: 14, height: 14 }} /> Unavailable
+          <AlertTriangle className="ico" style={{ width: 14, height: 14 }} /> {t("states.unavailable")}
         </div>
       )}
     </div>
@@ -35,6 +39,7 @@ function Kpi({ label, value, unavailable, valueTestId }: { label: string; value:
 
 /** New-view dashboard: the same figures, queues and charts as the classic page, with the mockup's header and KPI cards. */
 export default function NewDashboard() {
+  const { t } = useTranslation("dashboard");
   const { user } = useAuth();
   const navigate = useNavigate();
   const { data, isLoading, isError, refetch } = useDashboardSummary();
@@ -53,11 +58,11 @@ export default function NewDashboard() {
     <div className="hlx">
       <div className="page-head">
         <div>
-          <h1>{greeting(firstName)}</h1>
-          <p className="muted" style={{ marginTop: 6 }}>Here is your practice at a glance.</p>
+          <h1>{greeting(t, firstName)}</h1>
+          <p className="muted" style={{ marginTop: 6 }}>{t("subtitle")}</p>
         </div>
         <button className="btn btn-primary" type="button" onClick={() => navigate("/registration")}>
-          <Plus className="ico" /> New patient
+          <Plus className="ico" /> {t("new_patient")}
         </button>
       </div>
 
@@ -72,25 +77,25 @@ export default function NewDashboard() {
         </div>
       ) : isError ? (
         <div className="surface card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
-          <p className="err" style={{ margin: 0 }}>Unable to load dashboard data — try refreshing.</p>
+          <p className="err" style={{ margin: 0 }}>{t("load_failed")}</p>
           <button className="btn btn-primary" type="button" onClick={() => refetch()}>
-            <RefreshCw className="ico" /> Refresh dashboard
+            <RefreshCw className="ico" /> {t("refresh")}
           </button>
         </div>
       ) : (
         <div className="kpis" style={approved.data !== undefined ? { gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" } : undefined}>
-          <Kpi label="Active patients" value={data?.activePatients ?? 0} />
-          <Kpi label="Sessions this month" value={data?.sessionsThisMonth ?? 0} />
-          <Kpi label="Credits remaining" value={data?.creditsRemaining ?? null} unavailable={data?.creditServiceUnavailable === true} />
-          <Kpi label="PDFs this month" value={data?.pdfsGeneratedThisMonth ?? 0} />
-          {approved.data !== undefined && <Kpi label="Approved cases" value={approved.data} valueTestId="approved-cases-value" />}
+          <Kpi label={t("kpi.active_patients")} value={data?.activePatients ?? 0} />
+          <Kpi label={t("kpi.sessions_this_month")} value={data?.sessionsThisMonth ?? 0} />
+          <Kpi label={t("kpi.credits_remaining")} value={data?.creditsRemaining ?? null} unavailable={data?.creditServiceUnavailable === true} />
+          <Kpi label={t("kpi.pdfs_this_month")} value={data?.pdfsGeneratedThisMonth ?? 0} />
+          {approved.data !== undefined && <Kpi label={t("kpi.approved_cases")} value={approved.data} valueTestId="approved-cases-value" />}
         </div>
       )}
 
       <DateRangeFilter />
 
       <section>
-        <h3 className="ongr" style={{ margin: "4px 4px 12px" }}>Work queue</h3>
+        <h3 className="ongr" style={{ margin: "4px 4px 12px" }}>{t("sections.work_queue")}</h3>
         <div className="hl-2col">
           <CaseListTable healerId={healerId} />
           <PendingReportsTable healerId={healerId} />
@@ -101,7 +106,7 @@ export default function NewDashboard() {
       </section>
 
       <section key={`trends-${periodKey}`}>
-        <h3 className="ongr" style={{ margin: "4px 4px 12px" }}>Trends</h3>
+        <h3 className="ongr" style={{ margin: "4px 4px 12px" }}>{t("sections.trends")}</h3>
         <div className="hl-2col">
           <SessionTrendChart healerId={healerId} initialPeriod={initialPeriod} />
           <PatientGrowthChart healerId={healerId} initialPeriod={initialPeriod} />
@@ -109,7 +114,7 @@ export default function NewDashboard() {
       </section>
 
       <section key={`insights-${periodKey}`}>
-        <h3 className="ongr" style={{ margin: "4px 4px 12px" }}>Insights</h3>
+        <h3 className="ongr" style={{ margin: "4px 4px 12px" }}>{t("sections.insights")}</h3>
         <div className="hl-2col">
           <TopSymptomsList healerId={healerId} initialPeriod={initialPeriod} />
           <TopProtocolsList healerId={healerId} initialPeriod={initialPeriod} />
@@ -117,7 +122,7 @@ export default function NewDashboard() {
       </section>
 
       <section key={`credits-${periodKey}`}>
-        <h3 className="ongr" style={{ margin: "4px 4px 12px" }}>Credit usage</h3>
+        <h3 className="ongr" style={{ margin: "4px 4px 12px" }}>{t("sections.credit_usage")}</h3>
         <CreditUsageChart healerId={healerId} initialPeriod={initialPeriod} />
       </section>
     </div>
