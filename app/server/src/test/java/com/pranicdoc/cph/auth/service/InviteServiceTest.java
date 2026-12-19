@@ -28,6 +28,8 @@ import com.pranicdoc.cph.notification.channel.NotificationMessage;
 import com.pranicdoc.cph.notification.email.EmailTemplates;
 import com.pranicdoc.cph.notification.service.NotificationSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
@@ -94,6 +96,59 @@ class InviteServiceTest {
         // Delivery succeeds unless a test says otherwise (the invite reports emailSent from this).
         lenient().when(notificationSender.sendNow(any(NotificationMessage.class))).thenReturn(true);
         ReflectionTestUtils.setField(inviteService, "inviteExpiryHours", 72);
+        // The existing tests exercise signup as it works when it is open.
+        ReflectionTestUtils.setField(inviteService, "selfSignupEnabled", true);
+    }
+
+    // ─── self-signup switched off (invitation only) ─────────────
+
+    @Test
+    void requestSelfSignup_whenClosed_isRefusedAndTouchesNothing() {
+        ReflectionTestUtils.setField(inviteService, "selfSignupEnabled", false);
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> inviteService.requestSelfSignup("new@example.com"));
+
+        assertEquals(HttpStatus.FORBIDDEN, e.getStatusCode());
+        verify(healerRepository, never()).existsByEmail(any());
+        verify(inviteRepository, never()).save(any());
+        verify(notificationSender, never()).sendNow(any(NotificationMessage.class));
+    }
+
+    @Test
+    void acceptInvite_selfSignupLinkWhenClosed_isRefusedAndStaysUnconsumed() {
+        ReflectionTestUtils.setField(inviteService, "selfSignupEnabled", false);
+        String token = "old-self-signup-token";
+        HealerInviteLink invite = pendingInvite(token, UUID.randomUUID(), "late@example.com");
+        invite.setSource(HealerInviteLink.Source.SELF_SIGNUP);
+        when(inviteRepository.findByTokenAndStatusAndExpiresAtAfter(
+                eq(token), eq(HealerInviteLink.Status.PENDING), any())).thenReturn(Optional.of(invite));
+
+        assertThrows(TokenExpiredException.class, () -> inviteService.acceptInvite(token,
+                new AcceptInviteRequest("Late Healer", "password1", null), httpServletResponse));
+
+        verify(inviteRepository, never()).markAccepted(any(), any());
+        verify(healerRepository, never()).save(any());
+    }
+
+    @Test
+    void acceptInvite_adminInviteStillWorksWhenSelfSignupIsClosed() {
+        ReflectionTestUtils.setField(inviteService, "selfSignupEnabled", false);
+        String token = "admin-token";
+        UUID inviteId = UUID.randomUUID();
+        HealerInviteLink invite = pendingInvite(token, inviteId, "invited@example.com");
+        invite.setSource(HealerInviteLink.Source.ADMIN_INVITE);
+        when(inviteRepository.findByTokenAndStatusAndExpiresAtAfter(
+                eq(token), eq(HealerInviteLink.Status.PENDING), any())).thenReturn(Optional.of(invite));
+        when(inviteRepository.markAccepted(eq(inviteId), any())).thenReturn(1);
+
+        try {
+            inviteService.acceptInvite(token, new AcceptInviteRequest("Invited", "password1", null), httpServletResponse);
+        } catch (RuntimeException ignored) {
+            // The rest of the accept flow is covered elsewhere; only the gate matters here.
+        }
+
+        verify(inviteRepository).markAccepted(eq(inviteId), any());
     }
 
     // ─── createInvite ───────────────────────────────────────────

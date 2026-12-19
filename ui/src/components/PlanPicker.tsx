@@ -233,7 +233,7 @@ function CheckoutPlanPicker({
       {cards.length === 0 && (
         <p className="text-center text-text-light">
           {(packages ?? []).length === 0
-            ? "You are on our highest plan. Your plan stays active until it ends."
+            ? "No plans are available to you right now. If you have a plan, it stays active until it ends."
             : "No plans are sold on this billing period. Try the other one."}
         </p>
       )}

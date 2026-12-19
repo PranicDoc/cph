@@ -34,7 +34,7 @@ export default function SignInScreen() {
      
       footer={
         <>
-          New healer? <TextLink to="/signup" weight="semibold">Create an account</TextLink>
+          New healers join by invitation. Use the link in your invitation email.
         </>
       }
     >

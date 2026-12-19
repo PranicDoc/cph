@@ -51,7 +51,8 @@ const router = createBrowserRouter(
         />
         <Route path="/feedback" Component={RevampScreens.PatientFeedback} />
         <Route path="/accept-invite" Component={RevampScreens.AcceptInvite} />
-        <Route path="/signup" Component={RevampScreens.Signup} />
+        {/* Healers join by invitation only for now; reopening signup means restoring this route and SELF_SIGNUP_ENABLED=true. */}
+        <Route path="/signup" element={<Navigate to="/login" replace />} />
         <Route path="/forgot-password" Component={RevampScreens.ForgotPassword} />
         <Route path="/reset-password" Component={RevampScreens.ResetPassword} />
       </Route>

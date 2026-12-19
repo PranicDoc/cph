@@ -99,7 +99,7 @@ export function LegacyPlanPicker({
                 </div>
               )}
               {sortedPkgs.length === 0 && (
-                <p className="muted" style={{ textAlign: "center" }}>You are on our highest plan. Your plan stays active until it ends.</p>
+                <p className="muted" style={{ textAlign: "center" }}>No plans are available to you right now. If you have a plan, it stays active until it ends.</p>
               )}
               <div className="plans">
                 {sortedPkgs.map((pkg) => {
@@ -193,7 +193,7 @@ export function LegacyPlanPicker({
 
       {sorted.length === 0 && (
         <p className="text-center text-text-light">
-          You are on our highest plan. Your plan stays active until it ends.
+          No plans are available to you right now. If you have a plan, it stays active until it ends.
         </p>
       )}
 
