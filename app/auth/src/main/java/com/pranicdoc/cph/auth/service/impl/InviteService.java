@@ -23,11 +23,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -60,6 +62,10 @@ public class InviteService {
 
     @Value("${app.invite.token-expiry-hours:72}")
     private int inviteExpiryHours;
+
+    /** Off: healers join only by an admin invitation. Self-signup requests and self-signup tokens are refused. */
+    @Value("${app.self-signup.enabled:false}")
+    private boolean selfSignupEnabled;
 
     /**
      * Fail startup rather than silently ship broken invite emails. `@Value` alone
@@ -165,6 +171,9 @@ public class InviteService {
      */
     @Auditable(action = "REQUEST_SELF_SIGNUP")
     public ApiResponse<String> requestSelfSignup(String email) {
+        if (!selfSignupEnabled) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Registration is by invitation only");
+        }
         ApiResponse<String> genericResponse = new ApiResponse<>(true, SELF_SIGNUP_GENERIC_MESSAGE, null);
 
         if (healerRepository.existsByEmail(email)) {
@@ -263,6 +272,11 @@ public class InviteService {
         HealerInviteLink invite = inviteRepository
                 .findByTokenAndStatusAndExpiresAtAfter(token, HealerInviteLink.Status.PENDING, Instant.now())
                 .orElseThrow(() -> new TokenExpiredException("This invite link is invalid, expired, or already used."));
+
+        // A self-signup link sent while signup was open stays unusable (and unconsumed) while it is closed.
+        if (invite.getSource() == HealerInviteLink.Source.SELF_SIGNUP && !selfSignupEnabled) {
+            throw new TokenExpiredException("This invite link is invalid, expired, or already used.");
+        }
 
         // Conditional flip BEFORE healer creation, inside the same @Transactional —
         // a concurrent accept that already won the race returns 0 rows here (T-22-04/05).
