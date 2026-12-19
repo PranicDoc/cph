@@ -79,13 +79,7 @@ export default function Login() {
         </h2>
 
         <p className="mt-2 text-center text-sm text-text-light">
-          Or{" "}
-          <Link
-            to="/signup"
-            className="font-medium text-primary hover:text-primary-dark"
-          >
-            create a new account
-          </Link>
+          New healers join by invitation. Use the link in your invitation email.
         </p>
       </div>
       )}
@@ -169,10 +163,7 @@ export default function Login() {
           </form>
           {isNewView && (
             <p className="mt-6 text-center text-sm text-text-light">
-              New healer?{" "}
-              <Link to="/signup" className="font-semibold text-primary">
-                Create an account
-              </Link>
+              New healers join by invitation. Use the link in your invitation email.
             </p>
           )}
         </div>
