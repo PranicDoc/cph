@@ -197,13 +197,13 @@ class RbacMethodSecuritySliceContractTest {
         mockMvc.perform(get("/api/admin/roles").cookie(accessCookie()))
                 .andExpect(status().isForbidden());
 
-        // Direct proof the @rbacAuthz bean method executed: a slice that ignores
-        // @PreAuthorize never reaches this call.
-        verify(lookupService).hasPermission(any(), eq(Resource.ROLES), eq(Operation.READ));
+        // Admin APIs are SUPADM-only: the filter chain refuses this before @PreAuthorize runs.
+        // MasterDataControllerAuthorizationTest still proves @PreAuthorize is evaluated in a slice.
+        verifyNoInteractions(lookupService);
     }
 
     @Test
-    void sliceEvaluatesPreAuthorize_grantPresent_isNotForbidden() throws Exception {
+    void grantPresent_nonSupadmIsStillForbidden() throws Exception {
         authenticateAs("HEALER");
         when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
         when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
@@ -211,11 +211,9 @@ class RbacMethodSecuritySliceContractTest {
                 .thenReturn(true);
         when(rbacRoleService.list(any(), any())).thenReturn(emptyPage());
 
-        // Anti-vacuous half: identical request to the deny test, only the grant
-        // boolean changed. A 200 here proves the deny test's 403 came from the
-        // grant decision, not a slice misconfiguration (missing bean, 401, 404).
+        // A role grant no longer opens an admin API: only SUPADM gets through (SecurityConfig).
         mockMvc.perform(get("/api/admin/roles").cookie(accessCookie()))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden());
     }
 
     @Test

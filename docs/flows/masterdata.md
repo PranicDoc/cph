@@ -2,10 +2,11 @@
 
 ## Trigger
 
-- A healer or admin reads or edits the chakra, colour and protocol catalogs and protocol-colour mappings
-  (`/api/v1/masterdata/...`, gated by `MASTER_DATA_CHAKRAS`, `MASTER_DATA_COLORS`, `MASTER_DATA_PROTOCOLS`).
-- A user with `MASTER_DATA_PROTOCOLS:IMPORT` uploads a protocol xlsx (`POST /api/v1/masterdata/protocols/import`)
-  and polls `/protocols/import-jobs`.
+- A healer or the super admin reads or edits the chakra, colour and protocol catalogs and protocol-colour mappings
+  on the healer app's Master data page (`/master-data`; `/api/v1/masterdata/...`, gated by `MASTER_DATA_CHAKRAS`,
+  `MASTER_DATA_COLORS`, `MASTER_DATA_PROTOCOLS`). The admin app no longer has a Master data screen.
+- The super admin uploads a protocol xlsx (`POST /api/v1/masterdata/protocols/import`) and polls
+  `/protocols/import-jobs`. Both are SUPADM-only in `SecurityConfig`, whatever `MASTER_DATA_PROTOCOLS:IMPORT` a role grants.
 - A protocol is edited, which queues an update of every open case that uses it. The protocol-sync sweeper runs hourly
   or from `POST /api/v1/internal/protocol-sync/sweep`.
 - A super admin wipes master data (`DELETE /api/v1/masterdata/wipe?type=...`).
@@ -16,11 +17,11 @@ Catalog reads and edits:
 
 1. Catalog rows are either shared system rows (`healer_id` null) or a healer's own rows; reads return the shared rows
    plus the caller's own (`app/masterdata/src/main/java/com/pranicdoc/cph/masterdata/service/MasterDataService.java#getAllProtocols`).
-2. New rows belong to the caller. Editing a system row needs SUPADM or a short "unlock shared entries" window:
-   `POST /api/v1/masterdata/{chakras|colors|protocols}/elevation` re-checks the password and opens it for
-   `app.masterdata.elevation-minutes` (default 15)
-   (`app/rbac/src/main/java/com/pranicdoc/cph/masterdata/service/MasterDataElevationService.java#elevate`).
-   Deleting a system row is SUPADM-only.
+2. New rows belong to the caller (a healer's rows carry their healer id; the super admin's are system rows), so a
+   healer's edits never change the shared rows. Editing or deleting a system row is SUPADM-only. The old
+   "unlock shared entries" (`POST /api/v1/masterdata/{chakras|colors|protocols}/elevation`) is SUPADM-only in
+   `SecurityConfig` and no longer opens system rows to anyone else
+   (`app/masterdata/src/main/java/com/pranicdoc/cph/masterdata/controller/MasterDataController.java#mayEditSystemRows`).
 3. Protocol edit: `MasterDataService.updateProtocol` saves the row and calls `ProtocolSyncService.enqueue` in the same
    transaction (`app/masterdata/src/main/java/com/pranicdoc/cph/masterdata/service/MasterDataService.java#updateProtocol`).
 
@@ -67,7 +68,8 @@ Wipe:
 - healing: `ProtocolSyncService`, `ProtocolSyncSweeper`, `ProtocolSyncSweepScheduler`,
   `InternalProtocolSyncController`, `ProtocolSelectionResolver`.
 - notification: `NotificationSender` (dead-letter alert email).
-- ui: `ui/src/pages/admin/MasterDataPage.tsx`, `ui/src/hooks/admin/useMasterData.ts`.
+- ui: `ui/src/pages/admin/MasterDataPage.tsx` (classic) and `ui/src/ui-new/screens/admin/MasterDataScreen.tsx`,
+  served at `/master-data` in the healer app; `ui/src/hooks/admin/useMasterData.ts`.
 
 ## Data
 
@@ -80,8 +82,8 @@ Wipe:
 
 ## Failure paths
 
-- Editing a system row without SUPADM or an open unlock window: 403 "Unlock shared entries to edit a system
-  protocol". Deleting one without SUPADM: 403.
+- Editing a system row without SUPADM: 403 "Unlock shared entries to edit a system protocol". Deleting one
+  without SUPADM: 403.
 - Unreadable upload: 400 before a job is created. A parse or database error during import: job FAILED with the
   message; bad rows are listed in the job's errors and skipped.
 - Instance restart during import: the job stays QUEUED/PROCESSING **[inferred: no sweeper re-runs import jobs]**.

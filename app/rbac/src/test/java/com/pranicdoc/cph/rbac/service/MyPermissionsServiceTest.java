@@ -13,8 +13,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.pranicdoc.cph.masterdata.service.MasterDataElevationService;
-import java.time.Instant;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Map;
@@ -30,7 +28,6 @@ class MyPermissionsServiceTest {
     @Mock private RbacAuthz rbacAuthz;
     @Mock private SecurityContextUtil securityContextUtil;
     @Mock private RolePermissionLookupService lookupService;
-    @Mock private MasterDataElevationService elevationService;
     @Mock private FeatureFlags featureFlags;
     @Mock private ReviewerAssignmentRepository assignments;
     @InjectMocks private MyPermissionsService service;
@@ -130,14 +127,18 @@ class MyPermissionsServiceTest {
     }
 
     @Test
-    void anActiveUnlockOfSharedEntriesIsReported() {
+    void importAndUnlockAreNeverReportedToANonSupadm() {
         UUID healerId = UUID.randomUUID();
-        Instant until = Instant.parse("2026-10-25T12:15:00Z");
         when(rbacAuthz.isSuperAdmin()).thenReturn(false);
         when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
-        when(lookupService.effectiveGrants(healerId)).thenReturn(Map.of());
-        when(elevationService.activeFor(healerId)).thenReturn(Map.of("MASTER_DATA_CHAKRAS", until));
+        when(lookupService.effectiveGrants(healerId)).thenReturn(Map.of(
+                Resource.MASTER_DATA_PROTOCOLS, EnumSet.of(Operation.READ, Operation.IMPORT, Operation.ELEVATE),
+                Resource.MASTER_DATA_CHAKRAS, EnumSet.of(Operation.ELEVATE)));
 
-        assertThat(service.current().elevations()).containsEntry("MASTER_DATA_CHAKRAS", until);
+        MyPermissionsResponse me = service.current();
+
+        assertThat(me.grants().get("MASTER_DATA_PROTOCOLS")).containsExactly("READ");
+        assertThat(me.grants()).doesNotContainKey("MASTER_DATA_CHAKRAS");
+        assertThat(me.elevations()).isEmpty();
     }
 }
