@@ -74,9 +74,10 @@ class ExposedSurfaceHttpTest {
     }
 
     private MockHttpServletResponse importFrom(String origin) throws Exception {
+        // Bulk import is SUPADM-only, so the caller signs in as the super admin.
         var request = MockMvcRequestBuilders.multipart("/api/v1/masterdata/protocols/import")
                 .file(new MockMultipartFile("file", "p.csv", "text/csv", "name\nx".getBytes()))
-                .cookie(login(healer, "HEALER"));
+                .cookie(login(healer, "SUPADM"));
         if (origin != null) {
             request.header("Origin", origin);
         }

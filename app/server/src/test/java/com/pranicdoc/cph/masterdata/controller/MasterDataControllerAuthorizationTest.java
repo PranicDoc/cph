@@ -490,10 +490,10 @@ class MasterDataControllerAuthorizationTest {
                 .andExpect(status().isForbidden());
     }
 
-    // ─── Unlock shared entries: a non-SUPADM may edit system rows while unlocked, never delete ──
+    // ─── Shared (system) rows are SUPADM-only: no "unlock shared entries" for anyone else ──
 
     @Test
-    void whileUnlocked_aNonSupadmMayEditSystemChakras_butNotDeleteThem() throws Exception {
+    void anOldUnlockNoLongerLetsANonSupadmEditSystemChakras() throws Exception {
         authenticateAs("HEALER");
         when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
         when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
@@ -511,16 +511,16 @@ class MasterDataControllerAuthorizationTest {
         mockMvc.perform(delete(BASE + "/chakras/" + ROW_ID).cookie(accessCookie()))
                 .andExpect(status().is(not(403)));
 
-        verify(masterDataService).updateChakra(eq(ROW_ID), any(), eq(true));
+        verify(masterDataService).updateChakra(eq(ROW_ID), any(), eq(false));
         verify(masterDataService).deleteChakra(ROW_ID, false);
     }
 
     @Test
-    void unlockingNeedsTheElevatePermission() throws Exception {
+    void unlockingIsSupadmOnlyEvenWithTheElevatePermission() throws Exception {
         authenticateAs("HEALER");
         when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
         when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
-        when(lookupService.hasPermission(any(), eq(Resource.MASTER_DATA_CHAKRAS), eq(Operation.UPDATE))).thenReturn(true);
+        when(lookupService.hasPermission(any(), any(), any())).thenReturn(true);
 
         mockMvc.perform(post(BASE + "/chakras/elevation")
                         .cookie(accessCookie())
@@ -528,6 +528,18 @@ class MasterDataControllerAuthorizationTest {
                         .content("{\"password\":\"secret\"}"))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(elevationService);
+    }
+
+    @Test
+    void protocolImportIsSupadmOnlyEvenWithTheImportPermission() throws Exception {
+        authenticateAs("HEALER");
+        when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(lookupService.hasPermission(any(), any(), any())).thenReturn(true);
+
+        mockMvc.perform(get(BASE + "/protocols/import-jobs").cookie(accessCookie()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(protocolImportJobService);
     }
 
     // ─── Test D — bulk-wipe endpoint is unconditionally SUPADM-only ──────────
@@ -571,15 +583,11 @@ class MasterDataControllerAuthorizationTest {
         when(lookupService.hasPermission(any(), eq(Resource.MASTER_DATA_PROTOCOLS), eq(Operation.DELETE)))
                 .thenReturn(true);
 
+        // The wipe is SUPADM-only at the filter chain too, so the service is never even reached.
         mockMvc.perform(delete(BASE + "/wipe?type=ALL").cookie(accessCookie()))
-                .andExpect(status().is(not(403)));
+                .andExpect(status().isForbidden());
 
-        var captor = forClass(Boolean.class);
-        verify(masterDataService).wipeMasterData(eq(MasterDataType.ALL), captor.capture());
-        assertThat(captor.getValue())
-                .as("a non-SUPADM caller holding every GRANTABLE MASTER_DATA_PROTOCOLS verb must still "
-                        + "never receive the wipe authorization")
-                .isFalse();
+        verifyNoInteractions(masterDataService);
     }
 
     @Test

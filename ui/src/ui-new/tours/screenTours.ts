@@ -283,8 +283,8 @@ export const ADMIN_TOURS: TourDef[] = [
     id: "admin-master-data",
     version: 1,
     title: "Master data",
-    area: "admin",
-    paths: ["/admin/master-data"],
+    area: "healer",
+    paths: ["/master-data"],
     steps: [
       page("Master data", "Colours, chakras and protocols used in every case."),
       { target: "filters", title: "Choose a list", body: "Switch between colours, chakras and protocols." },

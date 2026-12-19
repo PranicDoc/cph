@@ -358,7 +358,7 @@ class FilterChainHealerControllerAuthorizationTest {
     // ─── (b)/(c) granted vs ungranted on DELETE — differ ONLY in the boolean ──
 
     @Test
-    void grantedCaller_reachesRemove() throws Exception {
+    void grantedNonSupadm_isStillForbiddenFromRemove() throws Exception {
         authenticateAs("HEALER");
         when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
         when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
@@ -366,7 +366,7 @@ class FilterChainHealerControllerAuthorizationTest {
                 .thenReturn(true);
 
         mockMvc.perform(delete(BASE + "/" + ROW_ID).cookie(accessCookie()))
-                .andExpect(status().is(not(403)));
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -380,8 +380,8 @@ class FilterChainHealerControllerAuthorizationTest {
         mockMvc.perform(delete(BASE + "/" + ROW_ID).cookie(accessCookie()))
                 .andExpect(status().isForbidden());
 
-        // Direct proof the @rbacAuthz bean method executed.
-        verify(lookupService).hasPermission(any(), eq(Resource.ACCOUNTS), eq(Operation.DELETE));
+        // Refused by the filter chain (admin APIs are SUPADM-only) before any grant lookup.
+        verifyNoInteractions(lookupService);
     }
 
     // ─── (d) verb isolation — a READ grant does not unlock DELETE ─────────
@@ -400,8 +400,8 @@ class FilterChainHealerControllerAuthorizationTest {
         mockMvc.perform(delete(BASE + "/" + ROW_ID).cookie(accessCookie()))
                 .andExpect(status().isForbidden());
 
-        // GET allowed — same caller, same grant map.
+        // GET refused too: healer accounts are SUPADM-only, whatever the grant.
         mockMvc.perform(get(BASE).cookie(accessCookie()))
-                .andExpect(status().is(not(403)));
+                .andExpect(status().isForbidden());
     }
 }

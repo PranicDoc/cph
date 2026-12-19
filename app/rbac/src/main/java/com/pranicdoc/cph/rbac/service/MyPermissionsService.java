@@ -2,7 +2,6 @@ package com.pranicdoc.cph.rbac.service;
 
 import com.pranicdoc.cph.common.feature.FeatureFlags;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
-import com.pranicdoc.cph.masterdata.service.MasterDataElevationService;
 import com.pranicdoc.cph.rbac.RbacAuthz;
 import com.pranicdoc.cph.rbac.dto.MyPermissionsResponse;
 import com.pranicdoc.cph.rbac.model.Operation;
@@ -16,6 +15,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -38,10 +38,15 @@ public class MyPermissionsService {
      */
     private static final Map<String, List<String>> ALL_GRANTS = allGrants();
 
+    private static final List<Resource> MASTER_DATA = List.of(
+            Resource.MASTER_DATA_CHAKRAS, Resource.MASTER_DATA_COLORS, Resource.MASTER_DATA_PROTOCOLS);
+
+    /** Master-data verbs only the super admin may use; see SecurityConfig. */
+    private static final Set<String> SUPADM_ONLY_VERBS = Set.of(Operation.IMPORT.name(), Operation.ELEVATE.name());
+
     private final RbacAuthz rbacAuthz;
     private final SecurityContextUtil securityContextUtil;
     private final RolePermissionLookupService lookupService;
-    private final MasterDataElevationService elevationService;
     private final FeatureFlags featureFlags;
     private final ReviewerAssignmentRepository assignments;
 
@@ -57,7 +62,15 @@ public class MyPermissionsService {
         if (assignments.existsByReviewerId(healerId)) {
             grants.merge(Resource.CASE.name(), names(List.of(Operation.REVIEW)), MyPermissionsService::union);
         }
-        return new MyPermissionsResponse(grants, elevationService.activeFor(healerId),
+        // Bulk import and "unlock shared entries" are SUPADM-only on the server (SecurityConfig),
+        // whatever a role grants, so they are not reported to anyone else either.
+        for (Resource resource : MASTER_DATA) {
+            grants.computeIfPresent(resource.name(), (name, verbs) -> {
+                List<String> kept = verbs.stream().filter(v -> !SUPADM_ONLY_VERBS.contains(v)).toList();
+                return kept.isEmpty() ? null : kept;
+            });
+        }
+        return new MyPermissionsResponse(grants, Map.of(),
                 featureFlags.caseReviewEnabled(), featureFlags.razorpayCheckoutEnabled(),
                 featureFlags.autoRenewEnabled());
     }

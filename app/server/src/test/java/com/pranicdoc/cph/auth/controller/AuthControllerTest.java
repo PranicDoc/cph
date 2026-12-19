@@ -32,6 +32,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AuthController.class)
@@ -84,9 +85,14 @@ class AuthControllerTest {
 
     /** Makes the JWT filter accept {@link #accessCookie()} as a signed-in healer. */
     private void signIn() throws Exception {
+        signInAs("HEALER");
+    }
+
+    /** Makes the JWT filter accept {@link #accessCookie()} as a signed-in account with this role. */
+    private void signInAs(String role) throws Exception {
         Claims claims = mock(Claims.class);
         when(claims.getSubject()).thenReturn(UUID.randomUUID().toString());
-        when(claims.get("role", String.class)).thenReturn("HEALER");
+        when(claims.get("role", String.class)).thenReturn(role);
         when(jwtService.isTokenValid(ACCESS_TOKEN)).thenReturn(true);
         when(jwtService.extractTokenType(ACCESS_TOKEN)).thenReturn("ACCESS");
         when(jwtService.parseToken(ACCESS_TOKEN)).thenReturn(claims);
@@ -104,6 +110,24 @@ class AuthControllerTest {
         when(jwtService.parseToken(ACCESS_TOKEN)).thenReturn(claims);
         when(healerCacheService.isActive(any())).thenReturn(true);
         when(tenantInterceptor.preHandle(any(), any(), any())).thenReturn(true);
+    }
+
+    @Test
+    void me_healer_hasNoAdminAccess() throws Exception {
+        signIn();
+        mockMvc.perform(get("/api/v1/auth/me").cookie(accessCookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("HEALER"))
+                .andExpect(jsonPath("$.adminAccess").value(false));
+    }
+
+    @Test
+    void me_superAdmin_hasAdminAccess() throws Exception {
+        signInAs("SUPADM");
+        mockMvc.perform(get("/api/v1/auth/me").cookie(accessCookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("SUPADM"))
+                .andExpect(jsonPath("$.adminAccess").value(true));
     }
 
     @Test

@@ -424,7 +424,7 @@ class FilterChainAdminInviteControllerAuthorizationTest {
     // ─── (b)/(c) granted vs ungranted on revoke — differ ONLY in the boolean ──
 
     @Test
-    void grantedCaller_reachesRevoke() throws Exception {
+    void grantedNonSupadm_isStillForbiddenFromRevoke() throws Exception {
         authenticateAs("HEALER");
         when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
         when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
@@ -433,7 +433,8 @@ class FilterChainAdminInviteControllerAuthorizationTest {
                 .thenReturn(true);
 
         mockMvc.perform(post(BASE + "/" + INVITE_ID + "/revoke").cookie(accessCookie()))
-                .andExpect(status().is(not(403)));
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(inviteService);
     }
 
     @Test
@@ -447,7 +448,8 @@ class FilterChainAdminInviteControllerAuthorizationTest {
         mockMvc.perform(post(BASE + "/" + INVITE_ID + "/revoke").cookie(accessCookie()))
                 .andExpect(status().isForbidden());
 
-        verify(lookupService).hasPermission(any(), eq(Resource.HEALER_REG), eq(Operation.UPDATE));
+        // Refused by the filter chain (admin APIs are SUPADM-only) before any grant lookup.
+        verifyNoInteractions(lookupService);
     }
 
     // Phase 41 deleted the former layered-guard test here: the request body can no longer

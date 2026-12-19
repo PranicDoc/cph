@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { Activity } from "lucide-react";
 import { useMyPermissions } from "../../hooks/useMyPermissions";
+import { useAdminAccess } from "../../hooks/useAdminAccess";
 import { adminNavItems } from "../../config/adminNavItems";
 import { adminItemForPath, canSeeNavItem, firstAdminPath } from "../../lib/adminAccess";
 
@@ -17,17 +18,20 @@ function Loading() {
 }
 
 /**
- * Gate for "/admin": opened by RBAC permissions, not by the user's role. Each screen needs
- * READ on one of its resources (see adminNavItems); "/admin" itself opens the first screen
- * the user can use. The server checks every request on its own.
+ * Gate for "/admin": only for the super admin, by /auth/me's `adminAccess`. Anyone else is sent
+ * home, as if there were no admin app. Inside it each screen still needs its permission (see
+ * adminNavItems); "/admin" itself opens the first screen. The server checks every request on its own.
  */
 export default function AdminRoute() {
   const { isAuthenticated, isLoading } = useAuth();
   const { data: permissions, isLoading: permissionsLoading, isError } = useMyPermissions();
+  const { adminAccess, isLoading: accessLoading } = useAdminAccess();
   const { pathname } = useLocation();
 
   if (isLoading) return <Loading />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (accessLoading) return <Loading />;
+  if (!adminAccess) return <Navigate to="/" replace />;
   if (permissionsLoading) return <Loading />;
   if (isError) return <Navigate to="/forbidden" replace />;
 

@@ -4,7 +4,6 @@ import com.pranicdoc.cph.common.dto.ApiResponse;
 import com.pranicdoc.cph.common.dto.PageResponse;
 import com.pranicdoc.cph.common.enums.MasterDataType;
 import com.pranicdoc.cph.common.enums.ProtocolType;
-import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.masterdata.dto.ChakraRequest;
 import com.pranicdoc.cph.masterdata.dto.ElevationRequest;
 import com.pranicdoc.cph.masterdata.dto.ElevationResponse;
@@ -72,7 +71,6 @@ public class MasterDataController {
     private final ProtocolImportJobService protocolImportJobService;
     private final RbacAuthz rbacAuthz;
     private final MasterDataElevationService elevationService;
-    private final SecurityContextUtil securityContextUtil;
 
     @GetMapping("/chakras")
     @PreAuthorize("@rbacAuthz.hasPermission('MASTER_DATA_CHAKRAS','READ')")
@@ -389,9 +387,12 @@ public class MasterDataController {
         return ResponseEntity.ok(new ApiResponse<>(true, "Shared entries unlocked", unlocked));
     }
 
-    /** SUPADM always; anyone else while their unlock of this type is active. */
+    /**
+     * Shared (system) rows are changed by the super admin only. A healer's edits are saved as
+     * their own rows (healer id set) and never touch the shared ones; "unlock shared entries" is
+     * SUPADM-only too (SecurityConfig), so an old unlock window no longer opens them either.
+     */
     private boolean mayEditSystemRows(Resource resource) {
-        return rbacAuthz.hasPermission(resource.name(), "ADMIN")
-                || elevationService.isActive(securityContextUtil.getCurrentHealerIdOrNull(), resource);
+        return rbacAuthz.hasPermission(resource.name(), "ADMIN");
     }
 }

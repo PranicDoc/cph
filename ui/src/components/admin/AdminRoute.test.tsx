@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
-const { mockUseAuth, mockUseMyPermissions } = vi.hoisted(() => ({
+const { mockUseAuth, mockUseMyPermissions, mockUseAdminAccess } = vi.hoisted(() => ({
   mockUseAuth: vi.fn(),
   mockUseMyPermissions: vi.fn(),
+  mockUseAdminAccess: vi.fn(),
 }));
 vi.mock("../../context/AuthContext", () => ({ useAuth: () => mockUseAuth() }));
 vi.mock("../../hooks/useMyPermissions", () => ({ useMyPermissions: () => mockUseMyPermissions() }));
+vi.mock("../../hooks/useAdminAccess", () => ({ useAdminAccess: () => mockUseAdminAccess() }));
 
 import AdminRoute from "./AdminRoute";
 
@@ -15,52 +17,52 @@ function at(path: string) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
+        <Route path="/" element={<p>healer home</p>} />
         <Route path="/forbidden" element={<p>forbidden</p>} />
         <Route path="/login" element={<p>login</p>} />
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<p>admin index</p>} />
           <Route path="/admin/accounts" element={<p>accounts</p>} />
-          <Route path="/admin/master-data" element={<p>master data</p>} />
+          <Route path="/admin/packages" element={<p>packages</p>} />
         </Route>
       </Routes>
     </MemoryRouter>
   );
 }
 
-const seeder = { grants: { MASTER_DATA_PROTOCOLS: ["READ", "CREATE"] } };
+const everyAdminGrant = { CREDIT_ACCOUNTS: ["READ", "CREATE", "ADMIN"], GLOBAL_CONFIG: ["READ"], PACKAGES: ["READ"], HEALER_REG: ["READ"], LEGAL_DOCUMENTS: ["READ"], ROLES: ["READ"] };
 
-describe("AdminRoute, opened by permissions", () => {
+describe("AdminRoute, super admin only", () => {
   beforeEach(() => {
     mockUseAuth.mockReturnValue({ isAuthenticated: true, isLoading: false, user: { id: "1", role: "HEALER" } });
+    mockUseAdminAccess.mockReturnValue({ adminAccess: false, isLoading: false, isError: false });
   });
 
-  it("lets a healer with master data grants into master data", () => {
-    mockUseMyPermissions.mockReturnValue({ data: seeder, isLoading: false, isError: false });
-    at("/admin/master-data");
-    expect(screen.getByText("master data")).toBeInTheDocument();
+  it("sends a healer home, even one whose roles grant admin resources", () => {
+    mockUseAdminAccess.mockReturnValue({ adminAccess: false, isLoading: false, isError: false });
+    mockUseMyPermissions.mockReturnValue({ data: { grants: everyAdminGrant }, isLoading: false, isError: false });
+    at("/admin/packages");
+    expect(screen.getByText("healer home")).toBeInTheDocument();
   });
 
-  it("refuses a screen the grants do not cover", () => {
-    mockUseMyPermissions.mockReturnValue({ data: seeder, isLoading: false, isError: false });
-    at("/admin/accounts");
-    expect(screen.getByText("forbidden")).toBeInTheDocument();
-  });
-
-  it("opens the first allowed screen from /admin", () => {
-    mockUseMyPermissions.mockReturnValue({ data: seeder, isLoading: false, isError: false });
+  it("sends a healer home from /admin itself", () => {
+    mockUseAdminAccess.mockReturnValue({ adminAccess: false, isLoading: false, isError: false });
+    mockUseMyPermissions.mockReturnValue({ data: { grants: { MASTER_DATA_PROTOCOLS: ["READ"] } }, isLoading: false, isError: false });
     at("/admin");
-    expect(screen.getByText("master data")).toBeInTheDocument();
+    expect(screen.getByText("healer home")).toBeInTheDocument();
   });
 
-  it("refuses the admin area to a user with no admin permission", () => {
-    mockUseMyPermissions.mockReturnValue({ data: { grants: { PATIENT: ["READ"] } }, isLoading: false, isError: false });
-    at("/admin/master-data");
-    expect(screen.getByText("forbidden")).toBeInTheDocument();
+  it("lets the super admin in", () => {
+    mockUseAdminAccess.mockReturnValue({ adminAccess: true, isLoading: false, isError: false });
+    mockUseMyPermissions.mockReturnValue({ data: { grants: everyAdminGrant, superAdmin: true }, isLoading: false, isError: false });
+    at("/admin/packages");
+    expect(screen.getByText("packages")).toBeInTheDocument();
   });
 
-  it("lets a user holding every admin grant in everywhere", () => {
-    mockUseMyPermissions.mockReturnValue({ data: { grants: { CREDIT_ACCOUNTS: ["READ", "CREATE", "ADMIN"], GLOBAL_CONFIG: ["READ"], PACKAGES: ["READ"], MASTER_DATA_COLORS: ["READ"], HEALER_REG: ["READ"], LEGAL_DOCUMENTS: ["READ"], ROLES: ["READ"] } }, isLoading: false, isError: false });
-    at("/admin/accounts");
+  it("opens the first screen from /admin for the super admin", () => {
+    mockUseAdminAccess.mockReturnValue({ adminAccess: true, isLoading: false, isError: false });
+    mockUseMyPermissions.mockReturnValue({ data: { grants: everyAdminGrant, superAdmin: true }, isLoading: false, isError: false });
+    at("/admin");
     expect(screen.getByText("accounts")).toBeInTheDocument();
   });
 

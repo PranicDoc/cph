@@ -434,7 +434,7 @@ class FilterChainAdminCreditControllerAuthorizationTest {
     // ─── (b)/(c) granted vs ungranted — differ ONLY in the lookup boolean ──
 
     @Test
-    void grantedCaller_reachesListAccounts() throws Exception {
+    void grantedNonSupadm_isStillForbiddenFromListAccounts() throws Exception {
         authenticateAs("HEALER");
         when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
         when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
@@ -442,7 +442,7 @@ class FilterChainAdminCreditControllerAuthorizationTest {
                 .thenReturn(true);
 
         mockMvc.perform(get("/api/admin/credit/accounts").cookie(accessCookie()))
-                .andExpect(status().is(not(403)));
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -456,8 +456,8 @@ class FilterChainAdminCreditControllerAuthorizationTest {
         mockMvc.perform(get("/api/admin/credit/accounts").cookie(accessCookie()))
                 .andExpect(status().isForbidden());
 
-        // Direct proof the @rbacAuthz bean method executed.
-        verify(lookupService).hasPermission(any(), eq(Resource.CREDIT_ACCOUNTS), eq(Operation.ADMIN));
+        // Refused by the filter chain (admin APIs are SUPADM-only) before any grant lookup.
+        verifyNoInteractions(lookupService);
     }
 
     @Test
