@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { DayPicker } from "react-day-picker";
+import { useTranslation } from "react-i18next";
+import { useDateLocale } from "../i18n/dates";
 import type { DateRange } from "react-day-picker";
 import { cn } from "../lib/utils";
 import { Button } from "@/components/ui/button";
@@ -11,6 +13,8 @@ interface ChartPeriodPickerProps {
 }
 
 export function ChartPeriodPicker({ value, onChange }: ChartPeriodPickerProps) {
+  const { t } = useTranslation();
+  const locale = useDateLocale();
   const [showPicker, setShowPicker] = useState(false);
   const [customRange, setCustomRange] = useState<DateRange | undefined>();
   const popupRef = useRef<HTMLDivElement>(null);
@@ -69,7 +73,7 @@ export function ChartPeriodPicker({ value, onChange }: ChartPeriodPickerProps) {
           onClick={() => onChange({ period: preset })}
           className={pillClass(value.period === preset)}
         >
-          {preset}
+          {t(`period.${preset}`)}
         </Button>
       ))}
 
@@ -79,13 +83,14 @@ export function ChartPeriodPicker({ value, onChange }: ChartPeriodPickerProps) {
           onClick={() => setShowPicker(!showPicker)}
           className={pillClass(value.period === "custom")}
         >
-          Custom
+          {t("period.custom")}
         </Button>
 
         {showPicker && (
           <div className="absolute top-full right-0 mt-2 z-50 bg-card rounded-2xl shadow-xl border border-border p-4 min-w-max">
             <DayPicker
               mode="range"
+              locale={locale}
               selected={customRange}
               onSelect={setCustomRange}
             />
@@ -96,14 +101,14 @@ export function ChartPeriodPicker({ value, onChange }: ChartPeriodPickerProps) {
                 className="h-auto p-0 text-xs font-normal text-text-light hover:text-text hover:bg-transparent"
                 onClick={() => setShowPicker(false)}
               >
-                Cancel
+                {t("actions.cancel")}
               </Button>
               <Button
                 onClick={applyRange}
                 disabled={!customRange?.from || !customRange?.to}
                 className="h-auto px-4 py-2 text-xs font-semibold"
               >
-                Apply range
+                {t("actions.apply_range")}
               </Button>
             </div>
           </div>

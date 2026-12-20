@@ -1,3 +1,4 @@
+import { usePhrase } from "@/i18n/phrases";
 const BANDS = [
   { max: 0, label: "None", tone: "ok" },
   { max: 3, label: "Mild", tone: "ok" },
@@ -20,6 +21,7 @@ export function severityToRating(severity: number): number {
  * track, so keyboard and screen-reader use work. Until the patient touches it, the thumb is hollow.
  */
 export function SeveritySlider({ label, value, onChange }: { label: string; value: number | undefined; onChange: (v: number) => void }) {
+  const tr = usePhrase();
   const rated = value !== undefined;
   const v = value ?? 0;
   const band = severityBand(v);
@@ -27,7 +29,7 @@ export function SeveritySlider({ label, value, onChange }: { label: string; valu
   return (
     <div className="sl">
       <div style={{ display: "flex", justifyContent: "flex-end", minHeight: 24 }}>
-        {rated ? <span className={`badge ${band.tone}`}>{v} · {band.label}</span> : <span className="small muted">Not rated yet</span>}
+        {rated ? <span className={`badge ${band.tone}`}>{v} · {tr(band.label)}</span> : <span className="small muted">{tr("Not rated yet")}</span>}
       </div>
       <div className="sl-track" style={{ ["--p" as string]: pct }}>
         {rated && <div className="sl-fill" style={{ width: `${v * 10}%` }} />}
@@ -40,16 +42,16 @@ export function SeveritySlider({ label, value, onChange }: { label: string; valu
           max={10}
           step={1}
           value={v}
-          aria-label={`${label}: severity from 0 (none) to 10 (worst)`}
-          aria-valuetext={rated ? `${v}, ${band.label}` : "Not rated yet"}
+          aria-label={tr(`${label}: severity from 0 (none) to 10 (worst)`)}
+          aria-valuetext={rated ? `${v}, ${tr(band.label)}` : tr("Not rated yet")}
           onChange={(e) => onChange(Number(e.target.value))}
           onClick={(e) => onChange(Number((e.target as HTMLInputElement).value))}
           style={{ position: "absolute", inset: "-14px 0", width: "100%", height: 40, margin: 0, opacity: 0, cursor: "pointer" }}
         />
       </div>
       <div className="sl-ticks small muted" style={{ display: "flex", justifyContent: "space-between" }}>
-        <span>0 None</span>
-        <span>10 Worst</span>
+        <span>0 {tr("None")}</span>
+        <span>10 {tr("Worst")}</span>
       </div>
     </div>
   );

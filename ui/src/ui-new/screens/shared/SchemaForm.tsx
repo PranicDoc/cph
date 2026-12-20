@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CustomDOBPicker } from "@/components/CustomDOBPicker";
 import type { FieldConfig, FormGroup, FormSchema } from "@/components/DynamicFormEngine";
 import { fieldLimit, fieldValidator } from "@/components/fieldRules";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { sentenceCase } from "@/ui-new/lib/sentenceCase";
 import { CheckboxRow, Field, Grid, Heading, Inline, SelectField, Stack, Text, TextAreaField, TextField, InvalidFrame } from "@/ui-new/ds";
 import { fieldError } from "./bindField";
+import { localizeSchema, usePhrase } from "@/i18n/phrases";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- schema forms carry values of any field type */
 
@@ -21,11 +22,12 @@ type AnyField = any;
 const NO_LIMIT_TYPES = new Set(["password", "number", "time"]);
 
 function Label({ config }: { config: FieldConfig }) {
+  const tr = usePhrase();
   const label = sentenceCase(config.label);
   return config.helpText ? (
     <Inline as="span" gap="2xs" wrap={false}>
       {label}
-      <InfoTip text={config.helpText} label={`About ${label}`} />
+      <InfoTip text={config.helpText} label={tr(`About ${label}`)} />
     </Inline>
   ) : (
     <>{label}</>
@@ -34,8 +36,10 @@ function Label({ config }: { config: FieldConfig }) {
 
 /** A control the library doesn't have (tags, files, tables, multi-picks, custom) in a library Field. */
 function WrappedControl({ config, field, children, required }: { config: FieldConfig; field: AnyField; children: ReactNode; required?: boolean }) {
+  const tr = usePhrase();
+  const error = config.hideError ? undefined : fieldError({ ...field.state.meta, isTouched: true });
   return (
-    <Field label={<Label config={config} />} required={required} error={config.hideError ? undefined : fieldError({ ...field.state.meta, isTouched: true })} framed>
+    <Field label={<Label config={config} />} required={required} error={error && tr(error)} framed>
       {() => children}
     </Field>
   );
@@ -44,6 +48,7 @@ function WrappedControl({ config, field, children, required }: { config: FieldCo
 function SchemaField({ form, config }: { form: AnyForm; config: FieldConfig }) {
   const { name, type = "text", required, enableToggle = false, trimSpaces = false } = config;
   const [enabled, setEnabled] = useState(false);
+  const tr = usePhrase();
   const current = form.state.values[name];
 
   useEffect(() => {
@@ -57,7 +62,8 @@ function SchemaField({ form, config }: { form: AnyForm; config: FieldConfig }) {
   return (
     <form.Field name={name} validators={{ onChange: validate, onSubmit: validate }}>
       {(field: AnyField) => {
-        const error = fieldError({ ...field.state.meta, isTouched: field.state.meta.isTouched || field.form.state.submissionAttempts > 0 });
+        const shown = fieldError({ ...field.state.meta, isTouched: field.state.meta.isTouched || field.form.state.submissionAttempts > 0 });
+        const error = shown && tr(shown);
         const value = field.state.value;
         const wrapper = cn(spanAll && "col-span-full");
 
@@ -165,14 +171,14 @@ function SchemaField({ form, config }: { form: AnyForm; config: FieldConfig }) {
         const toggle = enableToggle && (
           <Switch
             checked={enabled}
-            aria-label={`Fill in ${sentenceCase(config.label)}`}
+            aria-label={tr(`Fill in ${sentenceCase(config.label)}`)}
             onCheckedChange={(next) => {
               setEnabled(next);
               if (!next) form.setFieldValue(name, "");
             }}
           />
         );
-        const placeholder = off ? "Switch on to fill in" : config.placeholder;
+        const placeholder = off ? tr("Switch on to fill in") : config.placeholder;
         const common = { label: <Label config={config} />, required, error, labelAside: toggle || undefined, fieldClassName: wrapper };
 
         if (type === "select") {
@@ -268,9 +274,12 @@ function GroupFields({ form, group }: { form: AnyForm; group: FormGroup }) {
  * the same ones the current screens use; only the look differs.
  */
 export function SchemaForm({ form, schema }: { form: AnyForm; schema: FormSchema }) {
+  // Labels, hints, options and rule messages in the reader's language (English when not translated).
+  const tr = usePhrase();
+  const localized = useMemo(() => localizeSchema(schema, tr), [schema, tr]);
   return (
     <Stack gap="lg">
-      {schema.map((group, i) =>
+      {localized.map((group, i) =>
         group.fields.every((f) => f.display === false) ? null : (
           <Stack key={group.title ?? i} gap="sm">
             {group.title && (

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { BrandLogo } from "../brand/BrandLogo";
 import { Stack } from "./Stack";
+import { LanguageSwitcher } from "@/components/language/LanguageSwitcher";
 
 /**
  * The frame for sign-in, sign-up and password screens: the brand at the page's top left and the form
@@ -12,18 +13,22 @@ export function AuthLayout({
   description,
   children,
   footer,
+  headerEnd = <LanguageSwitcher className="text-white hover:bg-white/10 hover:text-white" />,
 }: {
   title: ReactNode;
   description?: ReactNode;
   children: ReactNode;
   /** Last line inside the card, such as the link to create an account. */
   footer?: ReactNode;
+  /** Beside the logo at the top right; the language switch unless a screen passes something else. */
+  headerEnd?: ReactNode;
 }) {
   return (
     <div className="hlx flex min-h-dvh flex-col">
-      <header className="px-5 pt-5 sm:px-8 sm:pt-7">
+      <header className="flex items-center justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-7">
         {/* The page background is the brand purple in both themes, so the logo is drawn in white. */}
         <BrandLogo tone="inverse" />
+        {headerEnd}
       </header>
       <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-12 sm:items-center sm:px-8 sm:pt-0 sm:pb-24">
         <section aria-labelledby="auth-title" className="hl-sheet w-full max-w-[440px] rounded-2xl p-6 sm:p-7">

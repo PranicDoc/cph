@@ -1,0 +1,65 @@
+{
+  "greeting": {
+    "morning": "శుభోదయం, {{name}}",
+    "afternoon": "శుభ మధ్యాహ్నం, {{name}}",
+    "evening": "శుభ సాయంత్రం, {{name}}",
+    "fallback": "డాష్‌బోర్డ్"
+  },
+  "subtitle": "మీ ప్రాక్టీస్ ఒక్క చూపులో.",
+  "new_patient": "కొత్త రోగి",
+  "load_failed": "డాష్‌బోర్డ్ డేటా లోడ్ కాలేదు — పేజీని రిఫ్రెష్ చేయండి.",
+  "refresh": "డాష్‌బోర్డ్ రిఫ్రెష్ చేయండి",
+  "kpi": {
+    "active_patients": "యాక్టివ్ రోగులు",
+    "sessions_this_month": "ఈ నెల సెషన్‌లు",
+    "credits_remaining": "మిగిలిన క్రెడిట్‌లు",
+    "pdfs_this_month": "ఈ నెల PDFలు",
+    "approved_cases": "ఆమోదించిన కేసులు"
+  },
+  "sections": {
+    "work_queue": "పని వరుస",
+    "trends": "ధోరణులు",
+    "insights": "అంతర్దృష్టులు",
+    "credit_usage": "క్రెడిట్ వినియోగం"
+  },
+  "cases": {
+    "title": "యాక్టివ్ & డ్రాఫ్ట్ కేసులు",
+    "search_placeholder": "రోగిని వెతకండి...",
+    "search_label": "రోగి పేరుతో కేసులను వెతకండి",
+    "col_patient": "రోగి",
+    "col_status": "స్థితి",
+    "col_last_session": "చివరి సెషన్",
+    "status_draft": "డ్రాఫ్ట్",
+    "status_active": "యాక్టివ్",
+    "empty_search": "మీ శోధనకు సరిపోయే కేసులు లేవు",
+    "empty": "యాక్టివ్ లేదా డ్రాఫ్ట్ కేసులు లేవు"
+  },
+  "reports": {
+    "title": "పెండింగ్ నివేదికలు",
+    "search_label": "రోగి పేరుతో పెండింగ్ నివేదికలను వెతకండి",
+    "col_closed_on": "ముగిసిన తేదీ",
+    "col_report_status": "నివేదిక స్థితి",
+    "pdf_missing": "PDF లేదు",
+    "empty_search": "మీ శోధనకు సరిపోయే నివేదికలు లేవు",
+    "empty": "అన్ని నివేదికలు సిద్ధంగా ఉన్నాయి"
+  },
+  "followups": {
+    "title": "ఫాలో-అప్ అవసరం",
+    "col_link_sent": "లింక్ పంపిన సమయం",
+    "col_type": "రకం",
+    "final": "తుది",
+    "interim": "మధ్యంతర",
+    "sent": "అభిప్రాయ ఫారం పంపబడింది",
+    "resend_failed": "అభిప్రాయ ఫారం మళ్లీ పంపలేకపోయాం",
+    "empty": "పెండింగ్‌లో ఉన్న అభిప్రాయ నోటిఫికేషన్‌లు లేవు"
+  },
+  "charts": {
+    "session_trends": "సెషన్ ధోరణులు",
+    "patient_growth": "రోగుల పెరుగుదల",
+    "credit_usage": "క్రెడిట్ వినియోగం",
+    "credits_remaining": "మిగిలిన క్రెడిట్‌లు",
+    "total_consumed": "మొత్తం వినియోగం",
+    "top_protocols": "ప్రధాన ప్రోటోకాల్‌లు",
+    "top_symptoms": "ప్రధాన లక్షణాలు"
+  }
+}

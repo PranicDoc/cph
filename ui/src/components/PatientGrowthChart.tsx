@@ -9,6 +9,9 @@ import {
   Tooltip,
 } from "recharts";
 import { format, parseISO } from "date-fns";
+import { useTranslation } from "react-i18next";
+import { useDateLocale } from "../i18n/dates";
+
 import { Skeleton } from "./ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ChartPeriodPicker } from "./ChartPeriodPicker";
@@ -21,6 +24,8 @@ interface Props {
 }
 
 export function PatientGrowthChart({ healerId, initialPeriod }: Props) {
+  const { t } = useTranslation();
+  const locale = useDateLocale();
   const [chartPeriod, setChartPeriod] = useState<ChartPeriod>(
     initialPeriod ?? { period: "30d" }
   );
@@ -32,7 +37,7 @@ export function PatientGrowthChart({ healerId, initialPeriod }: Props) {
   return (
     <div className="bg-card rounded-2xl shadow-lg shadow-primary/20 p-6 flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-text">Patient Growth</p>
+        <p className="text-sm font-semibold text-text">{t("dashboard:charts.patient_growth")}</p>
         <ChartPeriodPicker value={chartPeriod} onChange={setChartPeriod} />
       </div>
 
@@ -44,10 +49,10 @@ export function PatientGrowthChart({ healerId, initialPeriod }: Props) {
         {!isLoading && isError && (
           <div className="bg-danger/10 border border-danger/20 rounded-xl px-4 py-4 flex items-center justify-between gap-4">
             <p className="text-sm text-danger">
-              Unable to load data — try refreshing.
+              {t("states.load_data_failed")}
             </p>
             <Button className="font-semibold" onClick={() => refetch()}>
-              Retry
+              {t("actions.retry")}
             </Button>
           </div>
         )}
@@ -55,7 +60,7 @@ export function PatientGrowthChart({ healerId, initialPeriod }: Props) {
         {!isLoading && !isError && data?.length === 0 && (
           <div className="h-[250px] flex items-center justify-center">
             <p className="text-sm text-text-light text-center">
-              No data for this period
+              {t("states.no_data_period")}
             </p>
           </div>
         )}
@@ -76,7 +81,7 @@ export function PatientGrowthChart({ healerId, initialPeriod }: Props) {
                 tick={{ fontSize: 12, fill: "#6B6880" }}
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={(d) => format(parseISO(d), "MMM d")}
+                tickFormatter={(d) => format(parseISO(d), "MMM d", { locale })}
               />
               <YAxis
                 tick={{ fontSize: 12, fill: "#6B6880" }}

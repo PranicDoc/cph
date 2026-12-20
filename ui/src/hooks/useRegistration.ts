@@ -10,6 +10,7 @@ import { serializeExercise } from "@/lib/exercise";
 import { numberOrNull } from "@/lib/patientUpdate";
 import { buildDeclaration, todayAsDate } from "@/lib/declaration";
 import { healthFormData, type HealthValues } from "@/lib/patientHealth";
+import { usePhrase } from "@/i18n/phrases";
 
 /** The medical history as the API takes it: exercise as one string, height and weight as numbers or null. */
 const historyPayload = (value: {
@@ -60,6 +61,7 @@ export function useRegistration() {
   const [isSelfRegister, setIsSelfRegister] = useState(false);
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const tr = usePhrase();
 
   useEffect(() => {
     if (!location.pathname.startsWith("/self-register")) {
@@ -168,7 +170,7 @@ export function useRegistration() {
             },
             declaration,
           });
-          toast.success("Registration complete");
+          toast.success(tr("Registration complete"));
           await qc.invalidateQueries({ queryKey: ["patients"] });
           navigate("/patients");
         }
@@ -176,9 +178,11 @@ export function useRegistration() {
         showFieldErrors(serverFieldErrors(error));
         toast.error(
           extractDetail(error) ||
-            (isSelfRegister
-              ? "We couldn't complete your registration — please try again"
-              : "Failed to save declaration — please try again"),
+            tr(
+              isSelfRegister
+                ? "We couldn't complete your registration — please try again"
+                : "Failed to save declaration — please try again"
+            ),
           { duration: 6000 }
         );
       } finally {

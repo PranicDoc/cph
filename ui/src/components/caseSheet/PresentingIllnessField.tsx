@@ -19,6 +19,7 @@ import {
   PATTERN_REQUIRED,
 } from "@/lib/chiefComplaints";
 import { PatternCheckContext } from "./useCaseSheetSteps";
+import { usePhrase } from "@/i18n/phrases";
 
 const ONSETS: { value: Onset; label: string }[] = [
   { value: "SUDDEN", label: "Sudden" },
@@ -39,8 +40,9 @@ function Radios<T extends string>({
   onChange: (v: T | null) => void;
   disabled?: boolean;
 }) {
+  const tr = usePhrase();
   return (
-    <div role="radiogroup" aria-label={legend} className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label={tr(legend)} className="flex flex-wrap gap-2">
       {options.map((o) => {
         const on = value === o.value;
         return (
@@ -58,7 +60,7 @@ function Radios<T extends string>({
             )}
           >
             <span className={cn("h-4 w-4 rounded-full border-2", on ? "border-primary bg-primary shadow-[inset_0_0_0_3px_var(--card)]" : "border-muted-foreground")} />
-            {o.label}
+            {tr(o.label)}
           </button>
         );
       })}
@@ -66,11 +68,13 @@ function Radios<T extends string>({
   );
 }
 
-function LabelWithTip({ htmlFor, children, tip }: { htmlFor?: string; children: React.ReactNode; tip: string }) {
+function LabelWithTip({ htmlFor, children, tip }: { htmlFor?: string; children: string; tip: string }) {
+  const tr = usePhrase();
+  const label = tr(children);
   return (
     <div className="flex items-center gap-1.5">
-      <Label htmlFor={htmlFor} className="text-sm font-medium">{children}</Label>
-      <InfoTip text={tip} label={`About ${String(children).toLowerCase()}`} />
+      <Label htmlFor={htmlFor} className="text-sm font-medium">{label}</Label>
+      <InfoTip text={tr(tip)} label={tr(`About ${label.toLowerCase()}`)} />
     </div>
   );
 }
@@ -90,6 +94,7 @@ export function PresentingIllnessField({
   onChange: (rows: ChiefComplaintRow[]) => void;
   readOnly?: boolean;
 }) {
+  const tr = usePhrase();
   const rows = value ?? [];
   // Index in `rows` of each problem that can be described (problem, duration and period filled in).
   const eligible = rows.map((r, i) => (isCompleteRow(r) ? i : -1)).filter((i) => i >= 0);
@@ -108,7 +113,7 @@ export function PresentingIllnessField({
   if (eligible.length === 0) {
     return (
       <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
-        Add a medical diagnosis with how long you have had it, and you can describe it here.
+        {tr("Add a medical diagnosis with how long you have had it, and you can describe it here.")}
       </p>
     );
   }
@@ -135,7 +140,7 @@ export function PresentingIllnessField({
         value={history[field] ?? ""}
         maxLength={TEXT_LIMITS.presentingIllness}
         disabled={readOnly}
-        placeholder={opts.placeholder}
+        placeholder={opts.placeholder && tr(opts.placeholder)}
         required={opts.required}
         aria-invalid={opts.invalid || undefined}
         aria-describedby={opts.invalid ? `${id}-error` : undefined}
@@ -161,14 +166,14 @@ export function PresentingIllnessField({
             <SelectContent>
               {eligible.map((ri, n) => (
                 <SelectItem key={rows[ri].id ?? ri} value={String(n)}>
-                  {n + 1}. {rows[ri].problem.trim()}{hasProblemHistory(rows[ri].problemHistory) ? " (filled)" : ""}
+                  {n + 1}. {rows[ri].problem.trim()}{hasProblemHistory(rows[ri].problemHistory) ? ` ${tr("(filled)")}` : ""}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <p className="text-sm text-muted-foreground sm:pb-2.5">
-          Problem {position + 1} of {eligible.length} · {filledCount} filled
+          {tr(`Problem ${position + 1} of ${eligible.length}`)} · {tr(`${filledCount} filled`)}
         </p>
       </div>
 
@@ -176,13 +181,13 @@ export function PresentingIllnessField({
         <div className="flex flex-wrap items-center gap-3">
           <h4 className="text-base font-semibold">{row.problem.trim()}</h4>
           <span className="inline-flex h-6 items-center rounded-full bg-muted px-2.5 text-xs font-semibold text-muted-foreground">
-            Since {formatDuration(row.durationValue, row.durationUnit)}
+            {tr(`Since ${formatDuration(row.durationValue, row.durationUnit)}`)}
           </span>
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <div className="space-y-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Where and how it started</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("Where and how it started")}</p>
             <div className="space-y-1.5">
               <LabelWithTip tip="Sudden: it started within hours or a day. Gradual: it built up slowly over days or weeks.">Onset</LabelWithTip>
               <Radios legend="Onset" options={ONSETS} value={history.onset} onChange={(v) => set({ onset: v })} disabled={readOnly} />
@@ -191,7 +196,7 @@ export function PresentingIllnessField({
               <LabelWithTip htmlFor="pi-location" tip='Which part of the body the problem is in, for example "right knee" or "lower back".'>Location</LabelWithTip>
               <Input
                 id="pi-location"
-                placeholder='Which part of the body, for example "right knee" or "lower back".'
+                placeholder={tr('Which part of the body, for example "right knee" or "lower back".')}
                 value={history.location ?? ""}
                 maxLength={TEXT_LIMITS.shortText}
                 disabled={readOnly}
@@ -202,7 +207,7 @@ export function PresentingIllnessField({
 
           <div className="space-y-4">
             <Label htmlFor="pi-character" className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              What it feels like
+              {tr("What it feels like")}
             </Label>
             <div className="space-y-1.5">
               {textArea("pi-character", "characterText", {
@@ -213,7 +218,7 @@ export function PresentingIllnessField({
           </div>
 
           <div className="space-y-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">What changes it</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("What changes it")}</p>
             <div className="space-y-1.5">
               <LabelWithTip htmlFor="pi-worse" tip="Anything that makes the problem stronger, such as movement, food, weather or stress.">Makes it worse</LabelWithTip>
               {textArea("pi-worse", "aggravatingFactor", {
@@ -240,7 +245,7 @@ export function PresentingIllnessField({
           {history.timing === "PATTERN" && (
             <div className="space-y-1.5">
               <Label htmlFor="pi-pattern" className="text-sm font-medium">
-                Describe the pattern<span aria-hidden="true" className="text-danger"> *</span>
+                {tr("Describe the pattern")}<span aria-hidden="true" className="text-danger"> *</span>
               </Label>
               {textArea("pi-pattern", "timingPattern", {
                 placeholder: "For example: every morning, or only on weekdays",
@@ -248,7 +253,7 @@ export function PresentingIllnessField({
                 invalid: patternMissing,
                 onBlur: () => setLeftPattern((keys) => (keys.includes(rowKey) ? keys : [...keys, rowKey])),
               })}
-              {patternMissing && <p id="pi-pattern-error" className="text-sm text-danger">{PATTERN_REQUIRED}</p>}
+              {patternMissing && <p id="pi-pattern-error" className="text-sm text-danger">{tr(PATTERN_REQUIRED)}</p>}
             </div>
           )}
         </div>

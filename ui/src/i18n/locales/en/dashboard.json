@@ -1,0 +1,65 @@
+{
+  "greeting": {
+    "morning": "Good morning, {{name}}",
+    "afternoon": "Good afternoon, {{name}}",
+    "evening": "Good evening, {{name}}",
+    "fallback": "Dashboard"
+  },
+  "subtitle": "Here is your practice at a glance.",
+  "new_patient": "New patient",
+  "load_failed": "Unable to load dashboard data — try refreshing.",
+  "refresh": "Refresh dashboard",
+  "kpi": {
+    "active_patients": "Active patients",
+    "sessions_this_month": "Sessions this month",
+    "credits_remaining": "Credits remaining",
+    "pdfs_this_month": "PDFs this month",
+    "approved_cases": "Approved cases"
+  },
+  "sections": {
+    "work_queue": "Work queue",
+    "trends": "Trends",
+    "insights": "Insights",
+    "credit_usage": "Credit usage"
+  },
+  "cases": {
+    "title": "Active & Draft Cases",
+    "search_placeholder": "Search patient...",
+    "search_label": "Search cases by patient name",
+    "col_patient": "Patient",
+    "col_status": "Status",
+    "col_last_session": "Last Session",
+    "status_draft": "Draft",
+    "status_active": "Active",
+    "empty_search": "No cases match your search",
+    "empty": "No active or draft cases"
+  },
+  "reports": {
+    "title": "Pending Reports",
+    "search_label": "Search pending reports by patient name",
+    "col_closed_on": "Closed On",
+    "col_report_status": "Report Status",
+    "pdf_missing": "PDF Missing",
+    "empty_search": "No reports match your search",
+    "empty": "All reports are up to date"
+  },
+  "followups": {
+    "title": "Follow-Up Required",
+    "col_link_sent": "Link Sent",
+    "col_type": "Type",
+    "final": "Final",
+    "interim": "Interim",
+    "sent": "Feedback sent",
+    "resend_failed": "Failed to resend feedback",
+    "empty": "No pending feedback notifications"
+  },
+  "charts": {
+    "session_trends": "Session Trends",
+    "patient_growth": "Patient Growth",
+    "credit_usage": "Credit Usage",
+    "credits_remaining": "Credits Remaining",
+    "total_consumed": "Total Consumed",
+    "top_protocols": "Top protocols",
+    "top_symptoms": "Top symptoms"
+  }
+}

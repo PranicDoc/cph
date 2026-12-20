@@ -21,6 +21,7 @@ import { CaseReviewRoute } from "./components/CaseReviewRoute";
 import { RazorpayCheckoutRoute } from "./components/RazorpayCheckoutRoute";
 import { EventStreamRoute } from "./context/EventStreamProvider";
 import OAuth2Success from "./components/OAuth2Success";
+import { FirstLanguagePrompt } from "./components/language/FirstLanguagePrompt";
 
 // Each shell has a classic and a new-view version; the profile menu switches between them.
 // Same routes either way, only the chrome differs (see docs/superpowers/plans/2026-10-21-new-view-dual-ui.md).
@@ -125,6 +126,7 @@ export default function App() {
       <PatientProvider>
         <UiVersionProvider>
           <RouterProvider router={router} />
+          <FirstLanguagePrompt />
           <Toaster position="top-right" richColors duration={3000} closeButton />
         </UiVersionProvider>
       </PatientProvider>

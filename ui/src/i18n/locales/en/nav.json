@@ -1,0 +1,46 @@
+{
+  "items": {
+    "dashboard": "Dashboard",
+    "patients": "Patients",
+    "pdfs": "PDFs",
+    "reviews": "Reviews",
+    "submissions": "Submissions",
+    "profile": "Profile",
+    "whats_new": "What's new",
+    "accounts": "Accounts",
+    "global_config": "Global Config",
+    "packages": "Packages",
+    "coupons": "Coupons",
+    "master_data": "Master data",
+    "healer_registration": "Healer Reg.",
+    "legal_documents": "Legal Documents",
+    "roles": "Roles & Permissions",
+    "reviewer_links": "Reviewer Links",
+    "all_reviews": "All reviews"
+  },
+  "groups": {
+    "access": "Access",
+    "content": "Content",
+    "reviews": "Reviews"
+  },
+  "admin_section": "Admin",
+  "more": "More",
+  "main": "Main",
+  "sidebar": "Sidebar",
+  "breadcrumb": "Breadcrumb",
+  "search": {
+    "open": "Search or jump to",
+    "shortcut": "Ctrl K",
+    "icon": "Search",
+    "title": "Search",
+    "description": "Search pages and patients",
+    "placeholder": "Search pages and patients",
+    "no_match": "Nothing matches \"{{query}}\".",
+    "page": "Page",
+    "pages": "Pages",
+    "patients": "Patients",
+    "open_case": "Open case",
+    "open_case_status": "Open case · {{status}}",
+    "no_case": "No case yet"
+  }
+}

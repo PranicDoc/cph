@@ -1,0 +1,46 @@
+{
+  "items": {
+    "dashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
+    "patients": "ರೋಗಿಗಳು",
+    "pdfs": "PDFಗಳು",
+    "reviews": "ವಿಮರ್ಶೆಗಳು",
+    "submissions": "ಸಲ್ಲಿಕೆಗಳು",
+    "profile": "ಪ್ರೊಫೈಲ್",
+    "whats_new": "ಹೊಸತೇನು",
+    "accounts": "ಖಾತೆಗಳು",
+    "global_config": "ಜಾಗತಿಕ ಸಂರಚನೆ",
+    "packages": "ಪ್ಯಾಕೇಜ್‌ಗಳು",
+    "coupons": "ಕೂಪನ್‌ಗಳು",
+    "master_data": "ಮಾಸ್ಟರ್ ಡೇಟಾ",
+    "healer_registration": "ಹೀಲರ್ ನೋಂದಣಿ",
+    "legal_documents": "ಕಾನೂನು ದಾಖಲೆಗಳು",
+    "roles": "ಪಾತ್ರಗಳು ಮತ್ತು ಅನುಮತಿಗಳು",
+    "reviewer_links": "ವಿಮರ್ಶಕರ ಲಿಂಕ್‌ಗಳು",
+    "all_reviews": "ಎಲ್ಲಾ ವಿಮರ್ಶೆಗಳು"
+  },
+  "groups": {
+    "access": "ಪ್ರವೇಶ",
+    "content": "ವಿಷಯ",
+    "reviews": "ವಿಮರ್ಶೆಗಳು"
+  },
+  "admin_section": "ಅಡ್ಮಿನ್",
+  "more": "ಇನ್ನಷ್ಟು",
+  "main": "ಮುಖ್ಯ",
+  "sidebar": "ಸೈಡ್‌ಬಾರ್",
+  "breadcrumb": "ಬ್ರೆಡ್‌ಕ್ರಂಬ್",
+  "search": {
+    "open": "ಹುಡುಕಿ ಅಥವಾ ನೇರವಾಗಿ ಹೋಗಿ",
+    "shortcut": "Ctrl K",
+    "icon": "ಹುಡುಕಿ",
+    "title": "ಹುಡುಕಾಟ",
+    "description": "ಪುಟಗಳು ಮತ್ತು ರೋಗಿಗಳನ್ನು ಹುಡುಕಿ",
+    "placeholder": "ಪುಟಗಳು ಮತ್ತು ರೋಗಿಗಳನ್ನು ಹುಡುಕಿ",
+    "no_match": "\"{{query}}\" ಗೆ ಹೊಂದುವುದು ಏನೂ ಇಲ್ಲ.",
+    "page": "ಪುಟ",
+    "pages": "ಪುಟಗಳು",
+    "patients": "ರೋಗಿಗಳು",
+    "open_case": "ತೆರೆದ ಕೇಸ್",
+    "open_case_status": "ತೆರೆದ ಕೇಸ್ · {{status}}",
+    "no_case": "ಇನ್ನೂ ಕೇಸ್ ಇಲ್ಲ"
+  }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Search, User } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { usePatient } from "../../context/PatientContext";
@@ -21,6 +22,7 @@ function useOptionalPatient() {
  * (for healers) patients from the list the app already loads, so it adds no new request.
  */
 export function GlobalSearch({ items, variant }: { items: ShellNavItem[]; variant: "bar" | "icon" }) {
+  const { t } = useTranslation("nav");
   const navigate = useNavigate();
   const ctx = useOptionalPatient();
   const patients = ctx?.patients;
@@ -53,7 +55,7 @@ export function GlobalSearch({ items, variant }: { items: ShellNavItem[]; varian
     const close = () => setOpen(false);
     const pages: Result[] = items
       .filter((i) => !q || i.label.toLowerCase().includes(q))
-      .map((i) => ({ key: `p-${i.path}`, label: i.label, hint: "Page", icon: i.icon, kind: "Pages" as const, go: () => { close(); navigate(i.path); } }));
+      .map((i) => ({ key: `p-${i.path}`, label: i.label, hint: t("search.page"), icon: i.icon, kind: "Pages" as const, go: () => { close(); navigate(i.path); } }));
     const people: Result[] = q
       ? (patients ?? [])
           .filter((p) => [p.fullName, p.firstName, p.lastName, p.contact].filter(Boolean).some((f) => String(f).toLowerCase().includes(q)))
@@ -61,7 +63,11 @@ export function GlobalSearch({ items, variant }: { items: ShellNavItem[]; varian
           .map((p) => ({
             key: `pt-${p.id}`,
             label: p.fullName,
-            hint: p.healingCaseId ? `Open case${p.status ? ` · ${p.status}` : ""}` : "No case yet",
+            hint: p.healingCaseId
+              ? p.status
+                ? t("search.open_case_status", { status: p.status })
+                : t("search.open_case")
+              : t("search.no_case"),
             icon: User,
             kind: "Patients" as const,
             go: () => {
@@ -76,7 +82,7 @@ export function GlobalSearch({ items, variant }: { items: ShellNavItem[]; varian
           }))
       : [];
     return [...pages, ...people];
-  }, [items, patients, query, navigate, selectPatient]);
+  }, [items, patients, query, navigate, selectPatient, t]);
 
   useEffect(() => setActive(0), [query]);
   useEffect(() => {
@@ -100,20 +106,20 @@ export function GlobalSearch({ items, variant }: { items: ShellNavItem[]; varian
   return (
     <>
       {variant === "bar" ? (
-        <button type="button" className="hl-search" onClick={() => setOpen(true)} aria-label="Search or jump to">
+        <button type="button" className="hl-search" onClick={() => setOpen(true)} aria-label={t("search.open")}>
           <Search className="size-[16px]" aria-hidden="true" />
-          <span>Search or jump to</span>
-          <kbd>Ctrl K</kbd>
+          <span>{t("search.open")}</span>
+          <kbd>{t("search.shortcut")}</kbd>
         </button>
       ) : (
-        <button type="button" className="hl-icon-btn" onClick={() => setOpen(true)} aria-label="Search">
+        <button type="button" className="hl-icon-btn" onClick={() => setOpen(true)} aria-label={t("search.icon")}>
           <Search className="size-[18px]" aria-hidden="true" />
         </button>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent showCloseButton={false} className="hl-cmdk">
-          <DialogTitle className="sr-only">Search</DialogTitle>
-          <DialogDescription className="sr-only">Search pages and patients</DialogDescription>
+          <DialogTitle className="sr-only">{t("search.title")}</DialogTitle>
+          <DialogDescription className="sr-only">{t("search.description")}</DialogDescription>
           <div className="hl-cmdk-input">
             <Search className="size-[18px]" aria-hidden="true" />
             <input
@@ -121,21 +127,21 @@ export function GlobalSearch({ items, variant }: { items: ShellNavItem[]; varian
               role="combobox"
               aria-expanded="true"
               aria-controls="hl-cmdk-list"
-              placeholder="Search pages and patients"
+              placeholder={t("search.placeholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onInputKey}
             />
           </div>
           <ul id="hl-cmdk-list" role="listbox" ref={listRef} className="hl-cmdk-list">
-            {results.length === 0 && <li className="hl-cmdk-empty">Nothing matches "{query}".</li>}
+            {results.length === 0 && <li className="hl-cmdk-empty">{t("search.no_match", { query })}</li>}
             {results.map((r, i) => {
               const heading = r.kind !== lastKind ? r.kind : null;
               lastKind = r.kind;
               const Icon = r.icon;
               return (
                 <li key={r.key} role="presentation">
-                  {heading && <div className="hl-cmdk-head">{heading}</div>}
+                  {heading && <div className="hl-cmdk-head">{heading === "Pages" ? t("search.pages") : t("search.patients")}</div>}
                   <button type="button" role="option" aria-selected={i === active} className="hl-cmdk-row" onMouseEnter={() => setActive(i)} onClick={r.go}>
                     <Icon className="size-[18px]" aria-hidden="true" />
                     <span className="truncate">{r.label}</span>

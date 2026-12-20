@@ -1,13 +1,17 @@
 import { useState, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { DayPicker } from "react-day-picker";
 import type { DateRange } from "react-day-picker";
 import { cn } from "../lib/utils";
 import { Button } from "@/components/ui/button";
+import { useDateLocale } from "../i18n/dates";
 
 type Preset = "7d" | "30d" | "90d" | "custom";
 
 export function DateRangeFilter() {
+  const { t } = useTranslation();
+  const locale = useDateLocale();
   const [searchParams, setSearchParams] = useSearchParams();
   const activePeriod = (searchParams.get("period") || "30d") as Preset;
   const [showPicker, setShowPicker] = useState(false);
@@ -63,7 +67,7 @@ export function DateRangeFilter() {
 
   return (
     <div className="flex items-center gap-2 flex-wrap">
-      <span className="hl-on-ground text-sm text-text-light">Date range:</span>
+      <span className="hl-on-ground text-sm text-text-light">{t("period.date_range")}</span>
 
       {(["7d", "30d", "90d"] as const).map((preset) => (
         <Button
@@ -80,7 +84,7 @@ export function DateRangeFilter() {
           }
           className={pillClass(activePeriod === preset)}
         >
-          {preset}
+          {t(`period.${preset}`)}
         </Button>
       ))}
 
@@ -90,13 +94,14 @@ export function DateRangeFilter() {
           onClick={() => setShowPicker(!showPicker)}
           className={pillClass(activePeriod === "custom")}
         >
-          Custom
+          {t("period.custom")}
         </Button>
 
         {showPicker && (
           <div className="absolute top-full left-0 mt-2 z-50 bg-card rounded-2xl shadow-xl border border-border p-4 min-w-max">
             <DayPicker
               mode="range"
+              locale={locale}
               selected={customRange}
               onSelect={setCustomRange}
             />
@@ -107,14 +112,14 @@ export function DateRangeFilter() {
                 className="h-auto p-0 text-sm font-normal text-text-light hover:text-text hover:bg-transparent"
                 onClick={() => setShowPicker(false)}
               >
-                Cancel
+                {t("actions.cancel")}
               </Button>
               <Button
                 onClick={applyRange}
                 disabled={!customRange?.from || !customRange?.to}
                 className="h-auto px-4 py-2 font-semibold"
               >
-                Apply range
+                {t("actions.apply_range")}
               </Button>
             </div>
           </div>

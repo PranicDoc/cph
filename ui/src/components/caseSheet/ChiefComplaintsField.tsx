@@ -15,6 +15,7 @@ import {
   isFilledRow,
   periodError,
 } from "@/lib/chiefComplaints";
+import { usePhrase } from "@/i18n/phrases";
 
 // One row per problem on every screen size, so a phone reads the same as a desktop. The columns are
 // narrower on a phone so the problem keeps most of the width.
@@ -34,6 +35,7 @@ export function ChiefComplaintsField({
   onChange: (rows: ChiefComplaintRow[]) => void;
   readOnly?: boolean;
 }) {
+  const tr = usePhrase();
   const rows = value?.length ? value : [emptyComplaintRow()];
   // A row's problems are flagged once the person has left it, not while they are still typing it.
   const [visited, setVisited] = useState<Set<number>>(new Set());
@@ -52,9 +54,9 @@ export function ChiefComplaintsField({
     <div className="space-y-3">
       <div className="rounded-lg border border-border">
         <div className={`grid border-b border-border bg-muted/50 px-2 py-2 text-xs font-semibold text-muted-foreground md:px-3 ${ROW_GRID}`}>
-          <span>Problem</span>
-          <span>Duration</span>
-          <span>Period</span>
+          <span>{tr("Problem")}</span>
+          <span>{tr("Duration")}</span>
+          <span>{tr("Period")}</span>
           <span />
         </div>
         {rows.map((row, i) => {
@@ -68,24 +70,24 @@ export function ChiefComplaintsField({
               className={`grid items-start border-b border-border p-2 last:border-b-0 md:p-3 ${ROW_GRID} ${missingDuration ? "bg-amber-50 dark:bg-amber-950/20" : ""}`}
             >
               <div className="space-y-1.5">
-                <Label className="sr-only" htmlFor={`cc-problem-${i}`}>Problem {i + 1}</Label>
+                <Label className="sr-only" htmlFor={`cc-problem-${i}`}>{tr(`Problem ${i + 1}`)}</Label>
                 <Input
                   id={`cc-problem-${i}`}
                   value={row.problem}
                   maxLength={TEXT_LIMITS.shortText}
                   disabled={readOnly}
-                  placeholder={i === 0 ? "E.g. Stomachache" : "Add another problem"}
+                  placeholder={tr(i === 0 ? "E.g. Stomachache" : "Add another problem")}
                   onChange={(e) => update(i, { problem: e.target.value })}
                   onBlur={() => markVisited(i)}
                 />
                 {missingDuration && (
                   <span className="inline-flex h-6 items-center rounded-full bg-amber-100 px-2.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                    Duration missing
+                    {tr("Duration missing")}
                   </span>
                 )}
               </div>
               <div className="space-y-1.5">
-                <Label className="sr-only" htmlFor={`cc-duration-${i}`}>Duration {i + 1}</Label>
+                <Label className="sr-only" htmlFor={`cc-duration-${i}`}>{tr(`Duration ${i + 1}`)}</Label>
                 <Input
                   id={`cc-duration-${i}`}
                   type="number"
@@ -101,18 +103,18 @@ export function ChiefComplaintsField({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="sr-only" htmlFor={`cc-period-${i}`}>Period {i + 1}</Label>
+                <Label className="sr-only" htmlFor={`cc-period-${i}`}>{tr(`Period ${i + 1}`)}</Label>
                 <Select
                   value={row.durationUnit || ""}
                   disabled={readOnly}
                   onValueChange={(v) => { update(i, { durationUnit: v as ChiefComplaintRow["durationUnit"] }); markVisited(i); }}
                 >
                   <SelectTrigger id={`cc-period-${i}`} className="w-full px-2 md:px-3" aria-invalid={!!pErr || undefined}>
-                    <SelectValue placeholder="Select" />
+                    <SelectValue placeholder={tr("Select")} />
                   </SelectTrigger>
                   <SelectContent>
                     {DURATION_UNITS.map((u) => (
-                      <SelectItem key={u.value} value={u.value}>{u.label}</SelectItem>
+                      <SelectItem key={u.value} value={u.value}>{tr(u.label)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -123,7 +125,7 @@ export function ChiefComplaintsField({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    aria-label={`Remove problem ${i + 1}`}
+                    aria-label={tr(`Remove problem ${i + 1}`)}
                     onClick={() => remove(i)}
                     className="text-danger"
                   >
@@ -134,8 +136,8 @@ export function ChiefComplaintsField({
               {(dErr || pErr) && (
                 // Under the whole row, so a narrow phone column never squeezes the message.
                 <div className="col-span-full space-y-0.5">
-                  {dErr && <p className="text-xs text-danger">{dErr}</p>}
-                  {pErr && <p className="text-xs text-danger">{pErr}</p>}
+                  {dErr && <p className="text-xs text-danger">{tr(dErr)}</p>}
+                  {pErr && <p className="text-xs text-danger">{tr(pErr)}</p>}
                 </div>
               )}
             </div>
@@ -151,9 +153,9 @@ export function ChiefComplaintsField({
             disabled={atLimit}
             onClick={() => onChange([...rows, emptyComplaintRow()])}
           >
-            <Plus className="h-4 w-4" /> Add problem
+            <Plus className="h-4 w-4" /> {tr("Add problem")}
           </Button>
-          {atLimit && <span className="text-xs text-muted-foreground">You can add up to {MAX_CHIEF_COMPLAINTS} problems</span>}
+          {atLimit && <span className="text-xs text-muted-foreground">{tr(`You can add up to ${MAX_CHIEF_COMPLAINTS} problems`)}</span>}
         </div>
       )}
     </div>
