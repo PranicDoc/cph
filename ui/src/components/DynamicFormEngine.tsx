@@ -1,5 +1,5 @@
 import { fieldValidator, typedFieldLimit } from "./fieldRules";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CustomDOBPicker } from "./CustomDOBPicker";
 import { TagInput } from "./TagInput";
 import { FileUpload } from "./FileUPload";
@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { useUiVersion } from "../ui-version";
 import { sentenceCase } from "../ui-new/lib/sentenceCase";
 import { InfoTip } from "./InfoTip";
+import { localizeSchema, usePhrase } from "@/i18n/phrases";
 
 export type FieldType =
   | "text"
@@ -110,6 +111,7 @@ export function DynamicField({
   fieldConfig: FieldConfig;
 }) {
   const { isNewView } = useUiVersion();
+  const tr = usePhrase();
   const {
     name,
     label: rawLabel,
@@ -306,7 +308,7 @@ export function DynamicField({
                 field={field}
                 disabled={isDisabled}
                 className={className}
-                placeholder={isDisabled ? "Enable toggle to fill" : placeholder}
+                placeholder={isDisabled ? tr("Enable toggle to fill") : placeholder}
                 maxLength={typedFieldLimit(type, fieldConfig.maxLength)}
               />
             ) : type === "date" ? (
@@ -324,7 +326,7 @@ export function DynamicField({
                 trimSpaces={trimSpaces}
                 disabled={isDisabled || fieldConfig.readOnly}
                 className={className}
-                placeholder={isDisabled ? "Enable toggle to fill" : placeholder}
+                placeholder={isDisabled ? tr("Enable toggle to fill") : placeholder}
                 maxLength={typedFieldLimit(type, fieldConfig.maxLength)}
                 showCount={fieldConfig.maxLength !== undefined}
               />
@@ -345,9 +347,12 @@ export function DynamicFormEngine({
   form: any;
   schema: FormSchema;
 }) {
+  // Labels, hints, options and rule messages in the reader's language (English when not translated).
+  const tr = usePhrase();
+  const localized = useMemo(() => localizeSchema(schema, tr), [schema, tr]);
   return (
     <>
-      {schema.map((group, groupIdx) => {
+      {localized.map((group, groupIdx) => {
         // Skip the group entirely when every field has display: false
         if (group.fields.every((f) => f.display === false)) return null;
         return (

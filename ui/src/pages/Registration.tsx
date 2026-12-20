@@ -9,9 +9,11 @@ import { Button } from "@/components/ui/button";
 import PatientHealthStep from "./PatientHealthStep";
 import { useUiVersion } from "../ui-version";
 import { useRegistration } from "../hooks/useRegistration";
+import { usePhrase } from "../i18n/phrases";
 
 export default function Registration() {
   const { isNewView } = useUiVersion();
+  const tr = usePhrase();
   const {
     step,
     setStep,
@@ -36,16 +38,16 @@ export default function Registration() {
         <>
           <div className="page-head">
             <div>
-              <h1>New patient registration</h1>
+              <h1>{tr("New patient registration")}</h1>
               <p className="muted" style={{ marginTop: 6 }}>
-                Step {stepNumber} of {steps.length}: {stepTitle.toLowerCase()}.
+                {tr(`Step ${stepNumber} of ${steps.length}: ${tr(stepTitle).toLowerCase()}.`)}
               </p>
             </div>
           </div>
           <div className="surface" style={{ padding: "16px 20px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
-              <strong>Step {stepNumber} of {steps.length}</strong>
-              <span className="small muted">{stepTitle}</span>
+              <strong>{tr(`Step ${stepNumber} of ${steps.length}`)}</strong>
+              <span className="small muted">{tr(stepTitle)}</span>
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               {steps.map((name, i) => (
@@ -58,10 +60,10 @@ export default function Registration() {
         <>
       <div className="bg-primary text-white p-4 rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h1 className="text-xl font-bold flex items-center gap-2">
-          👤 New Patient Registration
+          👤 {tr("New Patient Registration")}
         </h1>
         <span className="text-sm font-medium bg-white/20 px-3 py-1 rounded-lg">
-          Step {stepNumber} of {steps.length} — {stepTitle}
+          {tr(`Step ${stepNumber} of ${steps.length}`)} — {tr(stepTitle)}
         </span>
       </div>
 
@@ -97,7 +99,7 @@ export default function Registration() {
                 onClick={cancel}
                 className="px-6 py-2.5 h-auto border-2 text-text"
               >
-                Cancel
+                {tr("Cancel")}
               </Button>
               <patientForm.Subscribe
                 selector={(state) => [state.canSubmit, state.isSubmitting]}
@@ -107,7 +109,7 @@ export default function Registration() {
                     disabled={!canSubmit || isSubmitting || isFormSubmitting}
                     className="px-6 py-2.5 h-auto"
                   >
-                    {isSubmitting ? "Saving..." : "Save & Next"}
+                    {isSubmitting ? tr("Saving...") : tr("Save & Next")}
                   </Button>
                 )}
               />
@@ -136,7 +138,7 @@ export default function Registration() {
                 onClick={() => setStep("details")}
                 className="px-6 py-2.5 h-auto border-2 text-text"
               >
-                Back
+                {tr("Back")}
               </Button>
               <historyForm.Subscribe
                 selector={(state) => [state.canSubmit, state.isSubmitting]}
@@ -146,7 +148,7 @@ export default function Registration() {
                     disabled={!canSubmit || isSubmitting || isFormSubmitting}
                     className="px-6 py-2.5 h-auto"
                   >
-                    {isSubmitting ? "Saving..." : "Save & Next"}
+                    {isSubmitting ? tr("Saving...") : tr("Save & Next")}
                   </Button>
                 )}
               />
@@ -188,7 +190,7 @@ export default function Registration() {
                 onClick={() => setStep(isSelfRegister ? "health" : "history")}
                 className="px-6 py-2.5 h-auto border-2 text-text"
               >
-                Back
+                {tr("Back")}
               </Button>
               <consentForm.Subscribe
                 selector={(state) => [state.canSubmit, state.isSubmitting]}
@@ -199,10 +201,10 @@ export default function Registration() {
                     className="px-6 py-2.5 h-auto"
                   >
                     {isSubmitting
-                      ? "Saving..."
+                      ? tr("Saving...")
                       : isNewView && !isSelfRegister
-                        ? "Sign & continue"
-                        : "Complete Registration"}
+                        ? tr("Sign & continue")
+                        : tr("Complete Registration")}
                   </Button>
                 )}
               />
@@ -216,12 +218,12 @@ export default function Registration() {
               <CheckCircle2 className="w-10 h-10 text-success" />
             </div>
             <h2 className="text-2xl font-bold text-primary-dark">
-              Registration Complete!
+              {tr("Registration Complete!")}
             </h2>
             <p className="text-text-light max-w-md mx-auto">
               {isSelfRegister
-                ? "Thank you for registering with us. Your healer will review your health details before the session."
-                : "The patient demographics, medical history, and consent declaration have been successfully saved."}
+                ? tr("Thank you for registering with us. Your healer will review your health details before the session.")
+                : tr("The patient demographics, medical history, and consent declaration have been successfully saved.")}
             </p>
             <div className="pt-6">
               {!isSelfRegister && (
@@ -229,7 +231,7 @@ export default function Registration() {
                   onClick={startAnother}
                   className="px-6 py-2.5 h-auto"
                 >
-                  Register Another Patient
+                  {tr("Register Another Patient")}
                 </Button>
               )}
             </div>

@@ -9,6 +9,7 @@ import {
 } from "@/pages/schemas/RegistrationSchemas";
 import { Button, Card, EmptyState, Form, FormActions, Page, PageHeader, PublicFrame, Stack, StepProgress, Surface } from "@/ui-new/ds";
 import { SchemaForm } from "../../shared/SchemaForm";
+import { usePhrase } from "@/i18n/phrases";
 
 const STEP_ICONS: Record<StepName, ReactNode> = {
   details: <UserRound />,
@@ -40,19 +41,20 @@ function StepForm({
   backLabel?: string;
   submitLabel?: string;
 }) {
+  const tr = usePhrase();
   return (
-    <Form onSubmit={form.handleSubmit} aria-label={label}>
-      <Card title={label} icon={STEP_ICONS[reg.step]}>
+    <Form onSubmit={form.handleSubmit} aria-label={tr(label)}>
+      <Card title={tr(label)} icon={STEP_ICONS[reg.step]}>
         <SchemaForm form={form} schema={schema} />
       </Card>
       <FormActions>
         <Button intent="ghost" onClick={back}>
-          {backLabel}
+          {tr(backLabel)}
         </Button>
         <form.Subscribe selector={(s: any) => s.isSubmitting}>
           {(submitting: boolean) => (
             <Button type="submit" loading={submitting || reg.isSubmitting}>
-              {submitLabel}
+              {tr(submitLabel)}
             </Button>
           )}
         </form.Subscribe>
@@ -62,6 +64,7 @@ function StepForm({
 }
 
 function Steps({ reg }: { reg: Registration }) {
+  const tr = usePhrase();
   return (
     <>
       {reg.step === "details" && (
@@ -103,13 +106,13 @@ function Steps({ reg }: { reg: Registration }) {
         <Surface>
           <EmptyState
             icon={<CircleCheck />}
-            title="Registration complete"
+            title={tr("Registration complete")}
             description={
               reg.isSelfRegister
-                ? "Thank you for registering. Your healer will review your health details before the session."
-                : "The patient's details, medical history and signed declaration are saved."
+                ? tr("Thank you for registering. Your healer will review your health details before the session.")
+                : tr("The patient's details, medical history and signed declaration are saved.")
             }
-            actions={!reg.isSelfRegister && <Button intent="primary" onClick={reg.startAnother}>Register another patient</Button>}
+            actions={!reg.isSelfRegister && <Button intent="primary" onClick={reg.startAnother}>{tr("Register another patient")}</Button>}
           />
         </Surface>
       )}
@@ -120,14 +123,15 @@ function Steps({ reg }: { reg: Registration }) {
 /** New patient registration, by the healer in the app or by the patient from a link. */
 export default function RegistrationScreen() {
   const reg = useRegistration();
+  const tr = usePhrase();
   const content = (
     <Page width="default">
       <PageHeader
-        title={reg.isSelfRegister ? "Register with your healer" : "New patient"}
-        description={reg.isSelfRegister ? "Your details stay with your healer." : "Details, medical history and the signed declaration."}
+        title={tr(reg.isSelfRegister ? "Register with your healer" : "New patient")}
+        description={tr(reg.isSelfRegister ? "Your details stay with your healer." : "Details, medical history and the signed declaration.")}
       />
       <Stack gap="md">
-        <StepProgress steps={reg.steps.map((s) => STEP_TITLES[s])} current={reg.stepNumber - 1} />
+        <StepProgress steps={reg.steps.map((s) => tr(STEP_TITLES[s]))} current={reg.stepNumber - 1} />
         <Steps reg={reg} />
       </Stack>
     </Page>

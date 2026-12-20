@@ -1,6 +1,7 @@
 import { SeveritySlider, severityBand } from "@/ui-new/components/SeveritySlider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
+import { usePhrase } from "@/i18n/phrases";
 
 export interface FeedbackSymptom {
   caseSymptomId: string;
@@ -26,6 +27,7 @@ export function SymptomRatingList({
   isNewView: boolean;
   loading?: boolean;
 }) {
+  const tr = usePhrase();
   if (loading) {
     return (
       <div className="space-y-4">
@@ -37,7 +39,7 @@ export function SymptomRatingList({
   }
 
   if (symptoms.length === 0) {
-    return <p className="text-sm text-text-light italic">No symptoms recorded for this case.</p>;
+    return <p className="text-sm text-text-light italic">{tr("No symptoms recorded for this case.")}</p>;
   }
 
   return (
@@ -68,16 +70,16 @@ export function SymptomRatingList({
                     // Commit as well as change, so releasing on the starting 0 still records "0 · None".
                     onValueChange={([v]) => onChange(symptom.caseSymptomId, v)}
                     onValueCommit={([v]) => onChange(symptom.caseSymptomId, v)}
-                    aria-label={`${symptom.name}: severity from 0 (none) to 10 (worst)`}
+                    aria-label={tr(`${symptom.name}: severity from 0 (none) to 10 (worst)`)}
                     className="flex-1"
                   />
                   <span className="w-28 text-right text-sm font-semibold text-text">
-                    {rated ? `${severity} · ${severityBand(severity).label}` : "Not rated yet"}
+                    {rated ? `${severity} · ${tr(severityBand(severity).label)}` : tr("Not rated yet")}
                   </span>
                 </div>
                 <div className="flex justify-between text-xs text-text-light">
-                  <span>0 None</span>
-                  <span>10 Worst</span>
+                  <span>0 {tr("None")}</span>
+                  <span>10 {tr("Worst")}</span>
                 </div>
               </div>
             )}

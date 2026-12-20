@@ -3,12 +3,17 @@ import { CalendarDays, CircleCheck, MessageSquareText, Send, Stethoscope } from 
 import { SymptomRatingList } from "@/components/feedback/SymptomRatingList";
 import { usePatientFeedback } from "@/hooks/usePatientFeedback";
 import { Banner, Button, Card, EmptyState, FormActions, Page, PageHeader, PublicFrame, Skeleton, Stack, Surface, Tag, TextAreaField } from "@/ui-new/ds";
+import { useTranslation } from "react-i18next";
+import { usePhrase } from "@/i18n/phrases";
 
-const formatDay = (isoDay: string) => new Date(`${isoDay}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const formatDay = (isoDay: string, language: string) =>
+  new Date(`${isoDay}T00:00:00`).toLocaleDateString(language === "en" ? undefined : language, { day: "numeric", month: "short", year: "numeric" });
 
 /** The patient rates their symptoms after a healing, from the link their healer sent. */
 export default function PatientFeedbackScreen() {
   const fb = usePatientFeedback();
+  const tr = usePhrase();
+  const { i18n } = useTranslation();
   const [nothingRated, setNothingRated] = useState(false);
 
   const send = () => {
@@ -23,7 +28,7 @@ export default function PatientFeedbackScreen() {
   let body;
   if (fb.isInitializing) {
     body = (
-      <Stack gap="sm" aria-busy="true" aria-label="Opening your feedback form">
+      <Stack gap="sm" aria-busy="true" aria-label={tr("Opening your feedback form")}>
         <Skeleton className="h-8 w-48 rounded-lg" />
         <Skeleton className="h-48 w-full rounded-2xl" />
       </Stack>
@@ -33,8 +38,8 @@ export default function PatientFeedbackScreen() {
       <Surface>
         <EmptyState
           icon={<CircleCheck />}
-          title="Thank you"
-          description="Your feedback is with your healer. We appreciate you taking the time to tell us how you feel."
+          title={tr("Thank you")}
+          description={tr("Your feedback is with your healer. We appreciate you taking the time to tell us how you feel.")}
         />
       </Surface>
     );
@@ -42,36 +47,36 @@ export default function PatientFeedbackScreen() {
     body = (
       <Stack gap="md">
         <PageHeader
-          title={fb.isFinal ? "Final feedback" : "How are you feeling?"}
-          description="Rate the symptoms you feel right now. It takes about a minute."
+          title={tr(fb.isFinal ? "Final feedback" : "How are you feeling?")}
+          description={tr("Rate the symptoms you feel right now. It takes about a minute.")}
           meta={
             fb.healingDate && (
               <Tag tone="brand">
-                <CalendarDays className="size-3.5" aria-hidden="true" /> Healing on {formatDay(fb.healingDate)}
+                <CalendarDays className="size-3.5" aria-hidden="true" /> {tr(`Healing on ${formatDay(fb.healingDate, i18n.language)}`)}
               </Tag>
             )
           }
         />
-        <Card title="Your symptoms" description="How strong each one feels today." icon={<Stethoscope />}>
+        <Card title={tr("Your symptoms")} description={tr("How strong each one feels today.")} icon={<Stethoscope />}>
           <SymptomRatingList symptoms={fb.availableSymptoms} ratings={fb.symptomRatings} onChange={fb.setRating} isNewView loading={fb.isLoading} />
         </Card>
-        <Card title="Anything else?" description="Optional. Tell your healer whatever you'd like them to know." icon={<MessageSquareText />}>
+        <Card title={tr("Anything else?")} description={tr("Optional. Tell your healer whatever you'd like them to know.")} icon={<MessageSquareText />}>
           <TextAreaField
-            label="Comments"
+            label={tr("Comments")}
             hideLabel
             value={fb.feedbackText}
             onChange={(e) => fb.setFeedbackText(e.target.value)}
-            placeholder="Type your feedback here"
+            placeholder={tr("Type your feedback here")}
             maxLength={fb.textLimit}
             labelAside={`${fb.feedbackText.length}/${fb.textLimit}`}
             className="min-h-32"
           />
         </Card>
-        {nothingRated && <Banner tone="warning">Rate at least one symptom to send your feedback.</Banner>}
+        {nothingRated && <Banner tone="warning">{tr("Rate at least one symptom to send your feedback.")}</Banner>}
         {fb.submitError && <Banner tone="danger">{fb.submitError}</Banner>}
         <FormActions>
           <Button intent="primary" trailingIcon={<Send />} loading={fb.isSubmitting} disabled={fb.isLoading} onClick={send}>
-            Send feedback
+            {tr("Send feedback")}
           </Button>
         </FormActions>
       </Stack>

@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { usePhrase } from "@/i18n/phrases"
 
 /**
  * Bridge between @tanstack/react-form field APIs and the shadcn primitives.
@@ -32,10 +33,11 @@ export type TanstackField = {
 }
 
 export function FieldError({ errors }: { errors: any[] | undefined }) {
+  const tr = usePhrase()
   if (!errors || errors.length === 0) return null
   // TanStack Form collects errors per cause (onChange + onSubmit), so the same
   // message can appear twice — show each distinct message once.
-  const unique = [...new Set(errors.filter(Boolean).map(String))]
+  const unique = [...new Set(errors.filter(Boolean).map((e) => tr(String(e))))]
   if (unique.length === 0) return null
   return <p className="text-danger text-xs mt-1">{unique.join(", ")}</p>
 }

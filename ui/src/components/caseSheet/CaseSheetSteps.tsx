@@ -4,15 +4,17 @@ import { Button } from "@/components/ui/button";
 import { DynamicFormEngine, type FormSchema } from "@/components/DynamicFormEngine";
 import { cn } from "@/lib/utils";
 import { CASE_SHEET_STEPS, LAST_STEP, PatternCheckContext } from "./useCaseSheetSteps";
+import { usePhrase } from "@/i18n/phrases";
 
 /** The step names as chips on a laptop, and as "Step 1 of 3" on a phone. */
 function StepHeader({ step, onSelect }: { step: number; onSelect: (step: number) => void }) {
+  const tr = usePhrase();
   const next = CASE_SHEET_STEPS[step + 1];
   return (
-    <nav aria-label="Case details steps">
+    <nav aria-label={tr("Case details steps")}>
       <p className="text-sm text-muted-foreground md:hidden">
-        Step {step + 1} of {CASE_SHEET_STEPS.length}
-        {next ? ` · Next: ${next.toLowerCase()}` : ""}
+        {tr(`Step ${step + 1} of ${CASE_SHEET_STEPS.length}`)}
+        {next ? ` · ${tr(`Next: ${tr(next).toLowerCase()}`)}` : ""}
       </p>
       <ol className="hidden items-center gap-3 md:flex">
         {CASE_SHEET_STEPS.map((title, i) => (
@@ -36,7 +38,7 @@ function StepHeader({ step, onSelect }: { step: number; onSelect: (step: number)
                 >
                   {i < step ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : i + 1}
                 </span>
-                {title}
+                {tr(title)}
               </button>
             </li>
           </Fragment>
@@ -87,17 +89,18 @@ export function CaseSheetStepButtons({
   onSelect: (step: number) => void;
   submit: ReactNode;
 }) {
+  const tr = usePhrase();
   return (
     <div className="flex w-full flex-col-reverse gap-3 sm:w-auto sm:flex-row">
       {step > 0 && (
         <Button type="button" variant="outline" onClick={() => onSelect(step - 1)} className="h-auto px-6 py-2.5">
-          Back to {CASE_SHEET_STEPS[step - 1].toLowerCase()}
+          {tr(`Back to ${tr(CASE_SHEET_STEPS[step - 1]).toLowerCase()}`)}
         </Button>
       )}
       {/* Keys keep Next and Save as separate elements: a reused button would submit on the click that reveals Save. */}
       {step < LAST_STEP ? (
         <Button key="next" type="button" onClick={() => onSelect(step + 1)} className="h-auto px-6 py-2.5">
-          Next: {CASE_SHEET_STEPS[step + 1].toLowerCase()}
+          {tr(`Next: ${tr(CASE_SHEET_STEPS[step + 1]).toLowerCase()}`)}
         </Button>
       ) : (
         <Fragment key="submit">{submit}</Fragment>

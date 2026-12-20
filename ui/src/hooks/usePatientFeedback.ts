@@ -5,6 +5,7 @@ import { persistIsFinalFlag, readIsFinalFlag } from "@/lib/feedbackFlag";
 import type { FeedbackSymptom } from "@/components/feedback/SymptomRatingList";
 import { toSymptomRating } from "@/lib/symptomRating";
 import { TEXT_LIMITS } from "@/lib/textLimits";
+import { usePhrase } from "@/i18n/phrases";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- axios errors are read loosely, as before */
 
@@ -15,6 +16,7 @@ import { TEXT_LIMITS } from "@/lib/textLimits";
 export function usePatientFeedback() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const tr = usePhrase();
 
   const [sessionReady, setSessionReady] = useState(false);
 
@@ -153,9 +155,7 @@ export function usePatientFeedback() {
         setIsSubmitted(true);
         return;
       }
-      setSubmitError(
-        "Something went wrong while submitting. Please try again."
-      );
+      setSubmitError(tr("Something went wrong while submitting. Please try again."));
     } finally {
       setIsSubmitting(false);
     }

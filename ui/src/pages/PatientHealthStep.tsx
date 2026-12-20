@@ -4,6 +4,7 @@ import { useCaseSheetSteps } from "../components/caseSheet/useCaseSheetSteps";
 import { patientSessionSchema } from "./schemas/patientSessionSchema";
 import { Button } from "@/components/ui/button";
 import { emptyHealthValues, type HealthValues } from "../lib/patientHealth";
+import { usePhrase } from "../i18n/phrases";
 
 /**
  * The health details step of self-registration. It saves nothing: the values go back to the registration,
@@ -22,6 +23,7 @@ export default function PatientHealthStep({
   });
 
   const steps = useCaseSheetSteps(form);
+  const tr = usePhrase();
 
   return (
     <form
@@ -40,7 +42,7 @@ export default function PatientHealthStep({
       <div className="flex flex-wrap justify-end gap-4 pt-4 border-t border-border">
         {steps.step === 0 && onBack && (
           <Button type="button" variant="outline" onClick={onBack} className="px-6 py-2.5 h-auto">
-            Back to medical history
+            {tr("Back to medical history")}
           </Button>
         )}
         <CaseSheetStepButtons
@@ -48,7 +50,7 @@ export default function PatientHealthStep({
           onSelect={steps.goTo}
           submit={
             <Button type="submit" className="px-6 py-2.5 h-auto gap-2">
-              Next: declaration
+              {tr("Next: declaration")}
             </Button>
           }
         />

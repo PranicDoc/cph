@@ -19,7 +19,7 @@ export type LanguageCode = (typeof LANGUAGES)[number]["code"];
 export const DEFAULT_LANGUAGE: LanguageCode = "en";
 
 /** Every group of labels. Each is one JSON file per language under locales/<code>/. */
-export const NAMESPACES = ["common", "language", "nav", "auth", "dashboard"] as const;
+export const NAMESPACES = ["common", "language", "nav", "auth", "dashboard", "patient"] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];
 
