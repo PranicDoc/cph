@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { credentials, makePatient } from '../fixtures/test-data';
+import { describeRefusal } from '../scripts/sign-in-refusal.mjs';
 
 // Radix selects and the multi-select trigger are both role combobox; the label sits in the same wrapper div.
 const field = (page: Page, label: string) => page.locator('div')
@@ -32,7 +33,16 @@ test('healer registers a patient and sees them in the list', async ({ page }, te
     await page.getByPlaceholder('Enter your email').fill(creds.username);
     await page.getByPlaceholder('Enter your password').fill(creds.password);
     const consents = page.waitForResponse(r => r.url().includes('/api/v1/consents/outstanding'));
+    const signIn = page.waitForResponse(r =>
+      r.url().includes('/api/v1/auth/login') && r.request().method() === 'POST').catch(() => null);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    const answer = await signIn;
+    if (!answer) throw new Error('sign-in was refused: the page never sent the sign-in request');
+    if (!answer.ok()) {
+      // The log then says why (wrong account, Cloudflare, rate limit), without the screenshot.
+      throw new Error(`sign-in was refused: ${describeRefusal({
+        status: answer.status(), headers: answer.headers(), body: await answer.text().catch(() => '') })}`);
+    }
     await expect(page, 'sign-in was refused').not.toHaveURL(/\/login/);
     const res = await consents;
     expect(res.ok(), 'consent check failed: the healer is sent to /legal-center').toBe(true);
