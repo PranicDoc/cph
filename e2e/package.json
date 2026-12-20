@@ -8,7 +8,7 @@
   "scripts": {
     "test": "playwright test",
     "test:summary": "node --test scripts/summary.test.mjs",
-    "test:unit": "node --test scripts/summary.test.mjs reporters/cleanup.test.mjs",
+    "test:unit": "node --test scripts/summary.test.mjs scripts/sign-in-refusal.test.mjs reporters/cleanup.test.mjs",
     "test:pdf": "playwright test -c playwright.pdf.config.ts"
   },
   "devDependencies": {
