@@ -17,14 +17,14 @@ import {
 } from "@/lib/chiefComplaints";
 import { usePhrase } from "@/i18n/phrases";
 
-// One row per problem on every screen size, so a phone reads the same as a desktop. The columns are
-// narrower on a phone so the problem keeps most of the width.
-const ROW_GRID =
-  "grid-cols-[minmax(0,1fr)_3.75rem_6rem_2.25rem] gap-1.5 md:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_2.5rem] md:gap-3";
+// Phone: the problem and its remove button on the first line, duration and period under it.
+// Wider screens: everything on one line. The fields line up in every block, however many are added.
+const BLOCK_GRID =
+  "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] md:grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_2.5rem]";
 
 /**
- * The chief complaint as a table: problem, duration, period. A blank problem is skipped on save; a problem
- * needs both a duration and a period. Up to 10 rows. The same columns show on a phone, a little narrower.
+ * The chief complaints, one block per problem, each field with its label above it. A blank problem is skipped on save; a problem
+ * needs both a duration and a period. Up to 10 problems.
  */
 export function ChiefComplaintsField({
   value,
@@ -52,13 +52,6 @@ export function ChiefComplaintsField({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-lg border border-border">
-        <div className={`grid border-b border-border bg-muted/50 px-2 py-2 text-xs font-semibold text-muted-foreground md:px-3 ${ROW_GRID}`}>
-          <span>{tr("Problem")}</span>
-          <span>{tr("Duration")}</span>
-          <span>{tr("Period")}</span>
-          <span />
-        </div>
         {rows.map((row, i) => {
           const showErrors = visited.has(i);
           const dErr = showErrors ? durationError(row) : undefined;
@@ -67,12 +60,15 @@ export function ChiefComplaintsField({
           return (
             <div
               key={row.id ?? i}
-              className={`grid items-start border-b border-border p-2 last:border-b-0 md:p-3 ${ROW_GRID} ${missingDuration ? "bg-amber-50 dark:bg-amber-950/20" : ""}`}
+              role="group"
+              aria-label={tr(`Problem ${i + 1}`)}
+              className={`grid items-start gap-3 rounded-lg border border-border p-3 ${BLOCK_GRID} ${missingDuration ? "bg-amber-50 dark:bg-amber-950/20" : ""}`}
             >
-              <div className="space-y-1.5">
-                <Label className="sr-only" htmlFor={`cc-problem-${i}`}>{tr(`Problem ${i + 1}`)}</Label>
+              <div className="col-span-2 space-y-1.5 md:col-span-1">
+                <Label htmlFor={`cc-problem-${i}`}>{tr("Problem")}</Label>
                 <Input
                   id={`cc-problem-${i}`}
+                  aria-label={tr(`Problem ${i + 1}`)}
                   value={row.problem}
                   maxLength={TEXT_LIMITS.shortText}
                   disabled={readOnly}
@@ -86,10 +82,11 @@ export function ChiefComplaintsField({
                   </span>
                 )}
               </div>
-              <div className="space-y-1.5">
-                <Label className="sr-only" htmlFor={`cc-duration-${i}`}>{tr(`Duration ${i + 1}`)}</Label>
+              <div className="space-y-1.5 max-md:row-start-2">
+                <Label htmlFor={`cc-duration-${i}`}>{tr("Duration")}</Label>
                 <Input
                   id={`cc-duration-${i}`}
+                  aria-label={tr(`Duration ${i + 1}`)}
                   type="number"
                   inputMode="numeric"
                   min={1}
@@ -101,15 +98,16 @@ export function ChiefComplaintsField({
                   onChange={(e) => update(i, { durationValue: e.target.value })}
                   onBlur={() => markVisited(i)}
                 />
+                {dErr && <p className="text-xs text-danger">{tr(dErr)}</p>}
               </div>
-              <div className="space-y-1.5">
-                <Label className="sr-only" htmlFor={`cc-period-${i}`}>{tr(`Period ${i + 1}`)}</Label>
+              <div className="space-y-1.5 max-md:row-start-2">
+                <Label htmlFor={`cc-period-${i}`}>{tr("Period")}</Label>
                 <Select
                   value={row.durationUnit || ""}
                   disabled={readOnly}
                   onValueChange={(v) => { update(i, { durationUnit: v as ChiefComplaintRow["durationUnit"] }); markVisited(i); }}
                 >
-                  <SelectTrigger id={`cc-period-${i}`} className="w-full px-2 md:px-3" aria-invalid={!!pErr || undefined}>
+                  <SelectTrigger id={`cc-period-${i}`} aria-label={tr(`Period ${i + 1}`)} className="w-full px-2 md:px-3" aria-invalid={!!pErr || undefined}>
                     <SelectValue placeholder={tr("Select")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -118,32 +116,27 @@ export function ChiefComplaintsField({
                     ))}
                   </SelectContent>
                 </Select>
+                {pErr && <p className="text-xs text-danger">{tr(pErr)}</p>}
               </div>
               {!readOnly && (
-                <div className="flex items-start justify-center">
+                // An empty label line above the button keeps it level with the fields.
+                <div className="space-y-1.5">
+                  <Label aria-hidden="true" className="invisible">&nbsp;</Label>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     aria-label={tr(`Remove problem ${i + 1}`)}
                     onClick={() => remove(i)}
-                    className="text-danger"
+                    className="h-10.5 text-danger"
                   >
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
               )}
-              {(dErr || pErr) && (
-                // Under the whole row, so a narrow phone column never squeezes the message.
-                <div className="col-span-full space-y-0.5">
-                  {dErr && <p className="text-xs text-danger">{tr(dErr)}</p>}
-                  {pErr && <p className="text-xs text-danger">{tr(pErr)}</p>}
-                </div>
-              )}
             </div>
           );
         })}
-      </div>
       {!readOnly && (
         <div className="flex items-center gap-3">
           <Button
