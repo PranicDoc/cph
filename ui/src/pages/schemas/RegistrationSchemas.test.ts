@@ -61,6 +61,15 @@ describe("patientEditSchema", () => {
   });
 });
 
+describe("Diet options", () => {
+  it("offers vegetarian, non-vegetarian and vegan, and keeps Mixed for records already saved with it", () => {
+    const options = patientMedicalHistorySchema.flatMap((g) => g.fields).find((f) => f.name === "diet")?.options;
+
+    expect(options?.filter((o) => !o.hidden).map((o) => o.value)).toEqual(["VEGETARIAN", "NON_VEGETARIAN", "VEGAN"]);
+    expect(options?.find((o) => o.value === "MIXED")).toMatchObject({ label: "Mixed", hidden: true });
+  });
+});
+
 describe("General Health options", () => {
   it("keeps Fair for records already saved with it, but hides it from new picks", () => {
     const options = patientMedicalHistorySchema.flatMap((g) => g.fields).find((f) => f.name === "generalHealth")?.options;
