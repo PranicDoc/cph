@@ -17,8 +17,8 @@ import java.util.UUID;
  * PATIENT-role token (cph/ui Feedback.tsx), where the {@code @rbacAuthz} capability gate
  * returns {@code false} for every real caller ({@code getCurrentRole() == "PATIENT"}, and
  * the owning healer holds no grants) — a gate here would 403 every patient feedback
- * submission (D-19). {@code Resource.FEEDBACK} is therefore enforced solely by
- * {@code CaseController.resendFeedback} (healer-only), and {@code FEEDBACK} allow-lists
+ * submission (D-19). {@code Resource.FEEDBACK} is therefore enforced only by
+ * {@code CaseController.resendFeedback} and {@code shareFeedbackLink} (healer-only), and {@code FEEDBACK} allow-lists
  * {@code CREATE} only. Openness is asserted by absence plus a named allow-list test (D-07),
  * not by a marker annotation, matching the Phase 40 source-sweep style.
  */

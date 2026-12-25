@@ -1,4 +1,4 @@
-import { BookText, CircleCheck, ClipboardList, CreditCard, Eye, MessageSquareText, Pencil, Play, Trash2 } from "lucide-react";
+import { BookText, CircleCheck, ClipboardList, CreditCard, Eye, MessageSquareText, Pencil, Play, Send, Trash2 } from "lucide-react";
 import type { ComputedPatient } from "@/context/PatientContext";
 import type { CaseReviewStatusResponse } from "@/types/review";
 import { ActionMenu, Inline, type ActionMenuItem } from "@/ui-new/ds";
@@ -51,6 +51,7 @@ export function PatientRowActions({
   // Feedback can be recorded on any started case; a draft has had no healing yet.
   if (hasCase && status !== "LOCKED" && status !== "DRAFT") {
     items.push({ label: "Record feedback", icon: <MessageSquareText />, onSelect: () => actions.feedback(patient) });
+    items.push({ label: "Share feedback link", icon: <Send />, onSelect: () => actions.shareFeedback.ask(patient) });
   }
   if (hasCase && status === "CLOSED") {
     items.push({ label: "Case summary", icon: <ClipboardList />, onSelect: () => actions.summary(patient) });

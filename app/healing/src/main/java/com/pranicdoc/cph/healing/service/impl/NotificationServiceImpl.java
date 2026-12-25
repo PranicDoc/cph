@@ -2,6 +2,7 @@ package com.pranicdoc.cph.healing.service.impl;
 
 import com.pranicdoc.cph.common.enums.LinkStatus;
 import com.pranicdoc.cph.common.util.PhoneNumberFormatter;
+import com.pranicdoc.cph.healing.dto.FeedbackLinkResponse;
 import com.pranicdoc.cph.healing.model.HealingCase;
 import com.pranicdoc.cph.healing.model.HealingSession;
 import com.pranicdoc.cph.healing.service.NotificationService;
@@ -62,6 +63,38 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     /**
+     * Hands out the link the patient may already have, given its full lifetime again, so an earlier
+     * message keeps working; makes a new one only when none is usable.
+     */
+    @Override
+    public FeedbackLinkResponse shareableFeedbackLink(HealingSession session, boolean isFinal) {
+        HealingCase healingCase = session.getHealingCase();
+        Instant now = Instant.now();
+        FeedbackLink link = feedbackLinkRepository
+                .findUsable(healingCase.getId(), isFinal, LinkStatus.ACTIVE, now).stream()
+                .findFirst()
+                .orElse(null);
+        if (link == null) {
+            feedbackLinkRepository.closeExpired(healingCase.getId(), isFinal, LinkStatus.USED, LinkStatus.ACTIVE, now);
+            link = createFeedbackLink(healingCase, isFinal);
+        } else {
+            link.setExpiresAt(now.plus(feedbackLinkExpiryHours, ChronoUnit.HOURS));
+            link = feedbackLinkRepository.save(link);
+        }
+        return new FeedbackLinkResponse(link.buildUrl(feedbackUrl), feedbackMessage(session, link),
+                whatsappNumber(healingCase), link.getExpiresAt());
+    }
+
+    /** Null when the stored contact is not a phone number; the healer then picks the chat themselves. */
+    private String whatsappNumber(HealingCase healingCase) {
+        try {
+            return phoneNumberFormatter.formatToE164(patientService.getById(healingCase.getPatientId()).contact());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /**
      * Asks for the row to be sent right after this transaction commits (OutboxDispatchListener).
      * Best-effort: a publish failure must not roll back the caller's transaction and lose the row —
      * it stays PENDING and OutboxSweeper sends it within 30 min.
@@ -75,11 +108,12 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     private NotificationOutbox getNotificationOutbox(HealingSession session, String patientNumber, boolean isFinal) {
-        String dateStr = session.getSessionDate() != null ? session.getSessionDate().toString() : "recently";
-        Integer sessionNum = session.getSessionNumber();
-        HealingCase healingCase = session.getHealingCase();
+        FeedbackLink feedbackLink = createFeedbackLink(session.getHealingCase(), isFinal);
+        return new NotificationOutbox(patientNumber, feedbackMessage(session, feedbackLink));
+    }
 
-        FeedbackLink feedbackLink = feedbackLinkRepository.save(
+    private FeedbackLink createFeedbackLink(HealingCase healingCase, boolean isFinal) {
+        return feedbackLinkRepository.save(
                 FeedbackLink.builder()
                         .token(UUID.randomUUID().toString())
                         .caseId(healingCase.getId())
@@ -93,13 +127,14 @@ public class NotificationServiceImpl implements NotificationService {
                         .expiresAt(Instant.now().plus(feedbackLinkExpiryHours, ChronoUnit.HOURS))
                         .build()
         );
+    }
 
-        String url = feedbackLink.buildUrl(feedbackUrl);
-        String message = String.format(
+    private String feedbackMessage(HealingSession session, FeedbackLink feedbackLink) {
+        String dateStr = session.getSessionDate() != null ? session.getSessionDate().toString() : "recently";
+        return String.format(
                 "Hello, your healing session (Session #%d) on %s is marked as complete. " +
                         "Please take a moment to log your feedback. " +
-                        "%s", sessionNum, dateStr, url
+                        "%s", session.getSessionNumber(), dateStr, feedbackLink.buildUrl(feedbackUrl)
         );
-        return new NotificationOutbox(patientNumber, message);
     }
 }

@@ -74,7 +74,7 @@ class RbacResourceOperationCatalogTest {
     @Test
     void feedbackResourceSupportsOnlyCreate() {
         assertEquals(Set.of(Operation.CREATE), Resource.FEEDBACK.getSupportedOperations(),
-                "FEEDBACK is enforced solely by CaseController.resendFeedback; D-19 dropped READ "
+                "FEEDBACK is enforced only by CaseController.resendFeedback and shareFeedbackLink; D-19 dropped READ "
                         + "because the only candidate read endpoint, CaseController.getSymptomsForFeedback, "
                         + "is reachable only via a PATIENT-role token where @rbacAuthz returns false for "
                         + "every real caller — a FEEDBACK:READ gate would 403 the patient feedback form");

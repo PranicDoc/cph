@@ -135,7 +135,7 @@ class FeedbackControllerAuthorizationContractTest {
     void feedbackResourceSupportsOnlyCreateAndNotRead() {
         assertThat(Resource.FEEDBACK.getSupportedOperations())
                 .as("Resource.FEEDBACK allow-lists exactly {CREATE} (D-19, amending D-01's {READ, CREATE}) — "
-                        + "FEEDBACK:CREATE is enforced solely by the healer-only CaseController.resendFeedback")
+                        + "FEEDBACK:CREATE is enforced only by the healer-only CaseController.resendFeedback and shareFeedbackLink")
                 .isEqualTo(Set.of(Operation.CREATE));
         assertThat(Resource.FEEDBACK.supports(Operation.READ))
                 .as("FEEDBACK:READ is NOT allow-listed (D-19). A FEEDBACK:READ gate on "

@@ -326,8 +326,8 @@ public class CaseController {
         );
     }
 
-    // FEEDBACK:CREATE (D-05) — resendFeedback is the SOLE enforcement site for the whole
-    // FEEDBACK resource; it re-triggers a patient feedback request and is healer-only.
+    // FEEDBACK:CREATE (D-05) — resendFeedback and shareFeedbackLink are the only enforcement sites
+    // for the FEEDBACK resource; both ask the patient for feedback and are healer-only.
     @PreAuthorize("@rbacAuthz.hasPermission('FEEDBACK','CREATE')")
     @PostMapping("/{id}/resend-feedback")
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
@@ -335,9 +335,16 @@ public class CaseController {
         caseService.resendFeedback(id, isFinal);
     }
 
+    // Gives the healer the link to send from their own phone; the app sends nothing itself.
+    @PreAuthorize("@rbacAuthz.hasPermission('FEEDBACK','CREATE')")
+    @PostMapping("/{id}/feedback-link")
+    public FeedbackLinkResponse shareFeedbackLink(@PathVariable UUID id, @RequestParam boolean isFinal) {
+        return feedbackService.shareLink(id, isFinal);
+    }
+
     // CASE:UPDATE, like addSymptom: the healer records the patient's feedback on the case by hand
-    // (Patients list) instead of waiting on the WhatsApp link. Not FEEDBACK:CREATE, which stays
-    // resendFeedback's alone (D-05); the patient's own submission stays on FeedbackController's
+    // (Patients list) instead of waiting on the WhatsApp link. Not FEEDBACK:CREATE, which is
+    // for asking the patient (D-05); the patient's own submission stays on FeedbackController's
     // ungated patient-token endpoints.
     @PreAuthorize("@rbacAuthz.hasPermission('CASE','UPDATE')")
     @PostMapping("/{id}/feedback")

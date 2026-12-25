@@ -11,6 +11,7 @@ import com.pranicdoc.cph.common.exception.FeedbackAlreadySubmittedException;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.common.validation.TextLimits;
 import com.pranicdoc.cph.healing.dto.CaseFeedbackResponse;
+import com.pranicdoc.cph.healing.dto.FeedbackLinkResponse;
 import com.pranicdoc.cph.healing.dto.ManualFeedbackRequest;
 import com.pranicdoc.cph.healing.dto.QualitativeFeedbackRequest;
 import com.pranicdoc.cph.healing.dto.SymptomFeedbackRequest;
@@ -23,6 +24,7 @@ import com.pranicdoc.cph.healing.repository.CaseSymptomRepository;
 import com.pranicdoc.cph.healing.repository.QualitativeFeedbackRepository;
 import com.pranicdoc.cph.healing.repository.SessionRepository;
 import com.pranicdoc.cph.healing.repository.SymptomFeedbackRepository;
+import com.pranicdoc.cph.healing.service.NotificationService;
 import com.pranicdoc.cph.notification.repository.FeedbackLinkRepository;
 import com.pranicdoc.cph.review.service.ReviewDismissalService;
 import lombok.RequiredArgsConstructor;
@@ -56,6 +58,7 @@ public class FeedbackService {
     private final SecurityContextUtil securityContextUtil;
     // Feedback is part of the case PDF, so recording it dismisses the case's approved review.
     private final ReviewDismissalService reviewDismissalService;
+    private final NotificationService notificationService;
 
     /**
      * Save symptom feedback for a session (one rating per symptom, scale 0-10). WhatsApp path:
@@ -110,6 +113,20 @@ public class FeedbackService {
             saveManualInterim(caseId, request.sessionId(), symptoms, feedbackText);
         }
         reviewDismissalService.onCaseModified(caseId, "Feedback edited");
+    }
+
+    /**
+     * A feedback link the healer sends from their own WhatsApp. Refused when the patient could not
+     * use it: the case has not started, or this feedback is already recorded.
+     */
+    @Auditable(action = "SHARE_FEEDBACK_LINK")
+    public FeedbackLinkResponse shareLink(UUID caseId, boolean isFinal) {
+        if (ownedCase(caseId).getStatus() == CaseStatus.LOCKED) {
+            throw new CaseLockedException();
+        }
+        HealingSession latest = sessionService.findLatestByCaseIdOrThrow(caseId);
+        rejectSecond(caseId, latest, isFinal ? FeedbackType.FINAL : FeedbackType.INTERIM);
+        return notificationService.shareableFeedbackLink(latest, isFinal);
     }
 
     /** What is recorded for the case, so the healer's form can show it for editing. */

@@ -44,6 +44,7 @@
     "empty": "All reports are up to date"
   },
   "followups": {
+    "share": "Share link",
     "title": "Follow-Up Required",
     "col_link_sent": "Link Sent",
     "col_type": "Type",

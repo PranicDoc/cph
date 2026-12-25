@@ -8,6 +8,7 @@ import com.pranicdoc.cph.common.exception.FeedbackAlreadySubmittedException;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.common.validation.TextLimits;
 import com.pranicdoc.cph.healing.dto.CaseFeedbackResponse;
+import com.pranicdoc.cph.healing.dto.FeedbackLinkResponse;
 import com.pranicdoc.cph.healing.dto.ManualFeedbackRequest;
 import com.pranicdoc.cph.healing.dto.QualitativeFeedbackRequest;
 import com.pranicdoc.cph.healing.dto.SymptomFeedbackRequest;
@@ -66,6 +67,8 @@ class FeedbackServiceManualTest {
     @Mock
     private com.pranicdoc.cph.review.service.ReviewDismissalService reviewDismissalService;
 
+    @Mock private com.pranicdoc.cph.healing.service.NotificationService notificationService;
+
     @InjectMocks private FeedbackService feedbackService;
 
     private final UUID caseId = UUID.randomUUID();
@@ -85,6 +88,30 @@ class FeedbackServiceManualTest {
         // Every symptom these tests rate is one of the case's own.
         lenient().when(caseSymptomRepository.countByHealingCase_IdAndIdIn(org.mockito.ArgumentMatchers.eq(caseId), any()))
                 .thenAnswer(call -> (long) ((java.util.Collection<?>) call.getArgument(1)).size());
+    }
+
+    @Test
+    void shareLink_isForTheLatestSession() {
+        when(sessionService.findLatestByCaseIdOrThrow(caseId)).thenReturn(second);
+        FeedbackLinkResponse link = new FeedbackLinkResponse("url", "message", null, java.time.Instant.now());
+        when(notificationService.shareableFeedbackLink(second, false)).thenReturn(link);
+
+        assertSame(link, feedbackService.shareLink(caseId, false));
+    }
+
+    @Test
+    void shareLink_isRefused_whenItIsNotMyCase_orIsLocked_orTheFeedbackIsAlreadyIn() {
+        when(sessionService.findLatestByCaseIdOrThrow(caseId)).thenReturn(second);
+        when(qualitativeFeedbackRepository.existsByHealingSessionIdAndFeedbackType(second.getId(), FeedbackType.INTERIM))
+                .thenReturn(true);
+        assertThrows(FeedbackAlreadySubmittedException.class, () -> feedbackService.shareLink(caseId, false));
+
+        caseService.findOrThrow(caseId).setStatus(CaseStatus.LOCKED);
+        assertThrows(CaseLockedException.class, () -> feedbackService.shareLink(caseId, false));
+
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(UUID.randomUUID());
+        assertThrows(AccessDeniedException.class, () -> feedbackService.shareLink(caseId, false));
+        verifyNoInteractions(notificationService);
     }
 
     @Test
