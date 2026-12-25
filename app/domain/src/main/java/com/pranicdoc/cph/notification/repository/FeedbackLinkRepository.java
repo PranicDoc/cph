@@ -46,6 +46,24 @@ public interface FeedbackLinkRepository extends JpaRepository<FeedbackLink, Stri
             @Param("healerId") UUID healerId,
             @Param("sentBefore") Instant sentBefore);
 
+    /** Newest first, so a healer sharing by hand gets the link the patient may already have. */
+    @Query("SELECT fl FROM FeedbackLink fl WHERE fl.caseId = :caseId AND fl.isFinal = :isFinal " +
+           "AND fl.status = :active AND fl.expiresAt > :now ORDER BY fl.createdAt DESC")
+    List<FeedbackLink> findUsable(@Param("caseId") UUID caseId,
+                                  @Param("isFinal") boolean isFinal,
+                                  @Param("active") LinkStatus active,
+                                  @Param("now") Instant now);
+
+    /** Closes links that ran out unused, so a replacement does not list the case twice as a follow-up. */
+    @Modifying
+    @Query("UPDATE FeedbackLink fl SET fl.status = :used WHERE fl.caseId = :caseId " +
+           "AND fl.isFinal = :isFinal AND fl.status = :active AND fl.expiresAt <= :now")
+    int closeExpired(@Param("caseId") UUID caseId,
+                     @Param("isFinal") boolean isFinal,
+                     @Param("used") LinkStatus used,
+                     @Param("active") LinkStatus active,
+                     @Param("now") Instant now);
+
     interface FollowupPoint {
         UUID getCaseId();
         String getPatientFirstName();

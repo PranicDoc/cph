@@ -177,9 +177,11 @@ public enum Resource {
     SESSION_PROTOCOL(Operation.CREATE),
 
     /**
-     * Patient feedback cycle. Enforced SOLELY by
+     * Patient feedback cycle. Enforced only by
      * {@code CaseController.resendFeedback}
-     * (POST {@code /api/v1/cases/{id}/resend-feedback}) — healer-only.
+     * (POST {@code /api/v1/cases/{id}/resend-feedback}) and
+     * {@code CaseController.shareFeedbackLink}
+     * (POST {@code /api/v1/cases/{id}/feedback-link}) — healer-only.
      * CREATE only, per D-19 which amends D-01's {@code {READ, CREATE}}: the only
      * candidate read endpoint, {@code CaseController.getSymptomsForFeedback}, is
      * reachable only via a {@code PATIENT}-role token where

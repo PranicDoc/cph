@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -7,6 +7,7 @@ import { usePatient, type ComputedPatient } from "@/context/PatientContext";
 import { useCreditAccount } from "@/hooks/useCreditAccount";
 import api from "@/lib/axios";
 import { extractDetail } from "@/lib/utils";
+import type { FeedbackLinkTarget } from "../feedback/FeedbackLinkSheet";
 
 type HttpError = { response?: { status?: number } };
 const isPaymentRequired = (err: unknown) => (err as HttpError)?.response?.status === 402;
@@ -35,6 +36,8 @@ export function usePatientCaseActions() {
   const skipStartKey = `unlockCase.skipConfirm.${user?.id ?? ""}`;
   const [startTarget, setStartTarget] = useState<ComputedPatient | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ComputedPatient | null>(null);
+  const [feedbackLinkTarget, setFeedbackLinkTarget] = useState<FeedbackLinkTarget | null>(null);
+  const closeFeedbackLink = useCallback(() => setFeedbackLinkTarget(null), []);
   const [pdfPending, setPdfPending] = useState<ReadonlySet<string>>(() => new Set());
 
   const openCase = (patient: ComputedPatient) => {
@@ -112,6 +115,17 @@ export function usePatientCaseActions() {
     complete: (patient: ComputedPatient) => navigate(`/cases/${patient.healingCaseId}/close`, { state: { patient } }),
     feedback: (patient: ComputedPatient) =>
       navigate(`/cases/${patient.healingCaseId}/feedback`, { state: { patientName: patient.fullName } }),
+    /** Final feedback is asked once the case is closed; until then it is about the latest session. */
+    shareFeedback: {
+      target: feedbackLinkTarget,
+      ask: (patient: ComputedPatient) =>
+        setFeedbackLinkTarget({
+          caseId: patient.healingCaseId,
+          patientName: patient.fullName,
+          isFinal: patient.status === "CLOSED",
+        }),
+      close: closeFeedbackLink,
+    },
     summary: (patient: ComputedPatient) => navigate(`/cases/${patient.healingCaseId}/summary`),
     edit: (patient: ComputedPatient) => navigate(`/patients/${patient.id}/edit`),
 

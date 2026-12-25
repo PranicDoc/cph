@@ -5,6 +5,7 @@ import { usePatientList } from "@/context/PatientContext";
 import { useCaseReviewStatuses } from "@/hooks/useCaseReviewStatuses";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { Button, Inline, Page, PageHeader, SearchField, Stack, Tag, Text, Toolbar } from "@/ui-new/ds";
+import { FeedbackLinkSheet } from "../feedback/FeedbackLinkSheet";
 import { DeletePatientDialog, StartCaseDialog } from "./PatientDialogs";
 import { PatientFiltersSheet } from "./PatientFiltersSheet";
 import { PatientsTable } from "./PatientsTable";
@@ -103,6 +104,7 @@ export default function PatientsScreen() {
 
       <PatientFiltersSheet open={filtersOpen} onOpenChange={setFiltersOpen} filters={filters} />
       <SelfRegistrationLinkSheet open={linkOpen} onOpenChange={closeLink} />
+      <FeedbackLinkSheet target={actions.shareFeedback.target} onClose={actions.shareFeedback.close} />
       <StartCaseDialog
         patient={actions.start.target}
         creditsLeft={actions.creditsLeft}

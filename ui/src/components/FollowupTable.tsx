@@ -8,11 +8,12 @@ import { UserCheck } from "lucide-react";
 import { DataTable } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useUiVersion } from "../ui-version";
 import { useFollowups } from "../hooks/useFollowups";
 import api from "../lib/axios";
 import type { FollowupPatient } from "../types/workqueue";
+import { FeedbackLinkSheet, type FeedbackLinkTarget } from "../ui-new/screens/healer/feedback/FeedbackLinkSheet";
 import { useDateLocale } from "../i18n/dates";
 
 interface Props {
@@ -27,6 +28,8 @@ export function FollowupTable({ healerId }: Props) {
   const locale = useDateLocale();
   const { isNewView } = useUiVersion();
   const [page, setPage] = useState(0);
+  const [shareTarget, setShareTarget] = useState<FeedbackLinkTarget | null>(null);
+  const closeShare = useCallback(() => setShareTarget(null), []);
   const { data, isLoading, isError, refetch } = useFollowups(healerId);
   const resendMutation = useMutation({
     mutationKey: ["resend-feedback"],
@@ -62,14 +65,29 @@ export function FollowupTable({ healerId }: Props) {
       cell: ({ row }) => {
         const isSending = resendMutation.isPending && resendMutation.variables?.caseId === row.original.caseId;
         return (
-          <Button
-            variant="link"
-            onClick={() => resendMutation.mutate({ caseId: row.original.caseId, isFinal: row.original.isFinal })}
-            disabled={resendMutation.isPending}
-            className="h-auto p-0 text-xs font-medium"
-          >
-            {isSending ? tc("actions.sending") : tc("actions.resend")}
-          </Button>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="link"
+              onClick={() =>
+                setShareTarget({
+                  caseId: row.original.caseId,
+                  patientName: `${row.original.patientFirstName} ${row.original.patientLastName}`,
+                  isFinal: row.original.isFinal,
+                })
+              }
+              className="h-auto p-0 text-xs font-medium"
+            >
+              {t("followups.share")}
+            </Button>
+            <Button
+              variant="link"
+              onClick={() => resendMutation.mutate({ caseId: row.original.caseId, isFinal: row.original.isFinal })}
+              disabled={resendMutation.isPending}
+              className="h-auto p-0 text-xs font-medium"
+            >
+              {isSending ? tc("actions.sending") : tc("actions.resend")}
+            </Button>
+          </div>
         );
       },
     }),
@@ -92,6 +110,7 @@ export function FollowupTable({ healerId }: Props) {
         emptyIcon={UserCheck}
         emptyMessage={t("followups.empty")}
       />
+      <FeedbackLinkSheet target={shareTarget} onClose={closeShare} />
       {isNewView && all.length > PAGE_SIZE && (
         <div className="flex items-center justify-between pt-4 text-sm">
           <span className="text-text-light">

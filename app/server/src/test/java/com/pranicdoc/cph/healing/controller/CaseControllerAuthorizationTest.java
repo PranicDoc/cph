@@ -334,6 +334,9 @@ class CaseControllerAuthorizationTest {
                 spec("resendFeedback", Resource.FEEDBACK, Operation.CREATE,
                         post(BASE + "/" + ROW_ID + "/resend-feedback").param("isFinal", "false")
                                 .cookie(accessCookie())),
+                spec("shareFeedbackLink", Resource.FEEDBACK, Operation.CREATE,
+                        post(BASE + "/" + ROW_ID + "/feedback-link").param("isFinal", "false")
+                                .cookie(accessCookie())),
                 // ── plan 42-13 / CR-01: the 3 previously-open dual-caller methods, now gated ──
                 spec("updateCaseDetails", Resource.CASE, Operation.UPDATE,
                         multipart(HttpMethod.PATCH, BASE).file(caseUpdateDataPart())
@@ -353,8 +356,8 @@ class CaseControllerAuthorizationTest {
     @Test
     void gatedEndpointsSourceSuppliesExactlyThe19GatedMethods() {
         assertThat(gatedEndpoints().count())
-                .as("the trio @MethodSource must supply exactly the 21 gated CaseController methods")
-                .isEqualTo(21L);
+                .as("the trio @MethodSource must supply exactly the 22 gated CaseController methods")
+                .isEqualTo(22L);
 
         assertThat(gatedEndpoints()
                 .map(a -> ((EndpointSpec) a.get()[0]).methodName())
@@ -364,19 +367,19 @@ class CaseControllerAuthorizationTest {
                         "getByPatientId", "addSymptom", "resolveSymptom", "addMedication", "signDeclaration",
                         "closeCase", "saveProtocolUnderstanding", "getProtocolUnderstanding",
                         "getProtocolUnderstandingPrefill", "getUsualPicks", "saveManualFeedback", "getManualFeedback", "delete",
-                        "generatePdf", "getAllPdfs", "getDownloadLink", "getCaseSummary", "resendFeedback",
+                        "generatePdf", "getAllPdfs", "getDownloadLink", "getCaseSummary", "resendFeedback", "shareFeedbackLink",
                         "updateCaseDetails", "getById", "getSymptomsForFeedback");
 
         Map<Resource, Long> byResource = gatedEndpoints()
                 .map(a -> ((EndpointSpec) a.get()[0]).resource())
                 .collect(Collectors.groupingBy(r -> r, Collectors.counting()));
         assertThat(byResource)
-                .as("CaseController's 21 gates must partition CASE 17 / PDF 3 / FEEDBACK 1 (plan 42-13) — a "
+                .as("CaseController's 22 gates must partition CASE 17 / PDF 3 / FEEDBACK 2 (plan 42-13) — a "
                         + "copy-paste that duplicates a CASE endpoint instead of covering getDownloadLink fails here")
                 .containsOnly(
                         entry(Resource.CASE, 17L),
                         entry(Resource.PDF, 3L),
-                        entry(Resource.FEEDBACK, 1L));
+                        entry(Resource.FEEDBACK, 2L));
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -440,16 +443,15 @@ class CaseControllerAuthorizationTest {
     }
 
     /**
-     * {@code resendFeedback} is the ONLY request-time exercise of {@code Resource.FEEDBACK}
-     * anywhere in the codebase: {@code FEEDBACK:CREATE} has exactly one enforcement site
-     * (D-19 / plan 42-03), so if the granted/ungranted trio above is wrong for this row the
+     * {@code resendFeedback} and {@code shareFeedbackLink} are the only request-time uses of
+     * {@code Resource.FEEDBACK} (D-19 / plan 42-03), so if the granted/ungranted trio above is wrong for this row the
      * entire {@code FEEDBACK} resource is unverified. This test re-states the (c) assertion
      * for that single row under a name that makes the coverage dependency explicit.
      */
     @Test
-    @DisplayName("resendFeedback is the sole request-time FEEDBACK:CREATE enforcement site — "
+    @DisplayName("resendFeedback enforces FEEDBACK:CREATE at request time — "
             + "ungranted HEALER is 403 and @rbacAuthz consulted FEEDBACK:CREATE")
-    void resendFeedback_isTheSoleFeedbackEnforcementSite() throws Exception {
+    void resendFeedback_enforcesFeedbackCreate() throws Exception {
         EndpointSpec resendFeedback = gatedEndpoints()
                 .map(a -> (EndpointSpec) a.get()[0])
                 .filter(s -> s.methodName().equals("resendFeedback"))

@@ -97,6 +97,18 @@ describe("PatientsScreen", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/cases/c2/close", expect.anything());
   });
 
+  it("shares an interim feedback link for a case still being healed", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: { url: "https://app.test/feedback", message: "Hello", whatsappNumber: null, expiresAt: "2026-12-27T00:00:00Z" },
+    });
+    const user = userEvent.setup();
+    renderScreen();
+    await user.click(screen.getByRole("button", { name: "Actions for Bala Iyer" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Share feedback link" }));
+    expect(await screen.findByRole("link", { name: "Send on WhatsApp" })).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledWith("/api/v1/cases/c2/feedback-link", null, { params: { isFinal: false } });
+  });
+
   it("deletes a patient only after confirming", async () => {
     vi.mocked(api.delete).mockResolvedValue({ data: {} });
     const user = userEvent.setup();

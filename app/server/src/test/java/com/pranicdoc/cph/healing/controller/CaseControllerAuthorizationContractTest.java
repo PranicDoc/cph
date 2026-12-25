@@ -71,7 +71,7 @@ class CaseControllerAuthorizationContractTest {
     private static final String PDF_EXPORT      = "@rbacAuthz.hasPermission('PDF','EXPORT')";
     private static final String FEEDBACK_CREATE = "@rbacAuthz.hasPermission('FEEDBACK','CREATE')";
 
-    /** methodName -> expected @PreAuthorize literal. All 18 gated endpoints. */
+    /** methodName -> expected @PreAuthorize literal. Every gated endpoint. */
     private static final List<String[]> EXPECTED_GATES = List.of(
             new String[]{"getByPatientId",            CASE_READ},
             new String[]{"getProtocolUnderstanding",  CASE_READ},
@@ -94,10 +94,11 @@ class CaseControllerAuthorizationContractTest {
             new String[]{"generatePdf",               PDF_CREATE},
             new String[]{"getAllPdfs",                PDF_READ},
             new String[]{"getDownloadLink",           PDF_EXPORT},
-            new String[]{"resendFeedback",            FEEDBACK_CREATE});
+            new String[]{"resendFeedback",            FEEDBACK_CREATE},
+            new String[]{"shareFeedbackLink",         FEEDBACK_CREATE});
 
-    private static final int EXPECTED_MAPPED = 26;
-    private static final int EXPECTED_GATED = 22;
+    private static final int EXPECTED_MAPPED = 27;
+    private static final int EXPECTED_GATED = 23;
 
     private static final List<Class<? extends Annotation>> REQUEST_MAPPING_ANNOTATIONS = List.of(
             GetMapping.class, PostMapping.class, PutMapping.class, PatchMapping.class,
@@ -190,7 +191,7 @@ class CaseControllerAuthorizationContractTest {
     void getDownloadLink_isGatedByPdfExport() { assertGate("getDownloadLink", PDF_EXPORT); }
 
     @Test
-    @DisplayName("resendFeedback is gated FEEDBACK:CREATE — the SOLE FEEDBACK enforcement site in the codebase (D-05 / D-19)")
+    @DisplayName("resendFeedback is gated FEEDBACK:CREATE — one of the two FEEDBACK enforcement sites (D-05 / D-19)")
     void resendFeedback_isGatedByFeedbackCreate() { assertGate("resendFeedback", FEEDBACK_CREATE); }
 
     @Test
@@ -315,7 +316,7 @@ class CaseControllerAuthorizationContractTest {
         }
 
         assertThat(perResource.keySet())
-                .as("CaseController's 22 gates must resolve to exactly the three-resource partition "
+                .as("CaseController's 23 gates must resolve to exactly the three-resource partition "
                         + "{CASE, PDF, FEEDBACK} (D-05 / D-06 / plan 42-13)")
                 .containsExactlyInAnyOrder(Resource.CASE, Resource.PDF, Resource.FEEDBACK);
 
@@ -326,8 +327,8 @@ class CaseControllerAuthorizationContractTest {
                 .as("PDF literal count on CaseController must be 3 (CREATE + READ + EXPORT — the D-05 triplet)")
                 .isEqualTo(3);
         assertThat(perResource.get(Resource.FEEDBACK))
-                .as("FEEDBACK literal count on CaseController must be 1 — resendFeedback is the sole enforcement site")
-                .isEqualTo(1);
+                .as("FEEDBACK literal count on CaseController must be 2 — resendFeedback and shareFeedbackLink")
+                .isEqualTo(2);
 
         // Negative controls: the Section-C loop can tell an allow-listed pair from a rejected one.
         assertThat(Resource.FEEDBACK.supports(Operation.READ))
