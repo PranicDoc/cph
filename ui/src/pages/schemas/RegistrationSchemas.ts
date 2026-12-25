@@ -139,9 +139,9 @@ export const patientMedicalHistorySchema: FormSchema = [
         type: "select",
         options: [
           { label: "Vegetarian", value: "VEGETARIAN" },
-          // { label: "Vegan", value: "VEGAN" },
-          // { label: "Non-Vegetarian", value: "NON_VEGETARIAN" },
-          { label: "Mixed", value: "MIXED" },
+          { label: "Non-Vegetarian", value: "NON_VEGETARIAN" },
+          { label: "Vegan", value: "VEGAN" },
+          { label: "Mixed", value: "MIXED", hidden: true },
         ],
       },
       {

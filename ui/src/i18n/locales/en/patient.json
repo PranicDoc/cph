@@ -118,6 +118,8 @@
   "Poor": "Poor",
   "Diet": "Diet",
   "Vegetarian": "Vegetarian",
+  "Non-Vegetarian": "Non-Vegetarian",
+  "Vegan": "Vegan",
   "Mixed": "Mixed",
   "Exercise Type": "Exercise Type",
   "Select exercise types...": "Select exercise types...",
