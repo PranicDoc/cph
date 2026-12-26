@@ -15,6 +15,8 @@ import static org.mockito.Mockito.when;
 import com.pranicdoc.cph.auth.service.HealerCacheService;
 import com.pranicdoc.cph.common.enums.CaseImportStatus;
 import com.pranicdoc.cph.common.enums.CaseStatus;
+import com.pranicdoc.cph.common.enums.ProtocolType;
+import com.pranicdoc.cph.common.enums.ScanType;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import com.pranicdoc.cph.common.feature.FeatureFlags;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
@@ -26,10 +28,15 @@ import com.pranicdoc.cph.healing.caseimport.ReadValue;
 import com.pranicdoc.cph.healing.caseimport.ReadValue.Sure;
 import com.pranicdoc.cph.healing.model.CaseImport;
 import com.pranicdoc.cph.healing.model.HealingCase;
+import com.pranicdoc.cph.healing.model.HealingSession;
 import com.pranicdoc.cph.healing.pdfjob.PdfWorkerClient;
 import com.pranicdoc.cph.healing.pdfjob.RetryableDispatchException;
 import com.pranicdoc.cph.healing.repository.CaseImportRepository;
 import com.pranicdoc.cph.healing.repository.CaseRepository;
+import com.pranicdoc.cph.masterdata.model.ChakraCatalog;
+import com.pranicdoc.cph.masterdata.model.ProtocolCatalog;
+import com.pranicdoc.cph.masterdata.repository.ChakraCatalogRepository;
+import com.pranicdoc.cph.masterdata.repository.ProtocolCatalogRepository;
 import com.pranicdoc.cph.patient.repository.PatientRepository;
 import com.pranicdoc.cph.support.TestRedisConfig;
 import com.pranicdoc.storage.service.StorageService;
@@ -39,6 +46,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -73,6 +81,8 @@ class CaseImportIntegrationTest {
     @Autowired private CaseImportRepository imports;
     @Autowired private CaseRepository cases;
     @Autowired private PatientRepository patients;
+    @Autowired private ProtocolCatalogRepository protocols;
+    @Autowired private ChakraCatalogRepository chakras;
     @Autowired private TransactionTemplate tx;
     @Autowired private JdbcTemplate jdbc;
 
@@ -165,6 +175,68 @@ class CaseImportIntegrationTest {
 
         assertThat(service.confirm(sent.id(), newPatient())).as("a second tap").isEqualTo(saved);
         assertThat(patients.findIdsByHealerId(healerId)).hasSize(1);
+    }
+
+    /** The values pdfWorker's own round-trip test reads back from a sheet the app printed. */
+    @Test
+    void aWholeSheetBecomesAClosedCase() {
+        ProtocolCatalog protocol = protocols.saveAndFlush(ProtocolCatalog.builder().name("Migraine-" + healerId)
+                .sourceBook("Advanced Pranic Healing").pageNumber(84).protocolType(ProtocolType.PROTOCOL)
+                .healerId(healerId).build());
+        String code = healerId.toString().substring(0, 8);
+        ChakraCatalog basic = chakras.saveAndFlush(
+                ChakraCatalog.builder().name("Basic Chakra").code("B" + code).healerId(healerId).build());
+        String[] sheet = {"patient.firstName", "Sunita", "patient.lastName", "Patel", "patient.age", "42",
+            "patient.gender", "F", "patient.maritalStatus", "MARRIED", "patient.email", "sunita@example.com",
+            "patient.contact", "+919000000041", "patient.address", "12 Lake Road, Near the old library",
+            "patient.city", "Mysuru", "patient.zip", "570001", "case.signedOn", "2024-06-01",
+            "case.condition", "Migraine on the left side", "symptom.1", "Headache", "symptom.2", "Poor sleep",
+            "case.details", "Swept twice.\nEnergised last.", "case.basicPg", "42", "case.complementary", "yes",
+            "case.complementaryDetails", "Yoga twice a week", "case.infectious", "no",
+            "medication.1", "Paracetamol | 500 mg | When needed\nAfter food", "history.diet", "NON_VEGETARIAN",
+            "history.exercise", "yes", "history.stress", "yes", "history.notes", "Drinks little water.",
+            "session.1.number", "1", "session.1.date", "2024-06-03", "session.1.score.1", "1",
+            "session.1.score.2", "2", "session.2.number", "2", "session.2.date", "2024-06-10",
+            "session.2.score.1", "2", "scan.1.session", "1", "scan.1.row.1.name", "Basic",
+            "scan.1.row.1.energyBefore", "Congested", "scan.1.row.1.activationAfter", "Normal",
+            "scan.1.row.15.name", "Back Heel", "scan.1.row.15.energyBefore", "Congested",
+            "feedback.1.text", "Slept better.", "feedback.1.session", "1", "feedback.1.date", "2024-06-03",
+            "final.text", "No headaches this week.", "final.session", "2", "final.date", "2024-06-10",
+            "closing.comments", "The headaches stopped.", "closing.continued", "no", "closing.total", "2",
+            "closing.lastFeedbackDate", "2024-06-12"};
+        List<ReadValue> values = new ArrayList<>();
+        for (int i = 0; i < sheet.length; i += 2) {
+            values.add(clear(sheet[i], sheet[i + 1]));
+        }
+        UUID id = service.submit(pdf(), true).id();
+        service.saveResult(id, new CaseImportResultRequest(1, "READ", 9, values, null));
+        service.correct(id, Map.of("case.protocols", protocol.getId().toString()));
+
+        UUID caseId = service.confirm(id, newPatient()).caseId();
+
+        tx.executeWithoutResult(status -> {
+            HealingCase made = cases.findById(caseId).orElseThrow();
+            assertThat(made.getStatus()).isEqualTo(CaseStatus.CLOSED);
+            assertThat(made.getBasicBookPg()).as("the sheet's own page box wins").isEqualTo("42");
+            assertThat(made.getAdvancedBookPg()).isNull();
+            assertThat(made.getHealingDetails().getProtocolName()).contains("Migraine-" + healerId);
+            assertThat(made.getHealingDetails().getDetailedProtocol()).isEqualTo("Swept twice.\nEnergised last.");
+            assertThat(made.getMedications()).singleElement().matches(m -> m.getMedicationName().equals("Paracetamol")
+                    && m.getDosage().equals("500 mg | When needed") && m.getNotes().equals("After food"));
+            assertThat(made.getMedicalSnapshot().getExercise()).isEqualTo("YES");
+            assertThat(made.getClosure().getClosureDate()).isEqualTo("2024-06-10");
+            assertThat(made.getClosure().getLastFeedbackDate()).isEqualTo("2024-06-12");
+            HealingSession first = made.getSessions().stream().filter(s -> s.getSessionNumber() == 1).findFirst()
+                    .orElseThrow();
+            assertThat(first.getSymptomFeedbacks()).extracting(f -> f.getRating()).containsExactlyInAnyOrder(9, 8);
+            assertThat(first.getQualitativeFeedbacks()).singleElement()
+                    .matches(q -> q.getFeedbackText().equals("Slept better."));
+            assertThat(first.getScans()).hasSize(2);
+            assertThat(first.getScans()).filteredOn(scan -> scan.getScanType() == ScanType.PRE).singleElement()
+                    .matches(scan -> scan.getReadings().get(0).getChakraId().equals(basic.getId())
+                            && "Back Heel: Congested".equals(scan.getNotes()));
+        });
+        verifyNoInteractions(notifications);
     }
 
     @Test
