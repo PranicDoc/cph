@@ -4,7 +4,6 @@ import com.pranicdoc.cph.auth.dto.ChangePasswordRequest;
 import com.pranicdoc.cph.auth.dto.FeedbackSessionResponse;
 import com.pranicdoc.cph.auth.dto.HealerRequest;
 import com.pranicdoc.cph.auth.dto.HealerResponse;
-import com.pranicdoc.cph.auth.dto.ReleaseEmailsRequest;
 import com.pranicdoc.cph.auth.dto.ReviewPreferencesRequest;
 import com.pranicdoc.cph.review.service.ReviewerAssignmentService;
 import com.pranicdoc.cph.auth.dto.UiVersionRequest;
@@ -312,15 +311,6 @@ public class AuthService {
         UUID healerId = securityContextUtil.getCurrentHealerId();
         Healer healer = findOrThrow(healerId);
         healer.setAutoSubmitForReview(request.autoSubmitForReview());
-        return toResponse(healerRepository.save(healer))
-                .withReviewerLinked(reviewerLinked(healerId));
-    }
-
-    @Auditable(action = "UPDATE_RELEASE_EMAILS")
-    public HealerResponse updateReleaseEmails(ReleaseEmailsRequest request) {
-        UUID healerId = securityContextUtil.getCurrentHealerId();
-        Healer healer = findOrThrow(healerId);
-        healer.setReleaseEmails(request.enabled());
         return toResponse(healerRepository.save(healer))
                 .withReviewerLinked(reviewerLinked(healerId));
     }

@@ -49,8 +49,8 @@ public class ReviewErasureFixtures {
     public UUID healer(String role) {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO healer (" + BASE_COLUMNS + ", full_name, email, auth_provider, role, active,"
-                        + " ui_version, auto_submit_for_review, release_emails, name_change_count)"
-                        + " VALUES (" + BASE_VALUES + ", ?, ?, 'LOCAL', ?, TRUE, 'CLASSIC', FALSE, TRUE, 0)",
+                        + " ui_version, auto_submit_for_review, name_change_count)"
+                        + " VALUES (" + BASE_VALUES + ", ?, ?, 'LOCAL', ?, TRUE, 'CLASSIC', FALSE, 0)",
                 id, "Healer " + id, id + "@example.com", role);
         return id;
     }

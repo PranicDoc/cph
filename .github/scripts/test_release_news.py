@@ -1,6 +1,8 @@
 import io
 import json
 import os
+import re
+import smtplib
 import unittest
 import urllib.error
 import urllib.parse
@@ -10,6 +12,38 @@ from unittest import mock
 import release_news as news
 
 REPO = "PranicDoc/cph"
+ENV = {
+    "GITHUB_REPOSITORY": REPO,
+    "RELEASE_ADMIN_EMAIL": "admin@example.com", "RELEASE_ADMIN_PASSWORD": "admin-secret",
+    "RELEASE_MAIL_SKIP": " Stop@example.com, other@example.com",
+    "SMTP_HOST": "smtp.example.com", "SMTP_PORT": "587", "SMTP_USER": "mailer@example.com", "SMTP_PASSWORD": "mail-secret",
+}
+
+
+def account(name, email, role="HEALER", active=True):
+    return {"fullName": name, "email": email, "role": role, "active": active, "phone": "123"}
+
+
+ACCOUNTS = [account("Asha <Rao>", "asha@example.com"), account("Ravi", "ravi@example.com"),
+            account("Gone", "gone@example.com", active=False), account("Boss", "admin@example.com", role="SUPADM"),
+            account("Quiet", "stop@example.com"), account("Release account", "admin@example.com")]
+
+
+class App:
+    """The app: a sign-in that sets cookies, and the list of accounts for whoever sends them."""
+
+    def __init__(self, refuse=None):
+        self.refuse, self.requests = refuse, []
+
+    def __call__(self, request, timeout):
+        self.requests.append(request)
+        if self.refuse:
+            raise self.refuse
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.headers.get_all.return_value = ["accessToken=abc; Path=/; HttpOnly", "refreshToken=def; Path=/"]
+        response.read.return_value = json.dumps(ACCOUNTS).encode()
+        return response
 
 
 def pull(*bullets, after="\n\n🤖 Generated with a tool\n"):
@@ -46,11 +80,13 @@ class GitHub:
 
 class ReleaseNewsTest(unittest.TestCase):
 
-    def run_with(self, github, command, tag, app=None):
+    def run_with(self, github, command, tag, app=None, server=None):
+        """Runs one command. Without an app or a server, reaching for one fails the test."""
         out = io.StringIO()
-        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": REPO}), mock.patch.object(news, "github", github), \
-                mock.patch.object(news, "post_news", app or mock.Mock(side_effect=AssertionError("mailed"))), \
-                redirect_stdout(out):
+        smtp = mock.Mock(side_effect=None if server else AssertionError("mailed"), return_value=server)
+        with mock.patch.dict(os.environ, ENV), mock.patch.object(news, "github", github), \
+                mock.patch.object(news.urllib.request, "urlopen", app or mock.Mock(side_effect=AssertionError("read"))), \
+                mock.patch.object(news.smtplib, "SMTP", smtp), redirect_stdout(out):
             getattr(news, command)(tag)
         return out.getvalue()
 
@@ -97,32 +133,62 @@ class ReleaseNewsTest(unittest.TestCase):
 
     def test_mail_covers_everything_since_the_last_mail_and_goes_once(self):
         github = GitHub({
-            "v0.4.10": pull("Three"), "v0.4.9": pull("Two") + news.LIVE, "v0.4.8": pull("One") + news.LIVE + news.MAILED})
-        app = mock.Mock(return_value=42)
-        self.assertIn("42 healers", self.run_with(github, "mail", "v0.4.10", app))
-        app.assert_called_once_with(["Three", "Two"])
+            "v0.4.10": pull("Three & more"), "v0.4.9": pull("Two") + news.LIVE,
+            "v0.4.8": pull("One") + news.LIVE + news.MAILED})
+        app, server = App(), mock.MagicMock()
+        printed = self.run_with(github, "mail", "v0.4.10", app, server)
+
+        login, listing = app.requests
+        self.assertEqual(login.full_url, "https://app.healingark.in/cph/api/v1/auth/login")
+        self.assertEqual(json.loads(login.data), {"email": "admin@example.com", "password": "admin-secret"})
+        self.assertEqual(listing.full_url, "https://app.healingark.in/cph/api/v1/healers")
+        self.assertEqual(listing.get_header("Cookie"), "accessToken=abc; refreshToken=def")
+
+        server.starttls.assert_called_once()
+        server.login.assert_called_once_with("mailer@example.com", "mail-secret")
+        mails = [call.args[0] for call in server.send_message.call_args_list]
+        self.assertEqual([m["To"] for m in mails], ["asha@example.com", "ravi@example.com"])
+        self.assertEqual(mails[0]["From"], "HealingARK <mailer@example.com>")
+        self.assertEqual(mails[0]["Reply-To"], "hello@healingark.in")
+        text, page = (mails[0].get_body((kind,)).get_content() for kind in ("plain", "html"))
+        self.assertIn("Hello Asha <Rao>,", text)
+        self.assertIn("- Three & more\n- Two\n", text)
+        self.assertIn("Hello Asha &lt;Rao&gt;,", page)
+        self.assertEqual(re.findall(r"<li[^>]*>(.*?)</li>", page), ["Three &amp; more", "Two"])
+
+        # The workflow's log is public.
+        self.assertIn("Mailed 2 of 2 healers", printed)
+        self.assertNotRegex(printed, r"@|Asha|Ravi|secret")
+
         self.run_with(github, "mail", "v0.4.10")
-        app.assert_called_once()
 
     def test_mail_says_so_when_there_is_nothing_to_tell(self):
         github = GitHub({"v0.4.10": generated(281)})
         self.assertIn("nothing was sent", self.run_with(github, "mail", "v0.4.10"))
         self.assertNotIn(news.MAILED, github.body("v0.4.10"))
 
-    def test_a_refused_mail_can_be_tried_again(self):
+    def test_a_refused_sign_in_can_be_tried_again(self):
         github = GitHub({"v0.4.10": pull("Three")})
-        refused = mock.Mock(side_effect=urllib.error.HTTPError("u", 401, "no", {}, None))
-        with self.assertRaisesRegex(SystemExit, "nobody was mailed"):
-            self.run_with(github, "mail", "v0.4.10", refused)
+        refused = App(urllib.error.HTTPError("u", 401, "no admin@example.com", {}, None))
+        with self.assertRaises(SystemExit) as stopped:
+            self.run_with(github, "mail", "v0.4.10", refused, mock.MagicMock())
+        self.assertIn("(HTTPError 401), so nobody was mailed", str(stopped.exception))
+
+        server = mock.MagicMock()
+        server.login.side_effect = smtplib.SMTPAuthenticationError(535, b"mailer@example.com")
+        with self.assertRaises(SystemExit) as stopped:
+            self.run_with(github, "mail", "v0.4.10", App(), server)
+        self.assertIn("(SMTPAuthenticationError 535), so nobody was mailed", str(stopped.exception))
         self.assertNotIn(news.MAILED, github.body("v0.4.10"))
 
-    def test_no_answer_never_leads_to_a_second_mail(self):
-        for error in (TimeoutError("slow"), urllib.error.HTTPError("u", 524, "timeout", {}, None)):
-            github = GitHub({"v0.4.10": pull("Three")})
-            with self.assertRaisesRegex(SystemExit, "No answer"):
-                self.run_with(github, "mail", "v0.4.10", mock.Mock(side_effect=error))
-            self.assertIn(news.MAILED, github.body("v0.4.10"))
-            self.run_with(github, "mail", "v0.4.10")
+    def test_one_refused_address_does_not_stop_the_others_or_cause_a_second_mail(self):
+        github, server = GitHub({"v0.4.10": pull("Three")}), mock.MagicMock()
+        server.send_message.side_effect = [smtplib.SMTPRecipientsRefused({"asha@example.com": (550, b"no")}), {}]
+        with self.assertRaisesRegex(SystemExit, "Some healers were not mailed"):
+            self.run_with(github, "mail", "v0.4.10", App(), server)
+        self.assertEqual(server.send_message.call_count, 2)
+        self.assertIn(news.MAILED, github.body("v0.4.10"))
+        self.run_with(github, "mail", "v0.4.10")
 
 
 if __name__ == "__main__":

@@ -159,7 +159,8 @@ jobs:
       env_vars: ${{ inputs.env_vars }}
 
   # After a release goes live on prod: remember that on the GitHub release, and mail the healers if asked.
-  # The app sends the mail; RELEASE_NEWS_KEY opens nothing else there.
+  # The script does that alone: a dedicated admin account to read the healers, and the mail server of the
+  # end-to-end failure mail to write to them.
   tell_healers:
     needs: [resolve, deploy_vm]
     if: >-
@@ -180,11 +181,21 @@ jobs:
         run: python3 .github/scripts/release_news.py live "$TAG"
       - if: inputs.mail_healers
         run: |
-          [ -n "$RELEASE_NEWS_KEY" ] || { echo "::error::secret RELEASE_NEWS_KEY is not set, so no healer was mailed"; exit 1; }
+          for name in RELEASE_ADMIN_EMAIL RELEASE_ADMIN_PASSWORD SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::the secret behind $name is not set, so no healer was mailed"; exit 1; }
+          done
           python3 .github/scripts/release_news.py mail "$TAG"
         env:
-          RELEASE_NEWS_KEY: ${{ secrets.RELEASE_NEWS_KEY }}
-          RELEASE_NEWS_URL: https://app.healingark.in/cph/api/v1/internal/release-news
+          RELEASE_ADMIN_EMAIL: ${{ secrets.RELEASE_ADMIN_EMAIL }}
+          RELEASE_ADMIN_PASSWORD: ${{ secrets.RELEASE_ADMIN_PASSWORD }}
+          # Healers who replied "stop", separated by commas.
+          RELEASE_MAIL_SKIP: ${{ secrets.RELEASE_MAIL_SKIP }}
+          # Optional: an address the mail account may send as. Without it, the account's own.
+          RELEASE_MAIL_FROM: ${{ vars.RELEASE_MAIL_FROM }}
+          SMTP_HOST: ${{ secrets.E2E_SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.E2E_SMTP_PORT }}
+          SMTP_USER: ${{ secrets.E2E_SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.E2E_SMTP_PASSWORD }}
 
   # Last: the end-to-end tests of the deployed commit, against E2E_BASE_URL, after a successful deploy to
   # that URL's environment (app-uat = uat, otherwise prod). A failure turns this run red; the deploy stays live.

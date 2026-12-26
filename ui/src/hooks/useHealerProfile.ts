@@ -37,8 +37,6 @@ export interface HealerProfile {
   nextNameChangeCost?: number;
   /** Opt-in: send every newly generated case PDF to the linked instructor automatically. */
   autoSubmitForReview?: boolean;
-  /** Whether they get the "what's new" email of a release. */
-  releaseEmails?: boolean;
   /** Whether an instructor is linked to this healer. */
   reviewerLinked?: boolean;
 }
@@ -75,15 +73,6 @@ export function useUpdateReviewPreferences() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["healer-profile"] }),
     onError: (e) =>
       toast.error(extractDetail(e) || "Failed to update review preference", { duration: 5000 }),
-  });
-}
-
-export function useUpdateReleaseEmails() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (enabled: boolean) => api.put("/api/v1/auth/me/release-emails", { enabled }).then((r) => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["healer-profile"] }),
-    onError: (e) => toast.error(extractDetail(e) || "Failed to update your email choice", { duration: 5000 }),
   });
 }
 

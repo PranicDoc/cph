@@ -9,7 +9,6 @@ import { CertificationCard } from "@/ui-new/components/Certification";
 import { CreditHistoryCard } from "@/ui-new/components/CreditHistoryCard";
 import { planEndLine } from "@/ui-new/lib/planEnd";
 import { planTimeLeft } from "@/ui-new/screens/shell/shellFacts";
-import { ReleaseEmailsCard } from "./ReleaseEmailsCard";
 import { ToursCard } from "./ToursCard";
 import type { ProfilePageState } from "@/ui-new/pages/NewProfile";
 import {
@@ -333,7 +332,6 @@ export default function ProfileScreen({ page }: { page: ProfilePageState }) {
             <RevampToggle />
           </TourTarget>
           {caseReviewEnabled && <CaseReview page={page} />}
-          <ReleaseEmailsCard />
           <TourTarget id="profile-tours">
             <ToursCard />
           </TourTarget>

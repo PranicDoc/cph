@@ -7,8 +7,6 @@ import com.pranicdoc.cph.notification.email.EmailTemplates;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -103,28 +101,6 @@ class AccountEmailsTest {
                     emails.welcome("x@example.com", "<b>Eve</b>", "https://app.healingark.in/accept-invite");
             assertFalse(hostile.htmlBody().contains("<b>Eve</b>"));
             assertTrue(hostile.htmlBody().contains("&lt;b&gt;Eve&lt;/b&gt;"));
-        }
-    }
-
-    @Nested
-    class ReleaseNews {
-
-        private final NotificationMessage news = emails.releaseNews("asha@example.com", "Asha Rao",
-                List.of("Track your certification", "Diet has a <Vegan> choice"), "https://app.healingark.in/accept-invite");
-
-        @Test
-        void listsEveryChangeInBothVersions() {
-            assertEquals("What's new in HealingARK", news.subject());
-            assertEquals("asha@example.com", news.recipient());
-            assertTrue(news.body().contains("- Track your certification\n- Diet has a <Vegan> choice"));
-            assertTrue(news.htmlBody().contains("Track your certification"));
-            assertTrue(news.htmlBody().contains("Diet has a &lt;Vegan&gt; choice"));
-        }
-
-        @Test
-        void saysHowToStopTheEmails() {
-            assertTrue(news.body().contains("https://app.healingark.in/profile"));
-            assertTrue(news.htmlBody().contains("href=\"https://app.healingark.in/profile\""));
         }
     }
 
