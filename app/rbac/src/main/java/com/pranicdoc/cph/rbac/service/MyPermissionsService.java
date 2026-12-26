@@ -53,7 +53,8 @@ public class MyPermissionsService {
     public MyPermissionsResponse current() {
         if (rbacAuthz.isSuperAdmin()) {
             return new MyPermissionsResponse(ALL_GRANTS, Map.of(), featureFlags.caseReviewEnabled(),
-                    featureFlags.razorpayCheckoutEnabled(), featureFlags.autoRenewEnabled());
+                    featureFlags.razorpayCheckoutEnabled(), featureFlags.autoRenewEnabled(),
+                    featureFlags.caseImportEnabled());
         }
         UUID healerId = securityContextUtil.getCurrentHealerId();
         Map<String, List<String>> grants = new TreeMap<>();
@@ -72,7 +73,7 @@ public class MyPermissionsService {
         }
         return new MyPermissionsResponse(grants, Map.of(),
                 featureFlags.caseReviewEnabled(), featureFlags.razorpayCheckoutEnabled(),
-                featureFlags.autoRenewEnabled());
+                featureFlags.autoRenewEnabled(), featureFlags.caseImportEnabled());
     }
 
     /** Both verb-name lists, without duplicates, in {@link Operation} order. */

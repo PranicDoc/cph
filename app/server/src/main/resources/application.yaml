@@ -161,6 +161,13 @@ app:
       stale-after: ${PDF_JOB_SWEEP_STALE_AFTER:3m}
       batch-size: 20
       max-attempts: ${PDF_JOB_MAX_ATTEMPTS:3}
+  # Old cases imported from a PDF (transport rest only): sends an import again when pdfWorker was never reached
+  # or never answered, and drops the ones nobody finished in 30 days.
+  case-imports:
+    sweep:
+      cron: "${CASE_IMPORT_SWEEP_CRON:0 1/2 * * * *}"
+      read-timeout: 10m
+      max-attempts: 3
   feedback:
     token-expiry-hours: 48
   mail:
@@ -232,6 +239,9 @@ features:
   yearly-offer-recurring:
     default: false
   subscription-autorenew:
+    default: false
+  # case_import_enabled: importing old cases from a PDF. Needs app.pdf-jobs.transport=rest.
+  case-import:
     default: false
 
 razorpay:

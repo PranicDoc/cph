@@ -78,7 +78,7 @@ class RecordPurgerTest {
                 mock(ChakraReadingRepository.class), mock(ProtocolEntryRepository.class),
                 mock(ProtocolColorRepository.class), mock(QualitativeFeedbackRepository.class),
                 mock(SymptomFeedbackRepository.class), pdfJobs, submissions, revisions, comments,
-                storage, executor, new TransactionService());
+                mock(com.pranicdoc.cph.healing.repository.CaseImportRepository.class), storage, executor, new TransactionService());
     }
 
     private RecordPurger purger;

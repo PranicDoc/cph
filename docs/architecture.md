@@ -60,7 +60,7 @@ repository's code and need the owner's check.
 ## Data stores
 
 - PostgreSQL (`pranic_doc`; Aiven, through PgBouncer in prod): every entity. Schema is owned by Flyway scripts in
-  `app/server/src/main/resources/db/migration` (latest V71); Hibernate never changes the schema (`ddl-auto: none`).
+  `app/server/src/main/resources/db/migration` (latest V73); Hibernate never changes the schema (`ddl-auto: none`).
   Envers keeps `_aud` history tables; `audit_log` is written asynchronously by `AuditLogWriter`.
 - PostgreSQL, shared with pdfWorker under `app.pdf-jobs.transport=db` or `kafka`: `pdf_job` rows are written by
   cph as `DRAFT` with the case snapshot (`healing_case_data`, jsonb); pdfWorker reads these rows and writes
@@ -78,7 +78,8 @@ repository's code and need the owner's check.
 - pdfWorker: renders case PDFs and calls back `POST /api/v1/internal/pdf-jobs/{jobId}/completed`. Under `db` and
   `kafka` it reads jobs from `pdf_job`; down, PDFs stay in progress. Under `rest` cph posts each job to
   `{PDF_WORKER_URL}/internal/v1/pdf-jobs` through a Resilience4j retry and circuit breaker (`pdfWorker`); down, the
-  request answers 503 and the job is `FAILED`, so the healer can generate again.
+  request answers 503 and the job is `FAILED`, so the healer can generate again. It also reads uploaded healing
+  sheets (`docs/flows/case-import.md`).
 - creditService (`credit-service.base-url`): credit accounts, deductions, packages, purchases, subscriptions,
   coupons, Razorpay settlement. Deductions use a Resilience4j circuit breaker that fails **open** (the PDF or
   unlock proceeds and a `CREDIT_GATE_FAIL_OPEN` line is logged for reconciliation). Proxy screens error.

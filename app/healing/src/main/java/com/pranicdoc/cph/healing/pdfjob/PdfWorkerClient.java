@@ -27,10 +27,15 @@ import org.springframework.web.client.RestClientException;
 public class PdfWorkerClient {
 
     static final String PATH = "/internal/v1/pdf-jobs";
+    static final String IMPORT_PATH = "/internal/v1/import-jobs";
 
     /** The body pdfWorker takes. */
     public record Dispatch(String jobId, int attempt, String caseId, String correlationId,
             JsonNode healingCaseData) {
+    }
+
+    /** An uploaded healing sheet to read; {@code sourceKey} is where the PDF is stored. */
+    public record ImportDispatch(String importId, int attempt, String sourceKey, String correlationId) {
     }
 
     private final String baseUrl;
@@ -54,18 +59,27 @@ public class PdfWorkerClient {
     }
 
     public void send(Dispatch dispatch) {
+        post(PATH, dispatch, dispatch.correlationId());
+    }
+
+    /** Hands pdfWorker a sheet to read; the values come back on the case-import result webhook. */
+    public void sendImport(ImportDispatch dispatch) {
+        post(IMPORT_PATH, dispatch, dispatch.correlationId());
+    }
+
+    private void post(String path, Object body, String correlationId) {
         if (baseUrl.isEmpty() || apiKey.isBlank()) {
             throw new NonRetryableDispatchException("PDF_WORKER_URL or INTERNAL_API_KEY is not set");
         }
         try {
             RestClient.RequestBodySpec request = restClient.post()
-                    .uri(baseUrl + PATH)
+                    .uri(baseUrl + path)
                     .header("X-Internal-Key", apiKey)
                     .contentType(MediaType.APPLICATION_JSON);
-            if (dispatch.correlationId() != null) {
-                request.header(RequestContext.CORRELATION_ID_HEADER, dispatch.correlationId());
+            if (correlationId != null) {
+                request.header(RequestContext.CORRELATION_ID_HEADER, correlationId);
             }
-            request.body(dispatch).retrieve().toBodilessEntity();
+            request.body(body).retrieve().toBodilessEntity();
         } catch (HttpStatusCodeException e) {
             int status = e.getStatusCode().value();
             if (status == 429 || status >= 500) {

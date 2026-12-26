@@ -21,8 +21,12 @@ class PdfWorkerClientTest {
     private final AtomicReference<String> correlation = new AtomicReference<>();
 
     private String serve(int status) throws Exception {
+        return serve(PdfWorkerClient.PATH, status);
+    }
+
+    private String serve(String path, int status) throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext(PdfWorkerClient.PATH, exchange -> {
+        server.createContext(path, exchange -> {
             body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             key.set(exchange.getRequestHeaders().getFirst("X-Internal-Key"));
             correlation.set(exchange.getRequestHeaders().getFirst("X-Correlation-Id"));
@@ -59,6 +63,18 @@ class PdfWorkerClientTest {
         assertThat(correlation.get()).isEqualTo("corr-1");
         assertThat(new ObjectMapper().readTree(body.get()).get("attempt").asInt()).isEqualTo(2);
         assertThat(new ObjectMapper().readTree(body.get()).get("healingCaseData").has("patient")).isTrue();
+    }
+
+    @Test
+    void anImportGoesToItsOwnAddressWithTheKey() throws Exception {
+        String url = serve(PdfWorkerClient.IMPORT_PATH, 202);
+
+        client(url, "k").sendImport(new PdfWorkerClient.ImportDispatch("i1", 1, "case-imports/i1/source.pdf", null));
+
+        assertThat(key.get()).isEqualTo("k");
+        assertThat(correlation.get()).isNull();
+        assertThat(new ObjectMapper().readTree(body.get()).get("sourceKey").asText())
+                .isEqualTo("case-imports/i1/source.pdf");
     }
 
     @Test
