@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release to tell healers about, e.g. v0.4.11 (empty = the latest)"
+        description: "Release to tell healers about. Leave empty for the latest"
         type: string
         default: ""
       tell_healers:
@@ -42,24 +42,21 @@ jobs:
           sparse-checkout: .github/scripts
           persist-credentials: false
       # The script reads the inputs itself: the logs are public, and naming one here would print the addresses.
-      - run: |
-          [ -n "$VM_SSH_KEY" ] || sudo apt-get install -y -qq sshpass >/dev/null
-          python3 .github/scripts/tell_healers.py
+      - run: python3 .github/scripts/tell_healers.py
         env:
           GH_TOKEN: ${{ github.token }}
-          # Reads the healers: an account of its own, with a role that can only read accounts.
-          RELEASE_ADMIN_EMAIL: ${{ secrets.RELEASE_ADMIN_EMAIL }}
-          RELEASE_ADMIN_PASSWORD: ${{ secrets.RELEASE_ADMIN_PASSWORD }}
+          # Reads the healers: the end-to-end test user, with a role that has "Healer Accounts: Read".
+          E2E_USERNAME: ${{ secrets.E2E_USERNAME }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
           # Puts the notes on the prod server; the same secrets as Deploy.
           VM_HOST: ${{ secrets.VM_HOST }}
           VM_USER: ${{ secrets.VM_USER }}
           VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
-          VM_PASSWORD: ${{ secrets.VM_PASSWORD }}
           # Sends the email; the mailbox of the end-to-end failure mail.
-          SMTP_HOST: ${{ secrets.E2E_SMTP_HOST }}
-          SMTP_PORT: ${{ secrets.E2E_SMTP_PORT }}
-          SMTP_USER: ${{ secrets.E2E_SMTP_USER }}
-          SMTP_PASSWORD: ${{ secrets.E2E_SMTP_PASSWORD }}
+          E2E_SMTP_HOST: ${{ secrets.E2E_SMTP_HOST }}
+          E2E_SMTP_PORT: ${{ secrets.E2E_SMTP_PORT }}
+          E2E_SMTP_USER: ${{ secrets.E2E_SMTP_USER }}
+          E2E_SMTP_PASSWORD: ${{ secrets.E2E_SMTP_PASSWORD }}
           # Optional: an address that mailbox may send as, and healers who replied "stop", separated by commas.
           RELEASE_MAIL_FROM: ${{ vars.RELEASE_MAIL_FROM }}
           RELEASE_MAIL_SKIP: ${{ secrets.RELEASE_MAIL_SKIP }}
