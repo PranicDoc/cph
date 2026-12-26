@@ -291,7 +291,7 @@ public interface CaseRepository extends JpaRepository<HealingCase, UUID> {
     List<CertificationCount> countCertificationCases(@Param("healerId") UUID healerId, @Param("from") LocalDate from);
 
     @Query(nativeQuery = true, value = """
-        SELECT hc.id            AS caseId,
+        SELECT CAST(hc.id AS VARCHAR(36)) AS caseId,
                p.first_name     AS patientFirstName,
                p.last_name      AS patientLastName,
                hd.protocol_name AS protocolName,
