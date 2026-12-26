@@ -260,7 +260,7 @@ class TellHealersTest(unittest.TestCase):
                                     test_emails=" lee@example.org, two@example.org,,lee@example.org ")
             mails = [call.args[0] for call in mailbox.send_message.call_args_list]
             self.assertEqual([m["To"] for m in mails], ["lee@example.org", "two@example.org"])
-            self.assertEqual(mails[0]["Subject"], "[Test] What's new in HealingARK")
+            self.assertEqual(mails[0]["Subject"], "What's new in HealingARK")
             self.assertIn("- Three\n", mails[0].get_body(("plain",)).get_content())
             self.assertIn("Mailed 2 of 2 test addresses", printed)
             self.assertNotIn("@", printed)

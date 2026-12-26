@@ -75,9 +75,9 @@ def healers(cookie):
     return [a for a in accounts if a["role"] == "HEALER" and a["active"] and a["email"].lower() not in skip]
 
 
-def mail_to(healer, notes, prefix):
+def mail_to(healer, notes):
     message = EmailMessage()
-    message["Subject"] = prefix + "What's new in HealingARK"
+    message["Subject"] = "What's new in HealingARK"
     message["From"] = f"HealingARK <{os.environ.get('RELEASE_MAIL_FROM') or os.environ['E2E_SMTP_USER']}>"
     message["Reply-To"] = REPLY_TO
     message["To"] = healer["email"]
@@ -195,7 +195,7 @@ def rehearse(tag, dry_run, addresses):
         with mailbox:
             print("The mailbox accepts the sign-in")
             if addresses and items:
-                ready(send, mailbox, [{"fullName": "there", "email": a} for a in addresses], items, "[Test] ")
+                ready(send, mailbox, [{"fullName": "there", "email": a} for a in addresses], items, True)
     if problems:
         sys.exit("\n".join(problems))
 
@@ -271,17 +271,17 @@ def shown():
         return json.load(response)
 
 
-def send(mailbox, recipients, items, prefix=""):
+def send(mailbox, recipients, items, test=False):
     sent = 0
     for recipient in recipients:
         try:
-            mailbox.send_message(mail_to(recipient, items, prefix))  # one each: nobody sees another's address
+            mailbox.send_message(mail_to(recipient, items))  # one each: nobody sees another's address
             sent += 1
         except Exception as error:
             print(f"::warning::An email was not accepted ({failure(error)})")
-    print(f"Mailed {sent} of {len(recipients)} {'test addresses' if prefix else 'healers'}")
+    print(f"Mailed {sent} of {len(recipients)} {'test addresses' if test else 'healers'}")
     if sent < len(recipients):
-        sys.exit("::error::Some emails were not sent" + ("" if prefix else ", and running this again won't send them"))
+        sys.exit("::error::Some emails were not sent" + ("" if test else ", and running this again won't send them"))
 
 
 def attempt(problem, step, *args):
