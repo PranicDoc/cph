@@ -1,8 +1,10 @@
 name: Tell healers
 
 # Run by hand after a release is deployed (Release, then Deploy, then this). Nothing else starts it.
-#   1. Without the tick: writes the notes for healers at the top of the GitHub release. Read and edit them there.
-#   2. With the tick: shows those notes once to each healer in the app, and emails them.
+#   - Nothing ticked: writes the notes for healers at the top of the GitHub release. Read and edit them there.
+#   - Dry run: tries everything and changes nothing. No healer is told.
+#   - Test emails: sends the email to those addresses only, with or without the dry run. No healer is told.
+#   - Tell healers: shows the notes once to each healer in the app, and emails them.
 # All of it happens in .github/scripts/tell_healers.py; the app has no part in the email.
 on:
   workflow_dispatch:
@@ -12,17 +14,24 @@ on:
         type: string
         default: ""
       tell_healers:
-        description: "Show the notes in What's new and email every healer (leave off to only write the notes)"
+        description: "Show the notes in What's new and email every healer"
         type: boolean
         default: false
+      dry_run:
+        description: "Dry run: check everything, tell no healer (wins over the tick above)"
+        type: boolean
+        default: false
+      test_emails:
+        description: "Send the email only to these addresses, separated by commas (no healer is told)"
+        type: string
+        default: ""
 
 permissions: {}
 
 concurrency: tell-healers
 
 jobs:
-  notes:
-    if: ${{ !inputs.tell_healers }}
+  tell_healers:
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -32,27 +41,12 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
-      - run: python3 .github/scripts/tell_healers.py notes "$TAG"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.version }}
-
-  tell:
-    if: ${{ inputs.tell_healers }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: .github/scripts
-          persist-credentials: false
+      # The script reads the inputs itself: the logs are public, and naming one here would print the addresses.
       - run: |
           [ -n "$VM_SSH_KEY" ] || sudo apt-get install -y -qq sshpass >/dev/null
-          python3 .github/scripts/tell_healers.py tell "$TAG"
+          python3 .github/scripts/tell_healers.py
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.version }}
           # Reads the healers: an account of its own, with a role that can only read accounts.
           RELEASE_ADMIN_EMAIL: ${{ secrets.RELEASE_ADMIN_EMAIL }}
           RELEASE_ADMIN_PASSWORD: ${{ secrets.RELEASE_ADMIN_PASSWORD }}

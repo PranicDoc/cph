@@ -1,14 +1,16 @@
 """Tells healers what's new after a release: in the app's one-time popup, and by email.
 
-Run by .github/workflows/tell-healers.yml. Standard library only, plus ssh.
+Run by .github/workflows/tell-healers.yml, whose inputs it reads. Standard library only, plus ssh.
 
-  notes [TAG]   Writes the notes for healers at the top of the GitHub release, to be read and edited there.
-                They come from every release since the one healers were last told about: from the bullets
-                under "## What healers will notice" in each pull request, or its title if it has no such part.
-  tell [TAG]    Shows the release's notes in the app and emails them to every active healer. Only for a
-                release that is live and has its notes.
+  notes      Nothing ticked: writes the notes for healers at the top of the GitHub release, to be read and
+             edited there. They come from every release since the one healers were last told about: from the
+             bullets under "## What healers will notice" in each pull request, or its title if it has no such part.
+  rehearse   Dry run or test emails: a dry run tries everything and changes nothing; test emails go to the
+             given addresses only. No healer is told, whatever else is ticked.
+  tell       Shows the release's notes in the app and emails them to every active healer. Only for a release
+             that is live and has its notes.
 
-Without a TAG: the latest release. The app only shows whats-new.json, which this script puts next to its
+Without a version: the latest release. The app only shows whats-new.json, which this script puts next to its
 pages on the server; the next deploy of the pages clears it. This repository and its workflow logs are public,
 so no name, address or error text of a mail, sign-in or server is ever printed, only counts.
 """
@@ -28,15 +30,14 @@ from pathlib import Path
 
 HEADING = "## What healers will notice"
 TOLD = "<!-- healers: told -->"
-NEEDED = ("RELEASE_ADMIN_EMAIL", "RELEASE_ADMIN_PASSWORD", "VM_HOST", "VM_USER",
-          "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD")
 
 APP = "https://app.healingark.in"
 REPLY_TO = "hello@healingark.in"
 MAIL_HTML = Path(__file__).with_name("tell_healers_mail.html")
 
 # The server's folder and service names are those of PranicDoc/infra (ansible/inventory/group_vars/prod.yml).
-LIVE_IMAGES = "cd /opt/pranicdoc && docker inspect -f '{{.Config.Image}}' $(docker compose ps -q cph ui)"
+LIVE_IMAGES = ("cd /opt/pranicdoc && docker compose exec -T ui test -w /usr/share/nginx/html && "
+               "docker inspect -f '{{.Config.Image}}' $(docker compose ps -q cph ui)")
 SHOW_NOTES = ("cd /opt/pranicdoc && docker compose exec -T ui sh -c "
               "'cd /usr/share/nginx/html && cat > whats-new.tmp && chmod 644 whats-new.tmp && mv whats-new.tmp whats-new.json'")
 
@@ -70,9 +71,9 @@ def healers():
     return [a for a in accounts if a["role"] == "HEALER" and a["active"] and a["email"].lower() not in skip]
 
 
-def mail_to(healer, notes):
+def mail_to(healer, notes, prefix):
     message = EmailMessage()
-    message["Subject"] = "What's new in HealingARK"
+    message["Subject"] = prefix + "What's new in HealingARK"
     message["From"] = f"HealingARK <{os.environ.get('RELEASE_MAIL_FROM') or os.environ['SMTP_USER']}>"
     message["Reply-To"] = REPLY_TO
     message["To"] = healer["email"]
@@ -136,41 +137,73 @@ def pull_request_notes(release):
             yield title
 
 
+def draft(release):
+    """The notes since the release healers were last told about; without one, those of this release only."""
+    earlier = [r for r in releases() if version(r["tag_name"]) < version(release["tag_name"])]
+    told = next((i for i, r in enumerate(earlier) if TOLD in (r["body"] or "")), 0)
+    found = [n for r in [release, *earlier[:told]]
+             for n in (notes_in(r["body"]) if HEADING in (r["body"] or "") else pull_request_notes(r))]
+    return list(dict.fromkeys(found))
+
+
 def notes(tag):
     release = release_for(tag)
     tag, body = release["tag_name"], release["body"] or ""
     if HEADING in body:
         print(f"{tag} already has its notes for healers. Edit them on the release, or remove that part and run this again.")
         return
-    earlier = [r for r in releases() if version(r["tag_name"]) < version(tag)]
-    told = next((i for i, r in enumerate(earlier) if TOLD in (r["body"] or "")), 0)  # never told: this release only
-    found = [n for r in [release, *earlier[:told]]
-             for n in (notes_in(r["body"]) if HEADING in (r["body"] or "") else pull_request_notes(r))]
-    lines = "\n".join(f"- {n}" for n in dict.fromkeys(found)) or "- None"
+    lines = "\n".join(f"- {n}" for n in draft(release)) or "- None"
     set_body(release, f"{HEADING}\n{lines}\n\n{body}")
-    print(f"Notes for healers on {tag}:\n{lines}\n\nEdit them on the release, then run this again with the box ticked.")
+    print(f"Notes for healers on {tag}:\n{lines}\n\nEdit them on the release, then run this again with \"tell healers\" ticked.")
+
+
+def rehearse(tag, dry_run, addresses):
+    release = release_for(tag)
+    tag, body = release["tag_name"], release["body"] or ""
+    items = notes_in(body) if HEADING in body else draft(release)
+    print(f"Test for {tag}: no healer is told. The notes:\n" + ("\n".join(f"- {n}" for n in items) or "- None"))
+    problems = []
+
+    def ready(check, *args):
+        try:
+            return check(*args)
+        except SystemExit as stop:
+            problems.append(str(stop))
+
+    if not items:
+        problems.append(f"::error::{tag} has no notes for healers")
+    if dry_run:
+        if HEADING not in body:
+            print("These notes are not on the GitHub release yet: run this with nothing ticked to put them there")
+        if ready(live_release, tag):
+            print("The release is live, and the app can be given the notes")
+        recipients = ready(read_healers)
+        if recipients is not None:
+            already = " (but they were already mailed about this release)" if TOLD in body else ""
+            print(f"{len(recipients)} healers would be mailed{already}")
+    mailbox = ready(open_mailbox)
+    if mailbox:
+        with mailbox:
+            print("The mailbox accepts the sign-in")
+            if addresses and items:
+                ready(send, mailbox, [{"fullName": "there", "email": a} for a in addresses], items, "[Test] ")
+    if problems:
+        sys.exit("\n".join(problems))
 
 
 def tell(tag):
-    missing = [name for name in NEEDED if not os.environ.get(name)]
-    if not (os.environ.get("VM_SSH_KEY") or os.environ.get("VM_PASSWORD")):
-        missing.append("VM_SSH_KEY")
-    if missing:
-        sys.exit(f"::error::Nobody was told. These secrets are not set: {', '.join(missing)}")
     release = release_for(tag)
     tag, body = release["tag_name"], release["body"] or ""
     items = notes_in(body)
     if not items:
-        sys.exit(f"::error::Nobody was told: {tag} has no notes for healers. Run this without the tick first, and read them.")
+        sys.exit(f"::error::Nobody was told: {tag} has no notes for healers. Run this with nothing ticked first, and read them.")
 
     # Everything that can fail is tried before anyone is told.
-    live = attempt("The server could not be reached", server, LIVE_IMAGES)
-    if not any(image.endswith(f":{tag}") for image in live.split()):
-        sys.exit(f"::error::Nobody was told: {tag} is not live. Deploy it first.")
+    live_release(tag)
     told = TOLD in body
     if not told:
-        recipients = attempt("The healers could not be read from the app", healers)
-        mailbox = attempt("The mail server refused the sign-in", mail_server)
+        recipients = read_healers()
+        mailbox = open_mailbox()
 
     news = {"version": tag, "notes": items}
     attempt("The notes could not be put in the app", server, SHOW_NOTES, json.dumps(news))
@@ -182,7 +215,32 @@ def tell(tag):
         return
     # Marked before the first email: if this run is cut off, some emails may be missing, but none goes twice.
     set_body(release, body + "\n" + TOLD)
-    send(mailbox, recipients, items)
+    with mailbox:
+        send(mailbox, recipients, items)
+
+
+def live_release(tag):
+    need("VM_HOST", "VM_USER", "VM_PASSWORD" if os.environ.get("VM_PASSWORD") else "VM_SSH_KEY")
+    images = attempt("The server could not be reached", server, LIVE_IMAGES)
+    if not any(image.endswith(f":{tag}") for image in images.split()):
+        sys.exit(f"::error::{tag} is not live, so nobody was told. Deploy it first.")
+    return True
+
+
+def read_healers():
+    need("RELEASE_ADMIN_EMAIL", "RELEASE_ADMIN_PASSWORD")
+    return attempt("The healers could not be read from the app", healers)
+
+
+def open_mailbox():
+    need("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD")
+    return attempt("The mail server refused the sign-in", mail_server)
+
+
+def need(*names):
+    missing = [name for name in names if not os.environ.get(name)]
+    if missing:
+        sys.exit(f"::error::Nobody was told. Not set in the repository's secrets: {', '.join(missing)}")
 
 
 def server(command, text=""):
@@ -209,18 +267,17 @@ def shown():
         return json.load(response)
 
 
-def send(mailbox, recipients, items):
+def send(mailbox, recipients, items, prefix=""):
     sent = 0
-    with mailbox:
-        for healer in recipients:
-            try:
-                mailbox.send_message(mail_to(healer, items))  # one each: nobody sees another healer's address
-                sent += 1
-            except Exception as error:
-                print(f"::warning::An email was not accepted ({failure(error)})")
-    print(f"Mailed {sent} of {len(recipients)} healers")
+    for recipient in recipients:
+        try:
+            mailbox.send_message(mail_to(recipient, items, prefix))  # one each: nobody sees another's address
+            sent += 1
+        except Exception as error:
+            print(f"::warning::An email was not accepted ({failure(error)})")
+    print(f"Mailed {sent} of {len(recipients)} {'test addresses' if prefix else 'healers'}")
     if sent < len(recipients):
-        sys.exit("::error::Some healers were not mailed, and running this again won't mail them")
+        sys.exit("::error::Some emails were not sent" + ("" if prefix else ", and running this again won't send them"))
 
 
 def attempt(problem, step, *args):
@@ -236,5 +293,23 @@ def failure(error):
     return f"{type(error).__name__} {code}".strip()
 
 
+def main():
+    # From the run's own file, not the command line or the environment: those are printed in the public log.
+    inputs = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")).get("inputs") or {}
+    ticked = {name for name in ("tell_healers", "dry_run") if str(inputs.get(name)).lower() == "true"}
+    tag = (inputs.get("version") or "").strip()
+    test_emails = (inputs.get("test_emails") or "").strip()
+    addresses = list(dict.fromkeys(a.strip() for a in test_emails.split(",") if a.strip()))
+    # Anything typed in that field means a test, so a slip there must never end in mailing the healers.
+    if (test_emails and not addresses) or not all(re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", a) for a in addresses):
+        sys.exit("::error::One of the test emails is not an address, so nothing was sent. Separate them with commas.")
+    if addresses or "dry_run" in ticked:
+        rehearse(tag, "dry_run" in ticked, addresses)
+    elif "tell_healers" in ticked:
+        tell(tag)
+    else:
+        notes(tag)
+
+
 if __name__ == "__main__":
-    {"notes": notes, "tell": tell}[sys.argv[1]](sys.argv[2].strip())
+    main()

@@ -4,9 +4,11 @@ import os
 import re
 import smtplib
 import subprocess
+import tempfile
 import unittest
 import urllib.error
 from contextlib import redirect_stdout
+from pathlib import Path
 from unittest import mock
 
 import tell_healers as news
@@ -100,16 +102,22 @@ LIVE = ("ghcr.io/pranicdoc/cph:v0.4.10", "ghcr.io/pranicdoc/cph-ui:v0.4.10")
 
 class TellHealersTest(unittest.TestCase):
 
-    def run_with(self, github, command, tag, app=None, mailbox=None, server=None, env=None):
-        """Runs one command. Without an app, a mailbox or a server, reaching for one fails the test."""
+    def run_with(self, github, command, tag, app=None, mailbox=None, server=None, env=None, **inputs):
+        """One run of the workflow. Without an app, a mailbox or a server, reaching for one fails the test."""
+        event = Path(self.enterContext(tempfile.TemporaryDirectory()), "event.json")
+        event.write_text(json.dumps({"inputs": {
+            "version": tag, "tell_healers": str(command == "tell").lower(), "dry_run": "false", "test_emails": "", **inputs}}))
         out = io.StringIO()
         smtp = mock.Mock(side_effect=None if mailbox else AssertionError("mailed"), return_value=mailbox)
-        with mock.patch.dict(os.environ, {**ENV, **(env or {})}), mock.patch.object(news, "github", github), \
+        with mock.patch.dict(os.environ, {**ENV, "GITHUB_EVENT_PATH": str(event), **(env or {})}), mock.patch.object(news, "github", github), \
                 mock.patch.object(news.urllib.request, "urlopen", app or mock.Mock(side_effect=AssertionError("read"))), \
                 mock.patch.object(news.subprocess, "run", server or mock.Mock(side_effect=AssertionError("server"))), \
                 mock.patch.object(news, "shown", lambda: server.file), \
                 mock.patch.object(news.smtplib, "SMTP", smtp), redirect_stdout(out):
-            getattr(news, command)(tag)
+            try:
+                news.main()
+            finally:
+                self.printed = out.getvalue()
         return out.getvalue()
 
     def stopped(self, *args, **kwargs):
@@ -186,12 +194,12 @@ class TellHealersTest(unittest.TestCase):
     def test_tells_nobody_unless_everything_is_ready(self):
         ready = {"v0.4.10": pull("Three")}
         login = App(urllib.error.HTTPError("u", 401, "no admin@example.com", {}, None))
-        mailbox = mock.MagicMock()
         refused = mock.MagicMock()
         refused.login.side_effect = smtplib.SMTPAuthenticationError(535, b"mailer@example.com")
         unreachable = Server(refuse=subprocess.CalledProcessError(255, ["ssh", "deployer@vm.example.com"]))
         cases = [
-            (GitHub(ready), {"env": {"RELEASE_ADMIN_EMAIL": "", "VM_SSH_KEY": ""}}, "not set: RELEASE_ADMIN_EMAIL, VM_SSH_KEY"),
+            (GitHub(ready), {"env": {"VM_USER": "", "VM_SSH_KEY": ""}}, "secrets: VM_USER, VM_SSH_KEY"),
+            (GitHub(ready), {"server": Server(*LIVE), "env": {"RELEASE_ADMIN_EMAIL": ""}}, "secrets: RELEASE_ADMIN_EMAIL"),
             (GitHub({"v0.4.10": generated(1)}), {}, "has no notes for healers"),
             (GitHub({"v0.4.10": pull("None")}), {}, "has no notes for healers"),
             (GitHub(ready), {"server": unreachable}, "(CalledProcessError 255), so nobody was mailed"),
@@ -206,7 +214,6 @@ class TellHealersTest(unittest.TestCase):
                 self.assertNotIn("example", message)
                 self.assertIsNone(getattr(parts.get("server"), "file", None))
                 self.assertNotIn(news.TOLD, github.body("v0.4.10"))
-        mailbox.send_message.assert_not_called()
 
     def test_mails_nobody_when_the_app_does_not_show_the_notes(self):
         github, mailbox = GitHub({"v0.4.10": pull("Three")}), mock.MagicMock()
@@ -218,10 +225,55 @@ class TellHealersTest(unittest.TestCase):
     def test_one_refused_address_does_not_stop_the_others_or_cause_a_second_mail(self):
         github, mailbox = GitHub({"v0.4.10": pull("Three")}), mock.MagicMock()
         mailbox.send_message.side_effect = [smtplib.SMTPRecipientsRefused({"asha@example.com": (550, b"no")}), {}]
-        self.assertIn("Some healers were not mailed", self.stopped(github, "tell", "", App(), mailbox, Server(*LIVE)))
+        self.assertIn("running this again won't send them", self.stopped(github, "tell", "", App(), mailbox, Server(*LIVE)))
         self.assertEqual(mailbox.send_message.call_count, 2)
         self.assertIn(news.TOLD, github.body("v0.4.10"))
         self.run_with(github, "tell", "", server=Server(*LIVE))
+
+    def test_a_dry_run_tries_everything_and_changes_nothing(self):
+        # Ticking "tell healers" as well makes no difference.
+        for command in ("notes", "tell"):
+            github, mailbox, server = GitHub({"v0.4.10": generated(4)}, {"4": pull("Four")}), mock.MagicMock(), Server(*LIVE)
+            printed = self.run_with(github, command, "", App(), mailbox, server, dry_run="true")
+            self.assertIn("- Four\n", printed)
+            self.assertIn("2 healers would be mailed", printed)
+            self.assertNotRegex(printed, r"@|Asha|Ravi|secret|example")
+            mailbox.login.assert_called_once()
+            mailbox.send_message.assert_not_called()
+            self.assertEqual([c[-1] for c in server.commands], [news.LIVE_IMAGES])
+            self.assertEqual(github.body("v0.4.10"), generated(4))
+
+    def test_a_dry_run_lists_every_problem_at_once(self):
+        message = self.stopped(GitHub({"v0.4.10": pull("None")}), "notes", "", mailbox=mock.MagicMock(),
+                               server=Server("ghcr.io/pranicdoc/cph-ui:v0.4.9"), env={"RELEASE_ADMIN_EMAIL": ""}, dry_run="true")
+        self.assertEqual(len(message.splitlines()), 3)
+        for problem in ("no notes for healers", "not live", "RELEASE_ADMIN_EMAIL"):
+            self.assertIn(problem, message)
+
+    def test_test_emails_go_to_those_addresses_only(self):
+        for command in ("notes", "tell"):
+            github, mailbox = GitHub({"v0.4.10": pull("Three")}), mock.MagicMock()
+            printed = self.run_with(github, command, "", mailbox=mailbox,  # no app and no server: neither is touched
+                                    test_emails=" lee@example.org, two@example.org,,lee@example.org ")
+            mails = [call.args[0] for call in mailbox.send_message.call_args_list]
+            self.assertEqual([m["To"] for m in mails], ["lee@example.org", "two@example.org"])
+            self.assertEqual(mails[0]["Subject"], "[Test] What's new in HealingARK")
+            self.assertIn("- Three\n", mails[0].get_body(("plain",)).get_content())
+            self.assertIn("Mailed 2 of 2 test addresses", printed)
+            self.assertNotIn("@", printed)
+            self.assertNotIn(news.TOLD, github.body("v0.4.10"))
+
+    def test_a_dry_run_with_test_emails_does_both(self):
+        github, mailbox = GitHub({"v0.4.10": pull("Three")}), mock.MagicMock()
+        printed = self.run_with(github, "tell", "", App(), mailbox, Server(*LIVE), dry_run="true", test_emails="lee@example.org")
+        self.assertIn("2 healers would be mailed", printed)
+        self.assertEqual([c.args[0]["To"] for c in mailbox.send_message.call_args_list], ["lee@example.org"])
+
+    def test_a_wrong_test_address_stops_the_run_unprinted(self):
+        for wrong in (",", "lee@example", "lee@example.org two@example.org", "Lee <lee@example.org>"):
+            message = self.stopped(GitHub({"v0.4.10": pull("Three")}), "tell", "", test_emails=wrong)
+            self.assertIn("nothing was sent", message)
+            self.assertNotIn("lee", message.lower())
 
 
 if __name__ == "__main__":
