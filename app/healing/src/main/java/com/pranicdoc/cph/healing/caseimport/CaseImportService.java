@@ -72,7 +72,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class CaseImportService {
 
     /** Why a sheet could not be read, as pdfWorker reports it; the screen has a sentence for each. */
-    static final Set<String> REASONS = Set.of("UNKNOWN_LAYOUT", "LOCKED", "SCANNED", "UNREADABLE");
+    static final Set<String> REASONS = Set.of("UNKNOWN_LAYOUT", "LOCKED", "SCANNED", "SEVERAL_SHEETS",
+            "UNREADABLE");
     /** pdfWorker could not be reached, or never answered. */
     static final String NO_ANSWER = "NO_ANSWER";
 
