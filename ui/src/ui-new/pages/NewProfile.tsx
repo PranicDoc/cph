@@ -3,6 +3,7 @@ import { Activity, Mail, Pencil, Phone, User } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCreditAccount } from "../../hooks/useCreditAccount";
 import { planEndLine } from "../lib/planEnd";
+import { CertificationCard } from "../components/Certification";
 import { CreditHistoryCard } from "../components/CreditHistoryCard";
 import { AutoRenewCard } from "../../components/AutoRenewCard";
 import { HlSwitch } from "../components/Controls";
@@ -190,6 +191,8 @@ export default function NewProfile({ page }: { page: ProfilePageState }) {
         </div>
 
         <div className="stack">
+          <CertificationCard />
+
           <section className="surface card">
             <div className="card-h">
               <h2>Plan and billing</h2>

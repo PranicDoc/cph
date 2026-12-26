@@ -251,6 +251,73 @@ public interface CaseRepository extends JpaRepository<HealingCase, UUID> {
         LocalDate getClosureDate();
     }
 
+    // --- certification tracker ---
+
+    /** A case counts once, in its highest type, from the page boxes its protocols filled; no page means UNSORTED. */
+    String CERTIFICATION_TYPE = """
+        CASE WHEN COALESCE(hc.psychotherapy_pg, '') <> '' THEN 'PSYCHOTHERAPY'
+             WHEN COALESCE(hc.advanced_book_pg, '') <> '' THEN 'ADVANCED'
+             WHEN COALESCE(hc.basic_book_pg, '')    <> '' THEN 'BASIC'
+             ELSE 'UNSORTED' END
+        """;
+
+    String CLOSED_CERTIFICATION_CASES = """
+        FROM healing_case hc
+        JOIN patient p ON p.id = hc.patient_id
+        LEFT JOIN healing_details hd ON hd.healing_case_id = hc.id
+        LEFT JOIN case_closure cc ON cc.healing_case_id = hc.id
+        WHERE hc.healer_id = CAST(:healerId AS uuid)
+          AND hc.status = 'CLOSED'
+          AND (cc.closure_date IS NULL OR cc.closure_date >= :from)
+          AND hc.is_deleted = false
+          AND p.is_deleted  = false
+          AND\s""" + CERTIFICATION_TYPE + " = :type ";
+
+    /** Closed (since {@code from}) and still open cases per certification type. */
+    @Query(nativeQuery = true, value = "SELECT t.case_type AS caseType, SUM(t.closed) AS closed, SUM(t.open_case) AS inProgress FROM (SELECT "
+            + CERTIFICATION_TYPE + """
+               AS case_type,
+               CASE WHEN hc.status = 'CLOSED' AND (cc.closure_date IS NULL OR cc.closure_date >= :from) THEN 1 ELSE 0 END AS closed,
+               CASE WHEN hc.status IN ('ACTIVE', 'CONTINUED') THEN 1 ELSE 0 END AS open_case
+        FROM healing_case hc
+        JOIN patient p ON p.id = hc.patient_id
+        LEFT JOIN case_closure cc ON cc.healing_case_id = hc.id
+        WHERE hc.healer_id = CAST(:healerId AS uuid)
+          AND hc.is_deleted = false
+          AND p.is_deleted  = false
+        ) t
+        GROUP BY t.case_type
+    """)
+    List<CertificationCount> countCertificationCases(@Param("healerId") UUID healerId, @Param("from") LocalDate from);
+
+    @Query(nativeQuery = true, value = """
+        SELECT hc.id            AS caseId,
+               p.first_name     AS patientFirstName,
+               p.last_name      AS patientLastName,
+               hd.protocol_name AS protocolName,
+               cc.closure_date  AS closureDate
+        """ + CLOSED_CERTIFICATION_CASES + " ORDER BY cc.closure_date DESC NULLS LAST, hc.id",
+            countQuery = "SELECT COUNT(*) " + CLOSED_CERTIFICATION_CASES)
+    Page<CertificationCasePoint> findCertificationCases(
+            @Param("healerId") UUID healerId,
+            @Param("type") String type,
+            @Param("from") LocalDate from,
+            Pageable pageable);
+
+    interface CertificationCount {
+        String getCaseType();
+        long getClosed();
+        long getInProgress();
+    }
+
+    interface CertificationCasePoint {
+        UUID getCaseId();
+        String getPatientFirstName();
+        String getPatientLastName();
+        String getProtocolName();
+        LocalDate getClosureDate();
+    }
+
     // --- erase / purge (native: must also see soft-deleted rows and the _aud shadow tables) ---
     // Ids are selected as text and converted to UUID: a native UUID column comes back as byte[] on H2.
 

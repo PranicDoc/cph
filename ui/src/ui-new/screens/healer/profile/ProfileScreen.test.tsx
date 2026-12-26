@@ -13,6 +13,7 @@ vi.mock("@/ui-version", () => ({ useUiVersion: () => ({ isNewView: true }) }));
 vi.mock("@/hooks/useCaseReviewEnabled", () => ({ useCaseReviewEnabled: () => true }));
 vi.mock("@/components/AutoRenewCard", () => ({ AutoRenewCard: () => null }));
 vi.mock("@/ui-new/components/CreditHistoryCard", () => ({ CreditHistoryCard: () => null }));
+vi.mock("@/ui-new/components/Certification", () => ({ CertificationCard: () => null }));
 vi.mock("@/components/DeleteMyAccount", () => ({ DeleteMyAccount: () => null }));
 
 function state(over: Partial<ProfilePageState> = {}): ProfilePageState {

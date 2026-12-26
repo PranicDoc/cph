@@ -2,6 +2,7 @@ package com.pranicdoc.cph.rbac;
 
 import com.pranicdoc.cph.support.SourceTree;
 import com.pranicdoc.cph.admin.AdminCreditController;
+import com.pranicdoc.cph.analytics.controller.CertificationController;
 import com.pranicdoc.cph.analytics.controller.DashboardController;
 import com.pranicdoc.cph.auth.controller.AdminInviteController;
 import com.pranicdoc.cph.auth.controller.AuthController;
@@ -176,6 +177,8 @@ class LegacyEndpointCutoverSweepTest {
                 "permission model is a separate discussion (ROADMAP §Phase 42 'Explicitly out "
                         + "of scope'); carries zero @PreAuthorize and must continue to — asserted "
                         + "directly in Test 8");
+        m.put(CertificationController.class.getName(),
+                "the signed-in healer's own certification tracker, open like DashboardController");
         m.put(AuthController.class.getName(),
                 "asserted fully open by HealerControllerGateSweepTest.authControllerRemainsFullyUngated "
                         + "— 7 pre-auth permitAll routes + 7 authenticated self-service routes, no "

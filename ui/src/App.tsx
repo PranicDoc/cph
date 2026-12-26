@@ -22,6 +22,7 @@ import { RazorpayCheckoutRoute } from "./components/RazorpayCheckoutRoute";
 import { EventStreamRoute } from "./context/EventStreamProvider";
 import OAuth2Success from "./components/OAuth2Success";
 import { FirstLanguagePrompt } from "./components/language/FirstLanguagePrompt";
+import { CertificationPrompt } from "./ui-new/components/Certification";
 
 // Each shell has a classic and a new-view version; the profile menu switches between them.
 // Same routes either way, only the chrome differs (see docs/superpowers/plans/2026-10-21-new-view-dual-ui.md).
@@ -61,7 +62,7 @@ const router = createBrowserRouter(
       {/* Protected healer routes */}
       <Route element={<ProtectedRoute />}>
         <Route element={<EventStreamRoute />}>
-          <Route path="/" element={<HealerLayout />}>
+          <Route path="/" element={<><HealerLayout /><CertificationPrompt /></>}>
             <Route index Component={RevampScreens.Dashboard} />
             <Route path="patients" Component={RevampScreens.Patients} />
             <Route path="patients/:id/edit" Component={RevampScreens.PatientEdit} />
