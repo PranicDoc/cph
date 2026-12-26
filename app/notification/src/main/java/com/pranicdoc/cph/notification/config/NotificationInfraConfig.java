@@ -33,4 +33,10 @@ public class NotificationInfraConfig {
     public Executor notificationSweepExecutor() {
         return com.pranicdoc.cph.common.config.BackgroundExecutors.singleThread("notification-sweep-", 1);
     }
+
+    /** The release email to all healers, asked for by the Deploy workflow. */
+    @Bean(name = "releaseNewsExecutor")
+    public Executor releaseNewsExecutor() {
+        return com.pranicdoc.cph.common.config.BackgroundExecutors.singleThread("release-news-", 1);
+    }
 }

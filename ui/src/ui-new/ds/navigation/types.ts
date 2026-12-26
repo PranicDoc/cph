@@ -11,8 +11,6 @@ export type NavDestination = {
   group?: string;
   /** Shows the "new activity" dot. */
   unreadDot?: boolean;
-  /** Shows a "New" dot of its own, such as unread What's new updates. */
-  newMark?: boolean;
   /**
    * A number at the end of the row, such as how many patients there are. "attention" draws it as an
    * amber badge for work waiting, such as reports still to generate. The label is read out with it.

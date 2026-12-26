@@ -78,6 +78,11 @@ public class Healer extends BaseEntity {
     @Builder.Default
     private boolean autoSubmitForReview = false;
 
+    /** Whether they get the "what's new" email of a release; they turn it off in Profile. */
+    @Column(name = "release_emails", nullable = false)
+    @Builder.Default
+    private boolean releaseEmails = true;
+
     /** How many times the healer has changed their full name since registering; never resets. */
     @Column(name = "name_change_count", nullable = false)
     private int nameChangeCount;

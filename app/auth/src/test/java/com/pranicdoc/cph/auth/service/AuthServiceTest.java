@@ -4,6 +4,7 @@ import com.pranicdoc.cph.auth.dto.ChangePasswordRequest;
 import com.pranicdoc.cph.auth.dto.HealerRequest;
 import com.pranicdoc.cph.auth.dto.LoginRequest;
 import com.pranicdoc.cph.auth.dto.HealerResponse;
+import com.pranicdoc.cph.auth.dto.ReleaseEmailsRequest;
 import com.pranicdoc.cph.auth.dto.ReviewPreferencesRequest;
 import com.pranicdoc.cph.auth.dto.UiVersionRequest;
 import com.pranicdoc.cph.auth.model.Healer;
@@ -399,6 +400,23 @@ class AuthServiceTest {
         assertTrue(healer.isAutoSubmitForReview());
         assertTrue(response.autoSubmitForReview());
         verify(healerRepository).save(healer);
+    }
+
+    @Test
+    void releaseEmails_onByDefault_andCanBeTurnedOff() {
+        UUID healerId = UUID.randomUUID();
+        Healer healer = Healer.builder().fullName("Asha Rao").email("asha@example.com").role(Role.HEALER).build();
+        healer.setId(healerId);
+        assertTrue(healer.isReleaseEmails());
+
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(healerRepository.findById(healerId)).thenReturn(Optional.of(healer));
+        when(healerRepository.save(healer)).thenReturn(healer);
+
+        HealerResponse response = authService.updateReleaseEmails(new ReleaseEmailsRequest(false));
+
+        assertFalse(healer.isReleaseEmails());
+        assertFalse(response.releaseEmails());
     }
 
     @Test

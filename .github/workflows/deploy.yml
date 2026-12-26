@@ -26,6 +26,10 @@ on:
         type: choice
         options: [both, backend, ui]
         default: both
+      mail_healers:
+        description: "Email the healers what's new since the last mail (after a successful prod deploy of a release)"
+        type: boolean
+        default: false
       env_vars:
         description: "Optional env vars, KEY=value pairs separated by ; (e.g. LOG_LEVEL=info;FEATURE_X=true). Shown on this run page, so no real secrets"
         type: string
@@ -73,9 +77,34 @@ jobs:
       gar_environment: ${{ inputs.target == 'cloudrun' && 'uat' || '' }}
     secrets: inherit
 
-  build_ui:
+  # What the app's one-time popup says: the healer notes on the GitHub releases since the last live one.
+  healer_notes:
     needs: resolve
-    if: inputs.components != 'backend'
+    if: inputs.components != 'backend' && startsWith(needs.resolve.outputs.version, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      popup: ${{ steps.notes.outputs.popup }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - id: notes
+        run: |
+          popup=$(python3 .github/scripts/release_news.py popup "$TAG")
+          echo "popup=$popup" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.version }}
+
+  build_ui:
+    needs: [resolve, healer_notes]
+    # Skipped notes (no release tag) are fine: the UI is built without a popup.
+    if: >-
+      always() && inputs.components != 'backend' && needs.resolve.result == 'success'
+      && needs.healer_notes.result != 'failure' && needs.healer_notes.result != 'cancelled'
     permissions:
       contents: read
       packages: write
@@ -87,17 +116,20 @@ jobs:
       build_args: |
         GOOGLE_CLIENT_ID=${{ vars.GOOGLE_CLIENT_ID }}
         VITE_NEW_VIEW=${{ vars.VITE_NEW_VIEW }}
+        VITE_RELEASE=${{ needs.resolve.outputs.version }}
+        VITE_WHATS_NEW=${{ needs.healer_notes.outputs.popup }}
       ref: ${{ needs.resolve.outputs.sha }}
       image_tag: ${{ needs.resolve.outputs.version }}
     secrets: inherit
 
   deploy_vm:
-    needs: [resolve, build_backend, build_ui]
+    needs: [resolve, healer_notes, build_backend, build_ui]
     # A skipped build (component not selected) is fine; a failed or cancelled one is not.
     if: >-
       always() && inputs.target == 'vm' && needs.resolve.result == 'success'
       && needs.build_backend.result != 'failure' && needs.build_backend.result != 'cancelled'
       && needs.build_ui.result != 'failure' && needs.build_ui.result != 'cancelled'
+      && needs.healer_notes.result != 'failure' && needs.healer_notes.result != 'cancelled'
     permissions:
       contents: read
       issues: write                # approval gate
@@ -125,6 +157,34 @@ jobs:
       image_tag: ${{ needs.resolve.outputs.version }}
       health_path: /cph/actuator/health
       env_vars: ${{ inputs.env_vars }}
+
+  # After a release goes live on prod: remember that on the GitHub release, and mail the healers if asked.
+  # The app sends the mail; RELEASE_NEWS_KEY opens nothing else there.
+  tell_healers:
+    needs: [resolve, deploy_vm]
+    if: >-
+      always() && needs.deploy_vm.result == 'success' && inputs.environment == 'prod'
+      && startsWith(needs.resolve.outputs.version, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.resolve.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - if: inputs.components != 'backend'
+        run: python3 .github/scripts/release_news.py live "$TAG"
+      - if: inputs.mail_healers
+        run: |
+          [ -n "$RELEASE_NEWS_KEY" ] || { echo "::error::secret RELEASE_NEWS_KEY is not set, so no healer was mailed"; exit 1; }
+          python3 .github/scripts/release_news.py mail "$TAG"
+        env:
+          RELEASE_NEWS_KEY: ${{ secrets.RELEASE_NEWS_KEY }}
+          RELEASE_NEWS_URL: https://app.healingark.in/cph/api/v1/internal/release-news
 
   # Last: the end-to-end tests of the deployed commit, against E2E_BASE_URL, after a successful deploy to
   # that URL's environment (app-uat = uat, otherwise prod). A failure turns this run red; the deploy stays live.

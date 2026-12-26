@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import java.net.URI;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -93,6 +94,26 @@ public class AccountEmails {
         vars.put("fullName", fullName);
         return NotificationMessage.email(email, "Welcome to the HealingARK family", text,
                 templates.render("welcome", vars));
+    }
+
+    /** What a release changed, in plain words. Healers can turn these emails off in Profile. */
+    public NotificationMessage releaseNews(String email, String fullName, List<String> notes, String anyAppLink) {
+        String appUrl = appUrl(anyAppLink);
+        String profileUrl = appUrl + "/profile";
+        String text = "Hello " + fullName + ",\n\n"
+                + "Here's what's new in HealingARK:\n\n"
+                + "- " + String.join("\n- ", notes) + "\n\n"
+                + "Open HealingARK: " + appUrl + "\n\n"
+                + "With care,\n"
+                + "Team HealingARK\n\n"
+                + "Don't want these emails? Turn them off in your profile (" + profileUrl
+                + "), or reply and we'll do it for you.";
+        Map<String, Object> vars = common(anyAppLink);
+        vars.put("toName", fullName);
+        vars.put("notes", notes);
+        vars.put("profileUrl", profileUrl);
+        return NotificationMessage.email(email, "What's new in HealingARK", text,
+                templates.render("release-news", vars));
     }
 
     private static Map<String, Object> common(String anyAppLink) {

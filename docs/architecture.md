@@ -50,6 +50,9 @@ repository's code and need the owner's check.
 - The end-to-end cleanup (`/api/v1/internal/e2e/**`) has its own chain, ordered first, which the internal key does
   not open: the configured test healer (`app.e2e.test-healer-id`) gets a 5-minute token and uses it to erase their
   own `E2E Patient-...` patients; every other call is an empty 404 (`docs/adr/0002-e2e-test-data-delete-endpoint.md`).
+- The release email (`POST /api/v1/internal/release-news`) has its own chain too, with a key of its own
+  (`app.release-news.key`) that opens nothing else. The Deploy workflow calls it when "mail healers" is ticked; the
+  app emails its active healers and answers with a count only, because the workflow's log is public.
 - Row ownership: `TenantInterceptor` enables the Hibernate `tenantFilter` for the signed-in healer
   (`app/common/src/main/java/com/pranicdoc/cph/common/tenant/TenantInterceptor.java#preHandle`), and services
   also check ownership explicitly (`RecordAccess.requireOwner`).

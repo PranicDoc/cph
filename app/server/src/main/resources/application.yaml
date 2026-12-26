@@ -196,6 +196,10 @@ app:
   internal:
     # Guards /api/v1/internal/**. Empty = those endpoints answer 404.
     api-key: ${INTERNAL_API_KEY:}
+  release-news:
+    # Opens only POST /api/v1/internal/release-news, which emails a release's news to the healers. The
+    # Deploy workflow sends the same value (repository secret RELEASE_NEWS_KEY). Empty = 404.
+    key: ${RELEASE_NEWS_KEY:}
   # POST /api/v1/bootstrap creates the first super admin of an empty database. It answers 404 unless
   # BOOTSTRAP_TOKEN is set and sent back as the X-Bootstrap-Token header. Set it only for that one call.
   bootstrap:

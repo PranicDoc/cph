@@ -18,6 +18,7 @@ import com.pranicdoc.cph.auth.dto.LinkGoogleRequest;
 import com.pranicdoc.cph.auth.dto.LoginRequest;
 import com.pranicdoc.cph.auth.dto.MeResponse;
 import com.pranicdoc.cph.auth.dto.SignupRequest;
+import com.pranicdoc.cph.auth.dto.ReleaseEmailsRequest;
 import com.pranicdoc.cph.auth.dto.ReviewPreferencesRequest;
 import com.pranicdoc.cph.auth.dto.UiVersionRequest;
 import com.pranicdoc.cph.auth.service.impl.AuthService;
@@ -180,6 +181,12 @@ public class AuthController {
     public ResponseEntity<HealerResponse> updateReviewPreferences(
             @Valid @RequestBody ReviewPreferencesRequest request) {
         return ResponseEntity.ok(authService.updateReviewPreferences(request));
+    }
+
+    /** Whether the signed-in healer gets the release emails. PUT /api/v1/auth/me/release-emails */
+    @PutMapping("/me/release-emails")
+    public ResponseEntity<HealerResponse> updateReleaseEmails(@Valid @RequestBody ReleaseEmailsRequest request) {
+        return ResponseEntity.ok(authService.updateReleaseEmails(request));
     }
 
     /** Permanently erases the signed-in healer's own account and data (type-to-confirm: their e-mail). */

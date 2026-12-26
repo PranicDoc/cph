@@ -61,6 +61,15 @@ End-to-end cleanup token (machine only, not used by the UI):
     `app.e2e.test-healer-id` is empty, with an empty 404
     (`app/auth/src/main/java/com/pranicdoc/cph/common/security/E2eCleanupAuthFilter.java#doFilterInternal`).
 
+Release emails:
+
+11. `PUT /api/v1/auth/me/release-emails` turns the signed-in healer's release emails on or off (Profile, "What's
+    new emails"; `healer.release_emails`, on by default)
+    (`app/auth/src/main/java/com/pranicdoc/cph/auth/service/impl/AuthService.java#updateReleaseEmails`).
+12. `POST /api/v1/internal/release-news`, with the Deploy workflow's own key, emails the release's notes to every
+    active healer who has them on
+    (`app/auth/src/main/java/com/pranicdoc/cph/auth/service/impl/ReleaseNewsMailer.java#send`).
+
 ## Components
 
 - auth: `AuthController`, `AuthService`, `InviteService`, `PasswordResetService`, `SecurityConfig`,

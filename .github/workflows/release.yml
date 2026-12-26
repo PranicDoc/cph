@@ -1,7 +1,8 @@
 name: Release
 
 # Step 1 of shipping: tag main's latest commit with the next version and publish a GitHub Release.
-# Requires green CI for that commit. Then run Deploy with the new tag.
+# Requires green CI for that commit. Then run Deploy with the new tag. The release gets the notes for
+# healers from its pull requests (.github/scripts/release_news.py); edit them on the release before deploying.
 on:
   workflow_dispatch:
     inputs:
@@ -24,3 +25,19 @@ jobs:
     with:
       bump: ${{ inputs.bump }}
       allow_rerelease: ${{ inputs.allow_rerelease }}
+
+  healer_notes:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - run: python3 .github/scripts/release_news.py collect "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.version }}

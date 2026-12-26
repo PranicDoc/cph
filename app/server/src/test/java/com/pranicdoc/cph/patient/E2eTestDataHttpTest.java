@@ -151,9 +151,9 @@ class E2eTestDataHttpTest {
 
     private void healer(UUID id) {
         jdbc.update("MERGE INTO healer (id, created_at, updated_at, is_deleted, version, full_name, email,"
-                + " auth_provider, role, active, ui_version, auto_submit_for_review, name_change_count) KEY (id)"
+                + " auth_provider, role, active, ui_version, auto_submit_for_review, release_emails, name_change_count) KEY (id)"
                 + " VALUES (?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE, 0, 'H', ?, 'LOCAL', 'HEALER', TRUE,"
-                + " 'CLASSIC', FALSE, 0)", id, id + "@example.com");
+                + " 'CLASSIC', FALSE, TRUE, 0)", id, id + "@example.com");
     }
 
     private Cookie signIn(UUID healer) {

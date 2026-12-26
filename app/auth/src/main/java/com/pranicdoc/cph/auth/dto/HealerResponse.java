@@ -22,6 +22,7 @@ public record HealerResponse(
         UiVersion uiVersion,
         int nextNameChangeCost,
         boolean autoSubmitForReview,
+        boolean releaseEmails,
         /** Whether an instructor is linked to this healer; only filled on the healer's own profile reads. */
         boolean reviewerLinked
 ) {
@@ -30,12 +31,12 @@ public record HealerResponse(
                 h.getId(), h.getFullName(), h.getEmail(), h.getPhone(),
                 h.getRole(), h.getHealingLevel(), h.isActive(), h.getCreatedAt(),
                 h.getPasswordHash() != null, h.getProviderUserId() != null,
-                h.getUiVersion(), h.nextNameChangeCost(), h.isAutoSubmitForReview(), false
+                h.getUiVersion(), h.nextNameChangeCost(), h.isAutoSubmitForReview(), h.isReleaseEmails(), false
         );
     }
 
     public HealerResponse withReviewerLinked(boolean linked) {
         return new HealerResponse(id, fullName, email, phone, role, healingLevel, active, createdAt, hasPassword,
-                hasGoogleLinked, uiVersion, nextNameChangeCost, autoSubmitForReview, linked);
+                hasGoogleLinked, uiVersion, nextNameChangeCost, autoSubmitForReview, releaseEmails, linked);
     }
 }

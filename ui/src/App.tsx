@@ -23,6 +23,7 @@ import { EventStreamRoute } from "./context/EventStreamProvider";
 import OAuth2Success from "./components/OAuth2Success";
 import { FirstLanguagePrompt } from "./components/language/FirstLanguagePrompt";
 import { CertificationPrompt } from "./ui-new/components/Certification";
+import { ReleasePopup } from "./ui-new/components/ReleasePopup";
 
 // Each shell has a classic and a new-view version; the profile menu switches between them.
 // Same routes either way, only the chrome differs (see docs/superpowers/plans/2026-10-21-new-view-dual-ui.md).
@@ -62,7 +63,7 @@ const router = createBrowserRouter(
       {/* Protected healer routes */}
       <Route element={<ProtectedRoute />}>
         <Route element={<EventStreamRoute />}>
-          <Route path="/" element={<><HealerLayout /><CertificationPrompt /></>}>
+          <Route path="/" element={<><HealerLayout /><CertificationPrompt><ReleasePopup /></CertificationPrompt></>}>
             <Route index Component={RevampScreens.Dashboard} />
             <Route path="patients" Component={RevampScreens.Patients} />
             <Route path="patients/:id/edit" Component={RevampScreens.PatientEdit} />
@@ -74,7 +75,6 @@ const router = createBrowserRouter(
             <Route path="cases/:healingCaseId/feedback" Component={RevampScreens.ManualFeedback} />
             <Route path="cases/:healingCaseId/close" Component={RevampScreens.CloseCase} />
             <Route path="profile" Component={RevampScreens.Profile} />
-            <Route path="whats-new" Component={RevampScreens.WhatsNew} />
             <Route element={<CaseReviewRoute />}>
               <Route path="reviews" Component={RevampScreens.ReviewQueue} />
               <Route path="reviews/:submissionId" Component={RevampScreens.ReviewViewer} />

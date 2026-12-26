@@ -121,7 +121,7 @@ class HealerControllerGateSweepTest {
      * locked for {@code ConsentController}.
      */
     private static final Set<String> AUTH_SELF_SERVICE_ROUTES = Set.of(
-            "getCurrentUser", "getMyPermissions", "getCurrentHealer", "updateProfile", "updateUiVersion", "updateReviewPreferences",
+            "getCurrentUser", "getMyPermissions", "getCurrentHealer", "updateProfile", "updateUiVersion", "updateReviewPreferences", "updateReleaseEmails",
             "changePassword", "eraseAccount", "linkGoogle", "unlinkGoogle", "clearPatientSession");
 
     // ─── Phase 42 seven-controller healer surface (added by plan 42-11) ──────
@@ -305,17 +305,17 @@ class HealerControllerGateSweepTest {
                 .as("AuthController request-mapped method count — an added or removed endpoint must "
                         + "redden the build rather than silently escape this open-list (anti-vacuous "
                         + "guard T-42-Assurance-O1)")
-                .isEqualTo(20);
+                .isEqualTo(21);
 
         TreeSet<String> ungated = ungatedMethodNames(AuthController.class);
         assertThat(ungated)
                 .as("every AuthController request-mapped method must carry NO @PreAuthorize — D-07: "
                         + "openness is proven by annotation absence plus this named allow-list, never "
                         + "a @PreAuthorize(\"permitAll()\") marker annotation")
-                .hasSize(20)
+                .hasSize(21)
                 .containsExactlyInAnyOrder(
                         "login", "refresh", "logout", "acceptInvite", "signup", "forgotPassword", "resetPassword", "initSession",
-                        "initFeedbackSession", "getCurrentUser", "getMyPermissions", "getCurrentHealer", "updateProfile", "updateUiVersion", "updateReviewPreferences",
+                        "initFeedbackSession", "getCurrentUser", "getMyPermissions", "getCurrentHealer", "updateProfile", "updateUiVersion", "updateReviewPreferences", "updateReleaseEmails",
                         "changePassword", "eraseAccount", "linkGoogle", "unlinkGoogle", "clearPatientSession");
 
         assertThat(AUTH_PERMIT_ALL_ROUTES)
@@ -326,11 +326,11 @@ class HealerControllerGateSweepTest {
                 .allMatch(ungated::contains);
 
         assertThat(AUTH_SELF_SERVICE_ROUTES)
-                .as("self-service 11 — every authenticated principal must reach their own identity, own permissions, "
+                .as("self-service 12 — every authenticated principal must reach their own identity, own permissions, "
                         + "profile and UI preference (classic / new view) without a grant, the same posture Phase 40 locked for "
                         + "ConsentController's self-service endpoints; gating /me or /profile would "
                         + "break a freshly-onboarded healer who holds no grants at all (T-42-DoS-O2)")
-                .hasSize(11)
+                .hasSize(12)
                 .allMatch(ungated::contains);
 
         TreeSet<String> union = new TreeSet<>(AUTH_PERMIT_ALL_ROUTES);
