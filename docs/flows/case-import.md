@@ -16,6 +16,10 @@ Behind the feature flag `case_import_enabled` (default `features.case-import.def
 4. Save: `POST /api/v1/case-imports/{id}/confirm`. The patient, the case and its sessions are made in one
    transaction (`ImportedSheet`). The row is locked, so a double tap makes one case.
 
+Screens: `ui/src/ui-new/screens/healer/patients/import/` (the upload sheet and the list on the patients page, and
+`/patients/import/:importId` to check and save). The list and an import being read are asked for again every few
+seconds.
+
 ## Rules
 
 - One PDF is one patient and one case, in the app's own healing sheet layout.

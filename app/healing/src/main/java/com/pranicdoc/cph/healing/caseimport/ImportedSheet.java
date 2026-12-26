@@ -104,12 +104,18 @@ final class ImportedSheet {
         String joined = String.join("\n", notes);
         limit(joined, "Additional notes with the findings", TextLimits.HISTORY_BOX);
         return new MedicalHistoryRequest(text("history.generalHealth", "General health", 255),
-                text("history.diet", "Diet", 255), text("history.exercise", "Exercise", 255),
+                text("history.diet", "Diet", 255), exercise(),
                 text("history.exerciseFrequency", "Exercise frequency", 255), yesNo("history.hypertension"),
                 yesNo("history.giIssues"), yesNo("history.stress"), yesNo("history.pregnant"),
                 yesNo("history.cancer"), text("history.cancerLocation", "Cancer location", TextLimits.SHORT_TEXT),
                 text("history.cancerDetails", "Cancer details", TextLimits.HISTORY_BOX),
                 joined.isEmpty() ? null : joined);
+    }
+
+    /** The sheet only asks yes or no; the app keeps the kinds of exercise, with NONE for no. */
+    private String exercise() {
+        Boolean exercises = yesNo("history.exercise");
+        return exercises == null ? text("history.exercise", "Exercise", 255) : exercises ? "YES" : "NONE";
     }
 
     private static void addNote(List<String> notes, String label, String value) {

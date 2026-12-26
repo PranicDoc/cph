@@ -66,6 +66,7 @@ const router = createBrowserRouter(
             <Route index Component={RevampScreens.Dashboard} />
             <Route path="patients" Component={RevampScreens.Patients} />
             <Route path="patients/:id/edit" Component={RevampScreens.PatientEdit} />
+            <Route path="patients/import/:importId" Component={RevampScreens.CaseImport} />
             <Route path="registration" Component={RevampScreens.Registration} />
             <Route path="pdf-list" Component={RevampScreens.PdfList} />
             <Route path="master-data" Component={RevampScreens.MasterData} />
