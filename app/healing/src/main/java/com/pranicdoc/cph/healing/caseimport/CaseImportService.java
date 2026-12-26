@@ -82,7 +82,6 @@ public class CaseImportService {
     private static final Pattern FIELD = Pattern.compile("^[a-z]+(\\.[A-Za-z0-9]{1,30}){1,4}$");
     private static final int MAX_VALUE = 5000;
     private static final int MAX_VALUES = 5000;
-    private static final int MAX_PAGES = 60;
     /** Unfinished imports one healer may have, so nobody fills the storage by accident. */
     private static final int MAX_OPEN = 50;
 
@@ -313,8 +312,8 @@ public class CaseImportService {
         if (!"READ".equals(result.status())) {
             return "status must be READ or FAILED";
         }
-        if (result.pageCount() == null || result.pageCount() < 1 || result.pageCount() > MAX_PAGES) {
-            return "pageCount must be from 1 to " + MAX_PAGES;
+        if (result.pageCount() == null || result.pageCount() < 1 || result.pageCount() > CaseImport.MAX_PAGES) {
+            return "pageCount must be from 1 to " + CaseImport.MAX_PAGES;
         }
         if (result.values() == null || result.values().size() > MAX_VALUES) {
             return "values are missing, or too many";
@@ -384,11 +383,7 @@ public class CaseImportService {
                 .filter(row -> row.getStatus() != CaseImportStatus.SAVED)
                 .filter(row -> !onlyExpired || row.getExpiresAt().isBefore(Instant.now()))
                 .ifPresent(row -> {
-                    // pdfWorker may still be writing page pictures, so ask for more than were reported.
-                    Set<String> files = new LinkedHashSet<>(row.storedKeys());
-                    if (row.getPageCount() == 0) {
-                        IntStream.rangeClosed(1, 12).forEach(page -> files.add(row.pageKey(page)));
-                    }
+                    List<String> files = row.storedKeys();
                     imports.delete(row);
                     transactions.runAfterCommitOrNow(() -> deleteFiles(files));
                 }));

@@ -36,6 +36,9 @@ public class CaseImport {
     /** How long an import nobody finished is kept, with its files. */
     public static final Duration KEPT_FOR = Duration.ofDays(30);
 
+    /** Pages of a PDF that are read; the same limit as pdfWorker's. */
+    public static final int MAX_PAGES = 60;
+
     @Id
     @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
     private UUID id;
@@ -117,11 +120,14 @@ public class CaseImport {
         return folder() + "page-" + page + ".jpg";
     }
 
-    /** Every stored file of this import. */
+    /**
+     * Every stored file of this import. Without a result pdfWorker may still have stored some pages, so all it
+     * could have made are named: deleting one that isn't there does nothing.
+     */
     public List<String> storedKeys() {
         List<String> keys = new ArrayList<>();
         keys.add(sourceKey());
-        for (int page = 1; page <= pageCount; page++) {
+        for (int page = 1; page <= (pageCount == 0 ? MAX_PAGES : pageCount); page++) {
             keys.add(pageKey(page));
         }
         return keys;
