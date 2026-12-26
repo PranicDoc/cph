@@ -1,5 +1,6 @@
 package com.pranicdoc.cph.auth.model;
 
+import com.pranicdoc.cph.common.enums.CertificationLevel;
 import com.pranicdoc.cph.common.enums.HealingLevel;
 import com.pranicdoc.cph.common.enums.Role;
 import com.pranicdoc.cph.common.enums.UiVersion;
@@ -10,6 +11,7 @@ import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.envers.Audited;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -86,6 +88,25 @@ public class Healer extends BaseEntity {
      */
     @Column(name = "credentials_changed_at")
     private Instant credentialsChangedAt;
+
+    /** The certification the healer works towards; null until they answer the question at sign-in. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "certification_level", length = 10)
+    private CertificationLevel certificationLevel;
+
+    /** Closed cases of each type the certification takes; null like the level until answered. */
+    @Column(name = "certification_basic")
+    private Integer certificationBasic;
+
+    @Column(name = "certification_advanced")
+    private Integer certificationAdvanced;
+
+    @Column(name = "certification_psychotherapy")
+    private Integer certificationPsychotherapy;
+
+    /** Only cases closed on or after this day count; null counts them all. */
+    @Column(name = "certification_from")
+    private LocalDate certificationFrom;
 
     /** Credits the n-th name change costs: the first is free, then 25 doubling each time, capped at int max. */
     public static int nameChangeCost(int n) {

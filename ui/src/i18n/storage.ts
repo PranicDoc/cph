@@ -41,4 +41,13 @@ export function markLanguageAnswered(userId: string): void {
   } catch {
     // storage blocked: nothing to remember
   }
+  window.dispatchEvent(new Event(LANGUAGE_ANSWERED_EVENT));
+}
+
+const LANGUAGE_ANSWERED_EVENT = "hl:language-answered";
+
+/** Calls back once the first-login language question is answered, so the next question can follow it. */
+export function subscribeLanguageAnswered(onAnswered: () => void): () => void {
+  window.addEventListener(LANGUAGE_ANSWERED_EVENT, onAnswered);
+  return () => window.removeEventListener(LANGUAGE_ANSWERED_EVENT, onAnswered);
 }
