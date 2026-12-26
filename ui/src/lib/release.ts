@@ -1,33 +1,33 @@
 /**
- * What this build tells healers about itself. The Deploy workflow passes both values when it builds
- * the UI: the release version, and the healer notes on the GitHub releases since the last live one
- * (.github/scripts/release_news.py). No list is kept in the code or on the server; the next release
- * brings its own notes, or none.
+ * What healers should hear about the release that is live: whats-new.json, which the "Tell healers"
+ * workflow puts next to the app's pages (.github/scripts/tell_healers.py). No list is kept in the code
+ * or the database, and without that file there is nothing to tell.
  *
  * The browser remembers one thing per person, the last version they were told about, so that the
  * popup shows once.
  */
+export interface ReleaseNews {
+  version: string;
+  notes: string[];
+}
+
 const keyFor = (userId: string) => `hl.release.${userId}`;
 
-const releaseVersion = (): string => import.meta.env.VITE_RELEASE ?? "";
-
-/** The notes, one per line of the popup. They arrive as percent-encoded JSON; anything else means none. */
-export function releaseNotes(): string[] {
+export async function fetchReleaseNews(): Promise<ReleaseNews | null> {
   try {
-    const notes: unknown = JSON.parse(decodeURIComponent(import.meta.env.VITE_WHATS_NEW || "[]"));
-    return Array.isArray(notes) ? notes.filter((note) => typeof note === "string") : [];
+    // Without the file the server answers with the app's page, which isn't JSON.
+    const response = await fetch("/whats-new.json", { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const { version, notes } = (await response.json()) as ReleaseNews;
+    return /^v\d/.test(version) && Array.isArray(notes) && notes.length > 0 ? { version, notes } : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-/** True when this release has notes and is newer than the last one the person was told about. */
-export function hasReleaseNews(userId: string): boolean {
-  const version = releaseVersion();
-  if (!userId || !/^v\d/.test(version) || releaseNotes().length === 0) return false;
+/** True when this version is newer than the last one the person was told about. */
+export function isNewRelease(userId: string, version: string): boolean {
   try {
     const seen = localStorage.getItem(keyFor(userId));
-    // Newer only: rolling back to an earlier release must not bring its old notes back.
     return !seen || version.localeCompare(seen, "en", { numeric: true }) > 0;
   } catch {
     // Without storage the popup would come back on every page load; don't show it at all.
@@ -35,10 +35,16 @@ export function hasReleaseNews(userId: string): boolean {
   }
 }
 
-export function markReleaseSeen(userId: string): void {
+export function markReleaseSeen(userId: string, version: string): void {
   try {
-    if (releaseVersion()) localStorage.setItem(keyFor(userId), releaseVersion());
+    localStorage.setItem(keyFor(userId), version);
   } catch {
     // storage blocked: nothing to remember
   }
+}
+
+/** For someone new to this browser: what is live now is not news to them. */
+export async function skipCurrentRelease(userId: string): Promise<void> {
+  const news = await fetchReleaseNews();
+  if (news) markReleaseSeen(userId, news.version);
 }

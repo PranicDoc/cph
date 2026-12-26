@@ -1,0 +1,71 @@
+name: Tell healers
+
+# Run by hand after a release is deployed (Release, then Deploy, then this). Nothing else starts it.
+#   1. Without the tick: writes the notes for healers at the top of the GitHub release. Read and edit them there.
+#   2. With the tick: shows those notes once to each healer in the app, and emails them.
+# All of it happens in .github/scripts/tell_healers.py; the app has no part in the email.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to tell healers about, e.g. v0.4.11 (empty = the latest)"
+        type: string
+        default: ""
+      tell_healers:
+        description: "Show the notes in What's new and email every healer (leave off to only write the notes)"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency: tell-healers
+
+jobs:
+  notes:
+    if: ${{ !inputs.tell_healers }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - run: python3 .github/scripts/tell_healers.py notes "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.version }}
+
+  tell:
+    if: ${{ inputs.tell_healers }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - run: |
+          [ -n "$VM_SSH_KEY" ] || sudo apt-get install -y -qq sshpass >/dev/null
+          python3 .github/scripts/tell_healers.py tell "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.version }}
+          # Reads the healers: an account of its own, with a role that can only read accounts.
+          RELEASE_ADMIN_EMAIL: ${{ secrets.RELEASE_ADMIN_EMAIL }}
+          RELEASE_ADMIN_PASSWORD: ${{ secrets.RELEASE_ADMIN_PASSWORD }}
+          # Puts the notes on the prod server; the same secrets as Deploy.
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_PASSWORD: ${{ secrets.VM_PASSWORD }}
+          # Sends the email; the mailbox of the end-to-end failure mail.
+          SMTP_HOST: ${{ secrets.E2E_SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.E2E_SMTP_PORT }}
+          SMTP_USER: ${{ secrets.E2E_SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.E2E_SMTP_PASSWORD }}
+          # Optional: an address that mailbox may send as, and healers who replied "stop", separated by commas.
+          RELEASE_MAIL_FROM: ${{ vars.RELEASE_MAIL_FROM }}
+          RELEASE_MAIL_SKIP: ${{ secrets.RELEASE_MAIL_SKIP }}

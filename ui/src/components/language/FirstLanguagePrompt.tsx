@@ -13,7 +13,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { LANGUAGES, changeLanguage, currentLanguage, type LanguageCode } from "@/i18n";
 import { hasAnsweredLanguage, markLanguageAnswered, writeLanguage } from "@/i18n/storage";
-import { markReleaseSeen } from "@/lib/release";
+import { skipCurrentRelease } from "@/lib/release";
 import { cn } from "@/lib/utils";
 
 /**
@@ -47,7 +47,7 @@ export function FirstLanguagePrompt() {
   const finish = () => {
     writeLanguage(selected);
     markLanguageAnswered(userId);
-    markReleaseSeen(userId);
+    void skipCurrentRelease(userId);
     setOpen(false);
   };
 
