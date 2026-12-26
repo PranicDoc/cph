@@ -13,7 +13,7 @@ const TITLE = "What's new in HealingARK";
 
 const file = vi.fn<() => Response>();
 
-/** What the "Tell healers" workflow put next to the app's pages. */
+/** What the Deploy workflow put next to the app's pages. */
 const tell = (version: string, ...notes: string[]) => file.mockImplementation(() => Response.json({ version, notes }));
 
 /** Opens the app, reads the popup if there is one, and leaves. */

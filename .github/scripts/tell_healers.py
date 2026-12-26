@@ -1,14 +1,20 @@
 """Tells healers what's new after a release: in the app's one-time popup, and by email.
 
-Run by .github/workflows/tell-healers.yml, whose inputs it reads. Standard library only, plus ssh.
+Standard library only, plus ssh. Deploy runs "show" after each prod deploy of a release:
+
+  show TAG   Shows the notes for healers in the app: the ones on the GitHub release if it has them, otherwise
+             the bullets under "## What healers will notice" in the pull requests since the release last shown.
+             A release without any shows nothing. Nobody is emailed.
+
+The rest is run by .github/workflows/tell-healers.yml, whose inputs it reads:
 
   notes      Nothing ticked: writes the notes for healers at the top of the GitHub release, to be read and
-             edited there. They come from every release since the one healers were last told about: from the
-             bullets under "## What healers will notice" in each pull request, or its title if it has no such part.
+             edited there. They come from the pull requests since the release healers were last mailed about:
+             from the same bullets, or the title of one without that part.
   rehearse   Dry run or test emails: a dry run tries everything and changes nothing; test emails go to the
              given addresses only. No healer is told, whatever else is ticked.
   tell       Shows the release's notes in the app and emails them to every active healer. Only for a release
-             that is live and has its notes.
+             that is live. The notes are the same as for "show", since the release last mailed.
 
 Without a version: the latest release. The app only shows whats-new.json, which this script puts next to its
 pages on the server; the next deploy of the pages clears it. This repository and its workflow logs are public,
@@ -29,7 +35,8 @@ from email.message import EmailMessage
 from pathlib import Path
 
 HEADING = "## What healers will notice"
-TOLD = "<!-- healers: told -->"
+SHOWN = "<!-- healers: shown -->"  # on a GitHub release: the app has shown its notes
+TOLD = "<!-- healers: told -->"  # on a GitHub release: healers were mailed about it
 
 APP = "https://app.healingark.in"
 REPLY_TO = "hello@healingark.in"
@@ -135,24 +142,52 @@ def set_body(release, body):
     github("PATCH", f"releases/{release['id']}", {"body": body})
 
 
-def pull_request_notes(release):
+def pull_request_notes(release, titles):
     """What each pull request of a release says to healers, from the list GitHub put on the release."""
     pull = rf"^\* (.+) by @(\S+) in \S+/{re.escape(os.environ['GITHUB_REPOSITORY'])}/pull/(\d+)\s*$"
     for title, author, number in re.findall(pull, (release["body"] or "").replace("\r\n", "\n"), flags=re.M):
         text = github("GET", f"pulls/{number}")["body"] or ""
         if HEADING in text:
             yield from notes_in(text)
-        elif not author.endswith("[bot]"):
+        elif titles and not author.endswith("[bot]"):
             yield title
 
 
-def draft(release):
-    """The notes since the release healers were last told about; without one, those of this release only."""
+def notes_since(mark, release, titles):
+    """The notes since the last release with the mark; without one, those of this release only."""
     earlier = [r for r in releases() if version(r["tag_name"]) < version(release["tag_name"])]
-    told = next((i for i, r in enumerate(earlier) if TOLD in (r["body"] or "")), 0)
-    found = [n for r in [release, *earlier[:told]]
-             for n in (notes_in(r["body"]) if HEADING in (r["body"] or "") else pull_request_notes(r))]
+    last = next((i for i, r in enumerate(earlier) if mark in (r["body"] or "")), 0)
+    found = [n for r in [release, *earlier[:last]]
+             for n in (notes_in(r["body"]) if HEADING in (r["body"] or "") else pull_request_notes(r, titles))]
     return list(dict.fromkeys(found))
+
+
+def notes_for_healers(release, mark):
+    """The notes on the release if they were written there. Otherwise only what its pull requests say to healers:
+    nobody has read the list yet, so a pull request's title is never used."""
+    body = release["body"] or ""
+    return notes_in(body) if HEADING in body else notes_since(mark, release, titles=False)
+
+
+def show(tag):
+    release = release_for(tag)
+    body = release["body"] or ""
+    items = notes_for_healers(release, SHOWN)
+    if not items:
+        print(f"{tag} has no notes for healers, so the app shows no popup")
+        return
+    live_release(tag)
+    put_in_app(tag, items)
+    if SHOWN not in body:
+        set_body(release, body + "\n" + SHOWN)
+
+
+def put_in_app(tag, items):
+    news = {"version": tag, "notes": items}
+    attempt("The notes could not be put in the app", server, SHOW_NOTES, json.dumps(news))
+    if attempt("The app could not be read back", shown) != news:
+        sys.exit("::error::The app doesn't show the notes, so nobody was mailed")
+    print(f"What's new shows the notes of {tag}:\n" + "\n".join(f"- {n}" for n in items))
 
 
 def notes(tag):
@@ -161,7 +196,7 @@ def notes(tag):
     if HEADING in body:
         print(f"{tag} already has its notes for healers. Edit them on the release, or remove that part and run this again.")
         return
-    lines = "\n".join(f"- {n}" for n in draft(release)) or "- None"
+    lines = "\n".join(f"- {n}" for n in notes_since(TOLD, release, titles=True)) or "- None"
     set_body(release, f"{HEADING}\n{lines}\n\n{body}")
     print(f"Notes for healers on {tag}:\n{lines}\n\nEdit them on the release, then run this again with \"tell healers\" ticked.")
 
@@ -169,7 +204,7 @@ def notes(tag):
 def rehearse(tag, dry_run, addresses):
     release = release_for(tag)
     tag, body = release["tag_name"], release["body"] or ""
-    items = notes_in(body) if HEADING in body else draft(release)
+    items = notes_for_healers(release, TOLD)
     print(f"Test for {tag}: no healer is told. The notes:\n" + ("\n".join(f"- {n}" for n in items) or "- None"))
     problems = []
 
@@ -183,7 +218,7 @@ def rehearse(tag, dry_run, addresses):
         problems.append(f"::error::{tag} has no notes for healers")
     if dry_run:
         if HEADING not in body:
-            print("These notes are not on the GitHub release yet: run this with nothing ticked to put them there")
+            print("These notes come from the pull requests. To edit them, run this with nothing ticked first.")
         if ready(live_release, tag):
             print("The release is live, and the app can be given the notes")
         recipients = ready(read_healers)
@@ -203,9 +238,10 @@ def rehearse(tag, dry_run, addresses):
 def tell(tag):
     release = release_for(tag)
     tag, body = release["tag_name"], release["body"] or ""
-    items = notes_in(body)
+    items = notes_for_healers(release, TOLD)
     if not items:
-        sys.exit(f"::error::Nobody was told: {tag} has no notes for healers. Run this with nothing ticked first, and read them.")
+        sys.exit(f"::error::Nobody was told: neither {tag} nor its pull requests say what healers will notice. "
+                 "Run this with nothing ticked, edit the notes on the GitHub release, then tick it again.")
 
     # Everything that can fail is tried before anyone is told.
     live_release(tag)
@@ -214,16 +250,12 @@ def tell(tag):
         recipients = read_healers()
         mailbox = open_mailbox()
 
-    news = {"version": tag, "notes": items}
-    attempt("The notes could not be put in the app", server, SHOW_NOTES, json.dumps(news))
-    if attempt("The app could not be read back", shown) != news:
-        sys.exit("::error::The app doesn't show the notes, so nobody was mailed")
-    print(f"What's new shows the notes of {tag}")
+    put_in_app(tag, items)
     if told:
         print("Healers were already mailed about this release, so no email was sent")
         return
     # Marked before the first email: if this run is cut off, some emails may be missing, but none goes twice.
-    set_body(release, body + "\n" + TOLD)
+    set_body(release, "\n".join([body, *(mark for mark in (SHOWN, TOLD) if mark not in body)]))
     with mailbox:
         send(mailbox, recipients, items)
 
@@ -297,7 +329,10 @@ def failure(error):
     return f"{type(error).__name__} {code}".strip()
 
 
-def main():
+def main(arguments):
+    if arguments:
+        command, tag = arguments
+        return {"show": show}[command](tag)
     # From the run's own file, not the command line or the environment: those are printed in the public log.
     inputs = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")).get("inputs") or {}
     ticked = {name for name in ("tell_healers", "dry_run") if str(inputs.get(name)).lower() == "true"}
@@ -316,4 +351,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

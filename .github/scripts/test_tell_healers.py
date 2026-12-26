@@ -117,7 +117,7 @@ class TellHealersTest(unittest.TestCase):
                 mock.patch.object(news, "shown", lambda: server.file), \
                 mock.patch.object(news.smtplib, "SMTP", smtp), redirect_stdout(out):
             try:
-                news.main()
+                news.main([command, tag] if command == "show" else [])
             finally:
                 self.printed = out.getvalue()
         return out.getvalue()
@@ -158,6 +158,33 @@ class TellHealersTest(unittest.TestCase):
         self.run_with(github, "notes", "")
         self.assertEqual(news.notes_in(github.body("v0.4.10")), ["Four"])
 
+    def test_a_deploy_shows_the_notes_and_mails_nobody(self):
+        github = GitHub({"v0.4.11": pull("Not live"), "v0.4.10": generated(4, 3), "v0.4.9": pull("Edited") + generated(2),
+                         "v0.4.8": pull("Old") + news.SHOWN},
+                        {"4": pull("Four"), "3": "A pull request without that part"})
+        server = Server(*LIVE)
+        self.run_with(github, "show", "v0.4.10", server=server)  # no app and no mailbox: neither is touched
+        self.assertEqual(server.file, {"version": "v0.4.10", "notes": ["Four", "Edited"]})
+        self.assertEqual(github.body("v0.4.10"), generated(4, 3) + "\n" + news.SHOWN)
+
+        # Deploying it again shows the same, and leaves it to be mailed.
+        again = Server(*LIVE)
+        self.run_with(github, "show", "v0.4.10", server=again)
+        self.assertEqual(again.file, server.file)
+        self.assertEqual(github.body("v0.4.10").count(news.SHOWN), 1)
+        self.assertNotIn(news.TOLD, github.body("v0.4.10"))
+
+    def test_a_deploy_shows_the_notes_edited_on_the_release(self):
+        github, server = GitHub({"v0.4.10": pull("Edited") + generated(4)}, {"4": pull("Four")}), Server(*LIVE)
+        self.run_with(github, "show", "v0.4.10", server=server)
+        self.assertEqual(server.file["notes"], ["Edited"])
+
+    def test_a_deploy_without_notes_shows_nothing(self):
+        for body in (generated(4), pull("None") + generated(4)):
+            github = GitHub({"v0.4.10": body}, {"4": None})
+            self.assertIn("no popup", self.run_with(github, "show", "v0.4.10"))  # no server either
+            self.assertEqual(github.body("v0.4.10"), body)
+
     def test_tells_every_active_healer_in_the_app_and_by_email_once(self):
         github = GitHub({"v0.4.10": pull("Three & more", "Two"), "v0.4.9": pull("One") + news.TOLD})
         app, mailbox, server = App(), mock.MagicMock(), Server(*LIVE)
@@ -193,6 +220,13 @@ class TellHealersTest(unittest.TestCase):
         self.assertIn("no email was sent", self.run_with(github, "tell", "v0.4.10", server=again))
         self.assertEqual(again.file, server.file)
 
+    def test_telling_needs_no_earlier_run_when_the_pull_requests_say_it(self):
+        github, mailbox, server = GitHub({"v0.4.10": generated(4, 3)}, {"4": pull("Four"), "3": None}), mock.MagicMock(), Server(*LIVE)
+        self.run_with(github, "tell", "", App(), mailbox, server)
+        self.assertEqual(server.file["notes"], ["Four"])
+        self.assertEqual(mailbox.send_message.call_count, 2)
+        self.assertIn(news.TOLD, github.body("v0.4.10"))
+
     def test_tells_nobody_unless_everything_is_ready(self):
         ready = {"v0.4.10": pull("Three")}
         login = App(urllib.error.HTTPError("u", 401, "no e2e@example.com", {}, None))
@@ -202,8 +236,8 @@ class TellHealersTest(unittest.TestCase):
         cases = [
             (GitHub(ready), {"env": {"VM_USER": "", "VM_SSH_KEY": ""}}, "secrets: VM_USER, VM_SSH_KEY"),
             (GitHub(ready), {"server": Server(*LIVE), "env": {"E2E_USERNAME": ""}}, "secrets: E2E_USERNAME"),
-            (GitHub({"v0.4.10": generated(1)}), {}, "has no notes for healers"),
-            (GitHub({"v0.4.10": pull("None")}), {}, "has no notes for healers"),
+            (GitHub({"v0.4.10": generated(1)}, {"1": None}), {}, "say what healers will notice"),
+            (GitHub({"v0.4.10": pull("None")}), {}, "say what healers will notice"),
             (GitHub(ready), {"server": unreachable}, "(CalledProcessError 255), so nobody was mailed"),
             (GitHub(ready), {"server": Server("ghcr.io/pranicdoc/cph-ui:v0.4.9")}, "v0.4.10 is not live"),
             (GitHub(ready), {"server": Server(*LIVE), "app": login}, "refused the sign-in of the end-to-end test user (HTTPError 401), so nobody was mailed"),
