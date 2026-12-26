@@ -117,7 +117,7 @@ class TellHealersTest(unittest.TestCase):
                 mock.patch.object(news, "shown", lambda: server.file), \
                 mock.patch.object(news.smtplib, "SMTP", smtp), redirect_stdout(out):
             try:
-                news.main()
+                news.main([command, tag] if command == "show" else [])
             finally:
                 self.printed = out.getvalue()
         return out.getvalue()
@@ -157,6 +157,33 @@ class TellHealersTest(unittest.TestCase):
         github = GitHub({"v0.4.10": generated(4), "v0.4.9": generated(3)}, {"4": pull("Four")})
         self.run_with(github, "notes", "")
         self.assertEqual(news.notes_in(github.body("v0.4.10")), ["Four"])
+
+    def test_a_deploy_shows_the_notes_and_mails_nobody(self):
+        github = GitHub({"v0.4.11": pull("Not live"), "v0.4.10": generated(4, 3), "v0.4.9": pull("Edited") + generated(2),
+                         "v0.4.8": pull("Old") + news.SHOWN},
+                        {"4": pull("Four"), "3": "A pull request without that part"})
+        server = Server(*LIVE)
+        self.run_with(github, "show", "v0.4.10", server=server)  # no app and no mailbox: neither is touched
+        self.assertEqual(server.file, {"version": "v0.4.10", "notes": ["Four", "Edited"]})
+        self.assertEqual(github.body("v0.4.10"), generated(4, 3) + "\n" + news.SHOWN)
+
+        # Deploying it again shows the same, and leaves it to be mailed.
+        again = Server(*LIVE)
+        self.run_with(github, "show", "v0.4.10", server=again)
+        self.assertEqual(again.file, server.file)
+        self.assertEqual(github.body("v0.4.10").count(news.SHOWN), 1)
+        self.assertNotIn(news.TOLD, github.body("v0.4.10"))
+
+    def test_a_deploy_shows_the_notes_edited_on_the_release(self):
+        github, server = GitHub({"v0.4.10": pull("Edited") + generated(4)}, {"4": pull("Four")}), Server(*LIVE)
+        self.run_with(github, "show", "v0.4.10", server=server)
+        self.assertEqual(server.file["notes"], ["Edited"])
+
+    def test_a_deploy_without_notes_shows_nothing(self):
+        for body in (generated(4), pull("None") + generated(4)):
+            github = GitHub({"v0.4.10": body}, {"4": None})
+            self.assertIn("no popup", self.run_with(github, "show", "v0.4.10"))  # no server either
+            self.assertEqual(github.body("v0.4.10"), body)
 
     def test_tells_every_active_healer_in_the_app_and_by_email_once(self):
         github = GitHub({"v0.4.10": pull("Three & more", "Two"), "v0.4.9": pull("One") + news.TOLD})

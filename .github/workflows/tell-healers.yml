@@ -1,10 +1,11 @@
 name: Tell healers
 
-# Run by hand after a release is deployed (Release, then Deploy, then this). Nothing else starts it.
+# Emails healers what's new. Run by hand after a release is deployed; nothing else starts it. The app's
+# popup needs no run of this: Deploy shows it (its whats_new job).
 #   - Nothing ticked: writes the notes for healers at the top of the GitHub release. Read and edit them there.
 #   - Dry run: tries everything and changes nothing. No healer is told.
 #   - Test emails: sends the email to those addresses only, with or without the dry run. No healer is told.
-#   - Tell healers: shows the notes once to each healer in the app, and emails them.
+#   - Tell healers: emails the notes to every healer, and shows the same ones in the app's popup.
 # All of it happens in .github/scripts/tell_healers.py; the app has no part in the email.
 on:
   workflow_dispatch:
@@ -14,7 +15,7 @@ on:
         type: string
         default: ""
       tell_healers:
-        description: "Show the notes in What's new and email every healer"
+        description: "Email every healer the notes (the popup already shows after a deploy)"
         type: boolean
         default: false
       dry_run:

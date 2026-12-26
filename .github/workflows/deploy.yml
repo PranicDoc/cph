@@ -126,6 +126,30 @@ jobs:
       health_path: /cph/actuator/health
       env_vars: ${{ inputs.env_vars }}
 
+  # The app's one-time What's new popup for this release. Emailing healers is separate: Tell healers.
+  # The pages were just replaced, so this runs after every prod deploy of them. Without notes there is no popup.
+  whats_new:
+    needs: [resolve, deploy_vm]
+    if: >-
+      always() && needs.deploy_vm.result == 'success' && inputs.environment == 'prod'
+      && inputs.components != 'backend' && startsWith(needs.resolve.outputs.version, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write              # marks the GitHub release as shown
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - run: python3 .github/scripts/tell_healers.py show "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.version }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+
   # Last: the end-to-end tests of the deployed commit, against E2E_BASE_URL, after a successful deploy to
   # that URL's environment (app-uat = uat, otherwise prod). A failure turns this run red; the deploy stays live.
   e2e:

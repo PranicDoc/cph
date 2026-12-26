@@ -1,6 +1,6 @@
 /**
- * What healers should hear about the release that is live: whats-new.json, which the "Tell healers"
- * workflow puts next to the app's pages (.github/scripts/tell_healers.py). No list is kept in the code
+ * What healers should hear about the release that is live: whats-new.json, which the Deploy workflow
+ * puts next to the app's pages (.github/scripts/tell_healers.py). No list is kept in the code
  * or the database, and without that file there is nothing to tell.
  *
  * The browser remembers one thing per person, the last version they were told about, so that the
