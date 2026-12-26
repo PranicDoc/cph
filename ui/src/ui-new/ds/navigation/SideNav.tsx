@@ -5,11 +5,6 @@ import { NavUnreadDot } from "@/components/NavUnreadDot";
 import { BrandMark } from "../../components/BrandMark";
 import { groupDestinations, isCurrent, navTourId, type NavDestination } from "./types";
 
-/** A plain dot for news of the app's own, such as unread What's new updates. */
-export function NewMark({ className = "ml-auto" }: { className?: string }) {
-  return <span role="img" aria-label="New" className={`${className} inline-block size-2 shrink-0 rounded-full bg-[var(--color-primary)]`} />;
-}
-
 /** The number at the end of a nav row: plain for a total, an amber badge for work waiting. */
 export function NavCount({ count }: { count: NonNullable<NavDestination["count"]> }) {
   const attention = count.tone === "attention";
@@ -29,7 +24,6 @@ export function NavItemLink({ item, pathname, onNavigate }: { item: NavDestinati
       <Icon className="size-[18px]" aria-hidden="true" />
       {item.label}
       {item.unreadDot && <NavUnreadDot />}
-      {item.newMark && <NewMark />}
       {item.count && <NavCount count={item.count} />}
     </Link>
   );

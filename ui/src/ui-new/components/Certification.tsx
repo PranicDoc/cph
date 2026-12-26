@@ -1,6 +1,6 @@
 import { Award, ChevronDown, ChevronRight, Minus, Plus } from "lucide-react";
 import { format, parseISO } from "date-fns";
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -313,16 +313,16 @@ export function CertificationCard() {
 /**
  * Asks for the target at the first sign-in, after the language question. Healers from before the
  * tracker have none saved, so they are asked the same way. Once this browser holds the answer, the
- * server isn't asked again.
+ * server isn't asked again. What comes after the question, such as the release popup, goes inside.
  */
-export function CertificationPrompt() {
+export function CertificationPrompt({ children }: { children?: ReactNode }) {
   const { user } = useAuth();
   const healerId = user?.id ?? "";
   const [answered] = useState(() => certificationAnswer(healerId) !== null);
-  return !healerId || answered ? null : <AskTarget healerId={healerId} />;
+  return !healerId || answered ? children : <AskTarget healerId={healerId}>{children}</AskTarget>;
 }
 
-function AskTarget({ healerId }: { healerId: string }) {
+function AskTarget({ healerId, children }: { healerId: string; children?: ReactNode }) {
   const { data, isLoading } = useCertification();
   const languageDone = useSyncExternalStore(subscribeLanguageAnswered, () => hasAnsweredLanguage(healerId));
   const [later, setLater] = useState(false);
@@ -330,7 +330,7 @@ function AskTarget({ healerId }: { healerId: string }) {
 
   // The screen tour waits while this is on the page, so it never opens under the question.
   if (isLoading || (ask && !languageDone)) return <span hidden data-tour-wait="" />;
-  if (!ask) return null;
+  if (!ask) return children;
   return (
     <TargetSheet
       open

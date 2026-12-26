@@ -150,17 +150,6 @@ export const HEALER_TOURS: TourDef[] = [
     ],
   },
   {
-    id: "whats-new",
-    version: 1,
-    title: "What's new",
-    area: "healer",
-    paths: ["/whats-new"],
-    steps: [
-      page("What's new in HealingARK", "Every change you'll notice in the app is listed here, newest first."),
-      { target: "whats-new-latest", title: "The latest update", body: "What changed and what it means for you." },
-    ],
-  },
-  {
     id: "reviews",
     version: 1,
     title: "Review queue",

@@ -76,6 +76,16 @@ describe("the question at first sign-in", () => {
     expect(certificationAnswer("h1")).toBe("SET");
   });
 
+  it("shows what comes next only once the question is answered", async () => {
+    serve({ target: null, progress: [] });
+    show(<CertificationPrompt>next in line</CertificationPrompt>);
+
+    expect(await screen.findByText(QUESTION)).toBeInTheDocument();
+    expect(screen.queryByText("next in line")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ask me later" }));
+    expect(await screen.findByText("next in line")).toBeInTheDocument();
+  });
+
   it("makes no call once this browser holds the healer's answer", () => {
     rememberAnswer("h1", "SET");
     show(<CertificationPrompt />);

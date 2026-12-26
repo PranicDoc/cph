@@ -3,17 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Page, PageHeader, SearchField, TourCoach, TourTarget } from "@/ui-new/ds";
-import WhatsNewScreen from "@/ui-new/screens/healer/whatsNew/WhatsNewScreen";
 import { useTours } from "./context";
 import { HEALER_TOURS } from "./screenTours";
-import { isTourPending, markWhatsNewRead, readTours, recordTourEnd, resetTours, setToursOff, TOUR_EVENT, type TourEvent } from "./store";
+import { isTourPending, readTours, recordTourEnd, resetTours, setToursOff, TOUR_EVENT, type TourEvent } from "./store";
 import { TourProvider } from "./TourProvider";
-import { hasUnreadWhatsNew, WHATS_NEW } from "./whatsNew";
 
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1", fullName: "Asha Rao" } }) }));
 
 const USER = "u1";
-const LATEST = WHATS_NEW[0].id;
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -47,13 +44,6 @@ describe("tour progress store", () => {
     expect(readTours(USER).off).toBe(true);
     resetTours(USER);
     expect(readTours(USER)).toMatchObject({ off: false, tours: {} });
-  });
-
-  it("knows whether the newest What's new update has been read", () => {
-    expect(hasUnreadWhatsNew(readTours(USER).whatsNewRead)).toBe(true);
-    markWhatsNewRead(USER, LATEST);
-    expect(hasUnreadWhatsNew(readTours(USER).whatsNewRead)).toBe(false);
-    expect(readTours(USER).whatsNewAnnounced).toBe(LATEST);
   });
 });
 
@@ -104,12 +94,8 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <TourProvider area="healer">
         <ReplayButton />
-        <TourTarget id="nav-whats-new" inline>
-          What's new
-        </TourTarget>
         <Routes>
           <Route path="/patients" element={<PatientsStub />} />
-          <Route path="/whats-new" element={<WhatsNewScreen />} />
           <Route path="/elsewhere" element={<PageHeader title="Somewhere without a tour" />} />
         </Routes>
       </TourProvider>
@@ -123,8 +109,6 @@ const advance = () => act(() => vi.advanceTimersByTime(1000));
 describe("TourProvider", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    // Only the patients tour is new, so the What's new pointer stays out of these tests.
-    markWhatsNewRead(USER, LATEST);
   });
 
   it("opens a screen's tour on the first visit, leaves out steps with nothing to point at, and records the finish", async () => {
@@ -173,27 +157,10 @@ describe("TourProvider", () => {
     expect(card).not.toHaveTextContent("Don't show tours again");
   });
 
-  it("points out an unread What's new update, and reading the page clears it", async () => {
-    localStorage.clear();
+  it("opens nothing on a screen without a tour", async () => {
     renderAt("/elsewhere");
     await advance();
-    expect(await screen.findByRole("dialog", { name: "Something new in HealingARK" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(readTours(USER).whatsNewAnnounced).toBe(LATEST);
-    expect(readTours(USER).whatsNewRead).toBeUndefined();
-  });
-});
-
-describe("What's new page", () => {
-  it("lists every update, newest first, and marks them read", () => {
-    render(
-      <MemoryRouter>
-        <WhatsNewScreen />
-      </MemoryRouter>,
-    );
-    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(titles).toEqual(WHATS_NEW.map((e) => e.title));
-    expect(screen.getByText("Latest")).toBeInTheDocument();
-    expect(readTours(USER).whatsNewRead).toBe(LATEST);
+    await advance();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

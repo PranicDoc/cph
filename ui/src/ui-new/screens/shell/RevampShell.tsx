@@ -1,4 +1,4 @@
-import { Compass, Sparkles } from "lucide-react";
+import { Compass } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -18,15 +18,12 @@ import { adminNavItems } from "@/config/adminNavItems";
 import { AppFrame, Breadcrumbs, currentDestination, IconButton, MobileHeader, SideNav, SidePlanCard, SignedInAs, TabBar, ThemeToggle, TopBar, TourTarget, groupDestinations, type NavDestination } from "@/ui-new/ds";
 import { useTours } from "@/ui-new/tours/context";
 import { TourProvider } from "@/ui-new/tours/TourProvider";
-import { hasUnreadWhatsNew } from "@/ui-new/tours/whatsNew";
 import { GlobalSearch } from "@/ui-new/shell/GlobalSearch";
 import { planTimeLeft, roleLabel } from "./shellFacts";
 
 interface ShellNavItem extends SidebarNavItem {
   /** Heading the item sits under in the sidebar. Items without one come first. */
   group?: string;
-  /** Shows a dot for something new behind the item. */
-  newMark?: boolean;
   count?: NavDestination["count"];
 }
 
@@ -121,7 +118,7 @@ function RevampShell({ items: rawItems, groupOrder, sectionLabel, sidebarExtra }
 export function RevampHealerShell() {
   return (
     <TourProvider area="healer">
-      <HealerShellWithUpdates />
+      <HealerShell />
     </TourProvider>
   );
 }
@@ -163,16 +160,11 @@ function useNavCounts(): Record<string, NavDestination["count"]> {
   };
 }
 
-/** The healer nav plus What's new, which carries a dot until its newest update has been read. */
-function HealerShellWithUpdates() {
+/** The healer nav, with its totals. */
+function HealerShell() {
   const { data: permissions } = useMyPermissions();
-  const tours = useTours();
   const counts = useNavCounts();
-  const unread = hasUnreadWhatsNew(tours?.state.whatsNewRead);
-  const items: ShellNavItem[] = [
-    ...visibleNavItems(permissions, healerNavItems).map((item) => ({ ...item, count: counts[item.path] })),
-    { label: "What's new", labelKey: "items.whats_new", path: "/whats-new", icon: Sparkles, newMark: unread },
-  ];
+  const items: ShellNavItem[] = visibleNavItems(permissions, healerNavItems).map((item) => ({ ...item, count: counts[item.path] }));
   return <RevampShell items={items} sidebarExtra={<HealerPlanCard />} />;
 }
 
