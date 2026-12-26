@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -49,7 +50,7 @@ class InternalReleaseNewsHttpTest {
         when(mailer.recipients()).thenReturn(two);
 
         call(PATH, "release-key", NOTES).andExpect(status().isAccepted())
-                .andExpect(content().json("{\"recipients\":2}", true));
+                .andExpect(content().json("{\"recipients\":2}", JsonCompareMode.STRICT));
 
         verify(mailer).send(two, List.of("Track your certification"));
     }
