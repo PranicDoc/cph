@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCreditAccount } from "../../hooks/useCreditAccount";
 import { planEndLine } from "../lib/planEnd";
 import { CertificationCard } from "../components/Certification";
+import { ReleaseEmailsCard } from "../screens/healer/profile/ReleaseEmailsCard";
 import { CreditHistoryCard } from "../components/CreditHistoryCard";
 import { AutoRenewCard } from "../../components/AutoRenewCard";
 import { HlSwitch } from "../components/Controls";
@@ -215,6 +216,8 @@ export default function NewProfile({ page }: { page: ProfilePageState }) {
           <AutoRenewCard className="surface card" />
 
           <CreditHistoryCard />
+
+          <ReleaseEmailsCard />
 
           {caseReviewEnabled && (
           <section className="surface card">
