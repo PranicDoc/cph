@@ -16,10 +16,10 @@ import tell_healers as news
 REPO = "PranicDoc/cph"
 ENV = {
     "GITHUB_REPOSITORY": REPO,
-    "RELEASE_ADMIN_EMAIL": "admin@example.com", "RELEASE_ADMIN_PASSWORD": "admin-secret",
+    "E2E_USERNAME": "e2e@example.com", "E2E_PASSWORD": "e2e-secret",
     "RELEASE_MAIL_SKIP": " Stop@example.com, other@example.com",
-    "VM_HOST": "vm.example.com", "VM_USER": "deployer", "VM_SSH_KEY": "server-secret", "VM_PASSWORD": "",
-    "SMTP_HOST": "smtp.example.com", "SMTP_PORT": "587", "SMTP_USER": "mailer@example.com", "SMTP_PASSWORD": "mail-secret",
+    "VM_HOST": "vm.example.com", "VM_USER": "deployer", "VM_SSH_KEY": "server-secret",
+    "E2E_SMTP_HOST": "smtp.example.com", "E2E_SMTP_PORT": "587", "E2E_SMTP_USER": "mailer@example.com", "E2E_SMTP_PASSWORD": "mail-secret",
 }
 
 
@@ -29,19 +29,21 @@ def account(name, email, role="HEALER", active=True):
 
 ACCOUNTS = [account("Asha <Rao>", "asha@example.com"), account("Ravi", "ravi@example.com"),
             account("Gone", "gone@example.com", active=False), account("Boss", "admin@example.com", role="SUPADM"),
-            account("Quiet", "stop@example.com"), account("Release account", "admin@example.com")]
+            account("Quiet", "stop@example.com"), account("Test user", "e2e@example.com")]
 
 
 class App:
     """The app: a sign-in that sets cookies, and the list of accounts for whoever sends them."""
 
-    def __init__(self, refuse=None):
-        self.refuse, self.requests = refuse, []
+    def __init__(self, refuse=None, forbid=False):
+        self.refuse, self.forbid, self.requests = refuse, forbid, []
 
     def __call__(self, request, timeout):
         self.requests.append(request)
         if self.refuse:
             raise self.refuse
+        if self.forbid and request.full_url.endswith("/healers"):
+            raise urllib.error.HTTPError("u", 403, "no", {}, None)
         response = mock.MagicMock()
         response.__enter__.return_value = response
         response.headers.get_all.return_value = ["accessToken=abc; Path=/; HttpOnly", "refreshToken=def; Path=/"]
@@ -88,7 +90,7 @@ class Server:
     def __init__(self, *images, refuse=None, stale=None):
         self.images, self.refuse, self.stale, self.commands, self.file = images, refuse, stale, [], None
 
-    def __call__(self, command, input, env, **_):
+    def __call__(self, command, input, **_):
         self.commands.append(command)
         if self.refuse:
             raise self.refuse
@@ -166,7 +168,7 @@ class TellHealersTest(unittest.TestCase):
 
         login, listing = app.requests
         self.assertEqual(login.full_url, "https://app.healingark.in/cph/api/v1/auth/login")
-        self.assertEqual(json.loads(login.data), {"email": "admin@example.com", "password": "admin-secret"})
+        self.assertEqual(json.loads(login.data), {"email": "e2e@example.com", "password": "e2e-secret"})
         self.assertEqual(listing.full_url, "https://app.healingark.in/cph/api/v1/healers")
         self.assertEqual(listing.get_header("Cookie"), "accessToken=abc; refreshToken=def")
 
@@ -193,18 +195,19 @@ class TellHealersTest(unittest.TestCase):
 
     def test_tells_nobody_unless_everything_is_ready(self):
         ready = {"v0.4.10": pull("Three")}
-        login = App(urllib.error.HTTPError("u", 401, "no admin@example.com", {}, None))
+        login = App(urllib.error.HTTPError("u", 401, "no e2e@example.com", {}, None))
         refused = mock.MagicMock()
         refused.login.side_effect = smtplib.SMTPAuthenticationError(535, b"mailer@example.com")
         unreachable = Server(refuse=subprocess.CalledProcessError(255, ["ssh", "deployer@vm.example.com"]))
         cases = [
             (GitHub(ready), {"env": {"VM_USER": "", "VM_SSH_KEY": ""}}, "secrets: VM_USER, VM_SSH_KEY"),
-            (GitHub(ready), {"server": Server(*LIVE), "env": {"RELEASE_ADMIN_EMAIL": ""}}, "secrets: RELEASE_ADMIN_EMAIL"),
+            (GitHub(ready), {"server": Server(*LIVE), "env": {"E2E_USERNAME": ""}}, "secrets: E2E_USERNAME"),
             (GitHub({"v0.4.10": generated(1)}), {}, "has no notes for healers"),
             (GitHub({"v0.4.10": pull("None")}), {}, "has no notes for healers"),
             (GitHub(ready), {"server": unreachable}, "(CalledProcessError 255), so nobody was mailed"),
             (GitHub(ready), {"server": Server("ghcr.io/pranicdoc/cph-ui:v0.4.9")}, "v0.4.10 is not live"),
-            (GitHub(ready), {"server": Server(*LIVE), "app": login}, "(HTTPError 401), so nobody was mailed"),
+            (GitHub(ready), {"server": Server(*LIVE), "app": login}, "refused the sign-in of the end-to-end test user (HTTPError 401), so nobody was mailed"),
+            (GitHub(ready), {"server": Server(*LIVE), "app": App(forbid=True)}, 'takes a role with "Healer Accounts: Read" (HTTPError 403)'),
             (GitHub(ready), {"server": Server(*LIVE), "app": App(), "mailbox": refused}, "(SMTPAuthenticationError 535)"),
         ]
         for github, parts, reason in cases:
@@ -245,9 +248,9 @@ class TellHealersTest(unittest.TestCase):
 
     def test_a_dry_run_lists_every_problem_at_once(self):
         message = self.stopped(GitHub({"v0.4.10": pull("None")}), "notes", "", mailbox=mock.MagicMock(),
-                               server=Server("ghcr.io/pranicdoc/cph-ui:v0.4.9"), env={"RELEASE_ADMIN_EMAIL": ""}, dry_run="true")
+                               server=Server("ghcr.io/pranicdoc/cph-ui:v0.4.9"), env={"E2E_USERNAME": ""}, dry_run="true")
         self.assertEqual(len(message.splitlines()), 3)
-        for problem in ("no notes for healers", "not live", "RELEASE_ADMIN_EMAIL"):
+        for problem in ("no notes for healers", "not live", "E2E_USERNAME"):
             self.assertIn(problem, message)
 
     def test_test_emails_go_to_those_addresses_only(self):
@@ -268,6 +271,10 @@ class TellHealersTest(unittest.TestCase):
         printed = self.run_with(github, "tell", "", App(), mailbox, Server(*LIVE), dry_run="true", test_emails="lee@example.org")
         self.assertIn("2 healers would be mailed", printed)
         self.assertEqual([c.args[0]["To"] for c in mailbox.send_message.call_args_list], ["lee@example.org"])
+
+    def test_a_release_that_does_not_exist_names_the_latest(self):
+        self.assertIn("no release v0.4.11. The latest is v0.4.10",
+                      self.stopped(GitHub({"v0.4.10": pull("Three")}), "notes", "v0.4.11"))
 
     def test_a_wrong_test_address_stops_the_run_unprinted(self):
         for wrong in (",", "lee@example", "lee@example.org two@example.org", "Lee <lee@example.org>"):

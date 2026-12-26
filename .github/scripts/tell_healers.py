@@ -59,22 +59,26 @@ def app(path, body=None, cookie=None):
     return urllib.request.urlopen(request, timeout=30)
 
 
-def healers():
-    """The active healers, read with the dedicated admin account, without those who asked for no more emails."""
-    credentials = {"email": os.environ["RELEASE_ADMIN_EMAIL"], "password": os.environ["RELEASE_ADMIN_PASSWORD"]}
+def sign_in():
+    """The cookies of the end-to-end test user, which needs a role with "Healer Accounts: Read"."""
+    credentials = {"email": os.environ["E2E_USERNAME"], "password": os.environ["E2E_PASSWORD"]}
     with app("auth/login", credentials) as response:
-        cookies = [c.split(";")[0] for c in response.headers.get_all("Set-Cookie") or []]
-    with app("healers", cookie="; ".join(cookies)) as response:
+        return "; ".join(c.split(";")[0] for c in response.headers.get_all("Set-Cookie") or [])
+
+
+def healers(cookie):
+    """The active healers, without the test user and those who asked for no more emails."""
+    with app("healers", cookie=cookie) as response:
         accounts = json.load(response)
     skip = {address.strip().lower() for address in os.environ.get("RELEASE_MAIL_SKIP", "").split(",")}
-    skip.add(credentials["email"].strip().lower())
+    skip.add(os.environ["E2E_USERNAME"].strip().lower())
     return [a for a in accounts if a["role"] == "HEALER" and a["active"] and a["email"].lower() not in skip]
 
 
 def mail_to(healer, notes, prefix):
     message = EmailMessage()
     message["Subject"] = prefix + "What's new in HealingARK"
-    message["From"] = f"HealingARK <{os.environ.get('RELEASE_MAIL_FROM') or os.environ['SMTP_USER']}>"
+    message["From"] = f"HealingARK <{os.environ.get('RELEASE_MAIL_FROM') or os.environ['E2E_SMTP_USER']}>"
     message["Reply-To"] = REPLY_TO
     message["To"] = healer["email"]
     message.set_content(
@@ -88,14 +92,14 @@ def mail_to(healer, notes, prefix):
 
 
 def mail_server():
-    host, port = os.environ["SMTP_HOST"], int(os.environ["SMTP_PORT"])
+    host, port = os.environ["E2E_SMTP_HOST"], int(os.environ["E2E_SMTP_PORT"])
     context = ssl.create_default_context()
     if port == 465:
         server = smtplib.SMTP_SSL(host, port, timeout=30, context=context)
     else:
         server = smtplib.SMTP(host, port, timeout=30)
         server.starttls(context=context)
-    server.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+    server.login(os.environ["E2E_SMTP_USER"], os.environ["E2E_SMTP_PASSWORD"])
     return server
 
 
@@ -119,7 +123,12 @@ def releases():
 
 
 def release_for(tag):
-    return next((r for r in releases() if not tag or r["tag_name"] == tag), None) or sys.exit(f"::error::There is no release {tag}")
+    found = releases()
+    release = next((r for r in found if not tag or r["tag_name"] == tag), None)
+    if not release:
+        latest = f" The latest is {found[0]['tag_name']}: leave the version empty to use it." if found else ""
+        sys.exit(f"::error::There is no release {tag}.{latest}")
+    return release
 
 
 def set_body(release, body):
@@ -220,7 +229,7 @@ def tell(tag):
 
 
 def live_release(tag):
-    need("VM_HOST", "VM_USER", "VM_PASSWORD" if os.environ.get("VM_PASSWORD") else "VM_SSH_KEY")
+    need("VM_HOST", "VM_USER", "VM_SSH_KEY")
     images = attempt("The server could not be reached", server, LIVE_IMAGES)
     if not any(image.endswith(f":{tag}") for image in images.split()):
         sys.exit(f"::error::{tag} is not live, so nobody was told. Deploy it first.")
@@ -228,12 +237,13 @@ def live_release(tag):
 
 
 def read_healers():
-    need("RELEASE_ADMIN_EMAIL", "RELEASE_ADMIN_PASSWORD")
-    return attempt("The healers could not be read from the app", healers)
+    need("E2E_USERNAME", "E2E_PASSWORD")
+    cookie = attempt("The app refused the sign-in of the end-to-end test user", sign_in)
+    return attempt('The test user could not read the healers, which takes a role with "Healer Accounts: Read"', healers, cookie)
 
 
 def open_mailbox():
-    need("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD")
+    need("E2E_SMTP_HOST", "E2E_SMTP_PORT", "E2E_SMTP_USER", "E2E_SMTP_PASSWORD")
     return attempt("The mail server refused the sign-in", mail_server)
 
 
@@ -244,19 +254,13 @@ def need(*names):
 
 
 def server(command, text=""):
-    """Runs a command on the prod server, with the key when there is one, otherwise the password."""
+    """Runs a command on the prod server, the way Deploy reaches it."""
     with tempfile.TemporaryDirectory() as folder:
-        ssh = ["ssh", "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=20"]
-        env = dict(os.environ)
-        if env.get("VM_SSH_KEY"):
-            key = Path(folder, "key")
-            key.touch(mode=0o600)
-            key.write_text(env["VM_SSH_KEY"].replace("\r\n", "\n").strip() + "\n", encoding="utf-8")
-            ssh += ["-o", "BatchMode=yes", "-i", str(key)]
-        else:
-            ssh = ["sshpass", "-e", *ssh]
-            env["SSHPASS"] = env["VM_PASSWORD"]
-        done = subprocess.run([*ssh, f"{env['VM_USER']}@{env['VM_HOST']}", command], input=text, env=env,
+        key = Path(folder, "key")
+        key.touch(mode=0o600)
+        key.write_text(os.environ["VM_SSH_KEY"].replace("\r\n", "\n").strip() + "\n", encoding="utf-8")
+        ssh = ["ssh", "-i", str(key), "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=20"]
+        done = subprocess.run([*ssh, f"{os.environ['VM_USER']}@{os.environ['VM_HOST']}", command], input=text,
                               capture_output=True, text=True, timeout=120, check=True)
         return done.stdout
 
