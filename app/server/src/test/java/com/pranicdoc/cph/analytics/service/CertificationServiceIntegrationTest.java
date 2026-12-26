@@ -74,7 +74,9 @@ class CertificationServiceIntegrationTest {
             healingCase.setAdvancedBookPg(advanced);
             healingCase.setPsychotherapyPg(psychotherapy);
             if (closedOn != null) {
-                healingCase.setClosure(CaseClosure.builder().healingCase(healingCase).closureDate(closedOn).build());
+                CaseClosure closure = CaseClosure.builder().healingCase(healingCase).closureDate(closedOn).build();
+                closure.setHealerId(healer); // comes from the signed-in healer in the app
+                healingCase.setClosure(closure);
             }
             cases.save(healingCase);
         });
