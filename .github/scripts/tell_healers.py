@@ -9,8 +9,8 @@ Standard library only, plus ssh. Deploy runs "show" after each prod deploy of a 
 The rest is run by .github/workflows/tell-healers.yml, whose inputs it reads:
 
   notes      Nothing ticked: writes the notes for healers at the top of the GitHub release, to be read and
-             edited there. They come from the pull requests since the release healers were last mailed about:
-             from the same bullets, or the title of one without that part.
+             edited there: the same bullets, from the pull requests since the release healers were last mailed
+             about. A pull request without them adds nothing: its title is never used.
   rehearse   Dry run or test emails: a dry run tries everything and changes nothing; test emails go to the
              given addresses only. No healer is told, whatever else is ticked.
   tell       Shows the release's notes in the app and emails them to every active healer. Only for a release
@@ -142,31 +142,26 @@ def set_body(release, body):
     github("PATCH", f"releases/{release['id']}", {"body": body})
 
 
-def pull_request_notes(release, titles):
-    """What each pull request of a release says to healers, from the list GitHub put on the release."""
-    pull = rf"^\* (.+) by @(\S+) in \S+/{re.escape(os.environ['GITHUB_REPOSITORY'])}/pull/(\d+)\s*$"
-    for title, author, number in re.findall(pull, (release["body"] or "").replace("\r\n", "\n"), flags=re.M):
-        text = github("GET", f"pulls/{number}")["body"] or ""
-        if HEADING in text:
-            yield from notes_in(text)
-        elif titles and not author.endswith("[bot]"):
-            yield title
+def pull_request_notes(release):
+    """What the pull requests GitHub listed on a release say to healers. Their titles are never used."""
+    pull = rf"^\* .+ by @\S+ in \S+/{re.escape(os.environ['GITHUB_REPOSITORY'])}/pull/(\d+)\s*$"
+    for number in re.findall(pull, (release["body"] or "").replace("\r\n", "\n"), flags=re.M):
+        yield from notes_in(github("GET", f"pulls/{number}")["body"])
 
 
-def notes_since(mark, release, titles):
+def notes_since(mark, release):
     """The notes since the last release with the mark; without one, those of this release only."""
     earlier = [r for r in releases() if version(r["tag_name"]) < version(release["tag_name"])]
     last = next((i for i, r in enumerate(earlier) if mark in (r["body"] or "")), 0)
     found = [n for r in [release, *earlier[:last]]
-             for n in (notes_in(r["body"]) if HEADING in (r["body"] or "") else pull_request_notes(r, titles))]
+             for n in (notes_in(r["body"]) if HEADING in (r["body"] or "") else pull_request_notes(r))]
     return list(dict.fromkeys(found))
 
 
 def notes_for_healers(release, mark):
-    """The notes on the release if they were written there. Otherwise only what its pull requests say to healers:
-    nobody has read the list yet, so a pull request's title is never used."""
+    """The notes for healers written on the release, or else those written in its pull requests."""
     body = release["body"] or ""
-    return notes_in(body) if HEADING in body else notes_since(mark, release, titles=False)
+    return notes_in(body) if HEADING in body else notes_since(mark, release)
 
 
 def show(tag):
@@ -196,7 +191,7 @@ def notes(tag):
     if HEADING in body:
         print(f"{tag} already has its notes for healers. Edit them on the release, or remove that part and run this again.")
         return
-    lines = "\n".join(f"- {n}" for n in notes_since(TOLD, release, titles=True)) or "- None"
+    lines = "\n".join(f"- {n}" for n in notes_since(TOLD, release)) or "- None"
     set_body(release, f"{HEADING}\n{lines}\n\n{body}")
     print(f"Notes for healers on {tag}:\n{lines}\n\nEdit them on the release, then run this again with \"tell healers\" ticked.")
 
