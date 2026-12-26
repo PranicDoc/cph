@@ -14,7 +14,7 @@ The rest is run by .github/workflows/tell-healers.yml, whose inputs it reads:
   rehearse   Dry run or test emails: a dry run tries everything and changes nothing; test emails go to the
              given addresses only. No healer is told, whatever else is ticked.
   tell       Shows the release's notes in the app and emails them to every active healer. Only for a release
-             that is live and has its notes.
+             that is live. The notes are the same as for "show", since the release last mailed.
 
 Without a version: the latest release. The app only shows whats-new.json, which this script puts next to its
 pages on the server; the next deploy of the pages clears it. This repository and its workflow logs are public,
@@ -162,11 +162,17 @@ def notes_since(mark, release, titles):
     return list(dict.fromkeys(found))
 
 
+def notes_for_healers(release, mark):
+    """The notes on the release if they were written there. Otherwise only what its pull requests say to healers:
+    nobody has read the list yet, so a pull request's title is never used."""
+    body = release["body"] or ""
+    return notes_in(body) if HEADING in body else notes_since(mark, release, titles=False)
+
+
 def show(tag):
     release = release_for(tag)
     body = release["body"] or ""
-    # Nobody has read these yet, so a pull request's title is never used here.
-    items = notes_in(body) if HEADING in body else notes_since(SHOWN, release, titles=False)
+    items = notes_for_healers(release, SHOWN)
     if not items:
         print(f"{tag} has no notes for healers, so the app shows no popup")
         return
@@ -198,7 +204,7 @@ def notes(tag):
 def rehearse(tag, dry_run, addresses):
     release = release_for(tag)
     tag, body = release["tag_name"], release["body"] or ""
-    items = notes_in(body) if HEADING in body else notes_since(TOLD, release, titles=True)
+    items = notes_for_healers(release, TOLD)
     print(f"Test for {tag}: no healer is told. The notes:\n" + ("\n".join(f"- {n}" for n in items) or "- None"))
     problems = []
 
@@ -212,7 +218,7 @@ def rehearse(tag, dry_run, addresses):
         problems.append(f"::error::{tag} has no notes for healers")
     if dry_run:
         if HEADING not in body:
-            print("These notes are not on the GitHub release yet: run this with nothing ticked to put them there")
+            print("These notes come from the pull requests. To edit them, run this with nothing ticked first.")
         if ready(live_release, tag):
             print("The release is live, and the app can be given the notes")
         recipients = ready(read_healers)
@@ -232,9 +238,10 @@ def rehearse(tag, dry_run, addresses):
 def tell(tag):
     release = release_for(tag)
     tag, body = release["tag_name"], release["body"] or ""
-    items = notes_in(body)
+    items = notes_for_healers(release, TOLD)
     if not items:
-        sys.exit(f"::error::Nobody was told: {tag} has no notes for healers. Run this with nothing ticked first, and read them.")
+        sys.exit(f"::error::Nobody was told: neither {tag} nor its pull requests say what healers will notice. "
+                 "Run this with nothing ticked, edit the notes on the GitHub release, then tick it again.")
 
     # Everything that can fail is tried before anyone is told.
     live_release(tag)
