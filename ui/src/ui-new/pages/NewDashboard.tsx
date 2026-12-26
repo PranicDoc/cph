@@ -14,6 +14,7 @@ import { CreditUsageChart } from "../../components/CreditUsageChart";
 import { PendingReportsTable } from "../../components/PendingReportsTable";
 import { CaseListTable } from "../../components/CaseListTable";
 import { FollowupTable } from "../../components/FollowupTable";
+import { CertificationStrip } from "../components/Certification";
 
 function greeting(t: TFunction<"dashboard">, firstName?: string): string {
   if (!firstName) return t("greeting.fallback");
@@ -65,6 +66,8 @@ export default function NewDashboard() {
           <Plus className="ico" /> {t("new_patient")}
         </button>
       </div>
+
+      <CertificationStrip />
 
       {isLoading ? (
         <div className="kpis">

@@ -5,6 +5,7 @@ import { useCaseReviewEnabled } from "@/hooks/useCaseReviewEnabled";
 import { useCreditAccount } from "@/hooks/useCreditAccount";
 import { AUTO_SUBMIT_LABEL, AUTO_SUBMIT_NOTE, GOOGLE_EMAIL_CHANGE_NOTE, NO_INSTRUCTOR_LINE } from "@/hooks/useHealerProfile";
 import { RevampToggle } from "@/revamp";
+import { CertificationCard } from "@/ui-new/components/Certification";
 import { CreditHistoryCard } from "@/ui-new/components/CreditHistoryCard";
 import { planEndLine } from "@/ui-new/lib/planEnd";
 import { planTimeLeft } from "@/ui-new/screens/shell/shellFacts";
@@ -310,9 +311,12 @@ export default function ProfileScreen({ page }: { page: ProfilePageState }) {
         <TourTarget id="profile-details" className="lg:col-start-1 lg:row-start-1 max-lg:order-2">
           <PersonalDetails page={page} />
         </TourTarget>
-        <TourTarget id="profile-plan" className="lg:col-start-2 lg:row-start-1 max-lg:order-1">
-          <Plan page={page} />
-        </TourTarget>
+        <Stack gap="md" className="lg:col-start-2 lg:row-start-1 max-lg:order-1">
+          <CertificationCard />
+          <TourTarget id="profile-plan">
+            <Plan page={page} />
+          </TourTarget>
+        </Stack>
         <Stack gap="md" className="lg:col-start-1 lg:row-start-2 max-lg:order-3">
           <Password page={page} />
           <AccountDetails page={page} />

@@ -34,6 +34,7 @@ export function useCloseCasePage() {
   const approvedEdit = useApprovedEditGuard(healingCaseId);
   const closure = useCaseClosure(healingCaseId, () => {
     queryClient.invalidateQueries({ queryKey: ["patients"] });
+    queryClient.invalidateQueries({ queryKey: ["certification"] });
     navigate(-1);
   });
   // After the chakras come the priority step (with more than one chakra) and the wrap-up step. On phones the list shows until an item is opened.

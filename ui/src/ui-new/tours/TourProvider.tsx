@@ -56,8 +56,9 @@ function findTarget(step: TourStep): Element | null {
 
 const stepIsShown = (step: TourStep) => step.target === undefined || step.keepWithoutTarget === true || findTarget(step) !== null;
 
-/** True while another dialog or sheet is open, so a tour doesn't open over it. */
+/** True while another dialog or sheet is open, or about to be, so a tour doesn't open over it. */
 function dialogOpen(): boolean {
+  if (document.querySelector("[data-tour-wait]")) return true;
   return Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"]')).some((el) => !el.closest("[data-tour-overlay]"));
 }
 

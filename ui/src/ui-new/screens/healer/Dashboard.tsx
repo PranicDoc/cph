@@ -19,6 +19,7 @@ import { useSessionTrends } from "@/hooks/useSessionTrends";
 import { useTopProtocols } from "@/hooks/useTopProtocols";
 import type { ChartPeriod } from "@/types/chart";
 import type { DashboardCase } from "@/types/workqueue";
+import { CertificationStrip } from "../../components/Certification";
 import { TopSymptomsList } from "../../dashboard/RankedCard";
 import {
   Banner,
@@ -297,6 +298,8 @@ export default function DashboardScreen() {
           </>
         }
       />
+
+      <CertificationStrip />
 
       <Grid gap="md" className="grid-cols-1 lg:grid-cols-3">
         <UpNext healerId={healerId} />
