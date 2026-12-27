@@ -19,7 +19,6 @@ import com.pranicdoc.cph.common.enums.ProtocolType;
 import com.pranicdoc.cph.common.enums.ScanType;
 import com.pranicdoc.cph.common.exception.CaseLockedException;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
-import com.pranicdoc.cph.common.feature.FeatureFlags;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.common.tenant.TenantContext;
 import com.pranicdoc.cph.healing.caseimport.CaseImportResultRequest;
@@ -77,7 +76,6 @@ import org.springframework.web.server.ResponseStatusException;
 class CaseImportIntegrationTest {
 
     @MockitoBean private SecurityContextUtil security;
-    @MockitoBean private FeatureFlags flags;
     @MockitoBean private HealerCacheService healerNames;
     @MockitoBean private NotificationService notifications;
     @MockitoBean private StorageService storage;
@@ -102,7 +100,6 @@ class CaseImportIntegrationTest {
         healerId = UUID.randomUUID();
         actAs(healerId);
         when(security.getCurrentRole()).thenReturn("HEALER");
-        when(flags.caseImportEnabled()).thenReturn(true);
         when(healerNames.getName(any())).thenReturn("Asha Rao");
         when(storage.generatePresignedDownloadUrl(anyString()))
                 .thenAnswer(call -> URI.create("https://files.test/" + call.getArgument(0)).toURL());
@@ -303,13 +300,6 @@ class CaseImportIntegrationTest {
         assertThatThrownBy(() -> service.confirm(id, newPatient())).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.remove(id)).isInstanceOf(ResourceNotFoundException.class);
         assertThat(service.list()).isEmpty();
-    }
-
-    @Test
-    void withTheFlagOffThereIsNothingHere() {
-        when(flags.caseImportEnabled()).thenReturn(false);
-        assertThatThrownBy(() -> service.submit(pdf(), true)).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(() -> service.list()).isInstanceOf(ResponseStatusException.class);
     }
 
     @Test

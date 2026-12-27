@@ -2,7 +2,7 @@ import { FileUp, Link2, Plus, SlidersHorizontal } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePatientList } from "@/context/PatientContext";
-import { useCaseImportEnabled } from "@/hooks/useCaseImports";
+import { useCanImportCases } from "@/hooks/useCaseImports";
 import { useCaseReviewStatuses } from "@/hooks/useCaseReviewStatuses";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { Button, Inline, Page, PageHeader, SearchField, Stack, Tag, Text, Toolbar } from "@/ui-new/ds";
@@ -23,7 +23,7 @@ export default function PatientsScreen() {
   const { patients, isLoading } = usePatientList(filters.query);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
-  const canImport = useCaseImportEnabled();
+  const canImport = useCanImportCases();
   const [importOpen, setImportOpen] = useState(false);
   const closeLink = useCallback((open: boolean) => setLinkOpen(open), []);
 

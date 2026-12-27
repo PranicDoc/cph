@@ -7,6 +7,8 @@ import Patients from "./Patients";
 import api from "../lib/axios";
 
 const caseReview = vi.hoisted(() => ({ on: true }));
+// The case import needs a permission these healers lack.
+vi.mock("../hooks/useMyPermissions", () => ({ useMyPermissions: () => ({ data: undefined }), useCan: () => () => false }));
 vi.mock("../hooks/useCaseReviewEnabled", () => ({ useCaseReviewEnabled: () => caseReview.on }));
 vi.mock("../lib/axios", () => ({
   default: { get: vi.fn(), patch: vi.fn(), post: vi.fn() },

@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { hasPermission } from "../lib/adminAccess";
 import api from "../lib/axios";
 import type { CaseImportDetail, CaseImportSummary } from "../lib/caseImport";
-import { useMyPermissions } from "./useMyPermissions";
+import { useCan } from "./useMyPermissions";
 
 const LIST_KEY = ["case-imports"] as const;
 const URL = "/api/v1/case-imports";
@@ -10,10 +9,9 @@ const POLL_MS = 4000;
 
 const isReading = (row: { status: string }) => row.status === "QUEUED" || row.status === "READING";
 
-/** Whether this healer may import old cases from a PDF: the feature is on and a role of theirs grants it. */
-export function useCaseImportEnabled(): boolean {
-  const { data } = useMyPermissions();
-  return data?.caseImportEnabled === true && hasPermission(data, "CASE", "IMPORT");
+/** Whether this healer may import old cases from a PDF: a role of theirs grants Cases: Import. */
+export function useCanImportCases(): boolean {
+  return useCan()("CASE", "IMPORT");
 }
 
 /** The healer's unfinished imports. Asks again every few seconds while one is being read. */

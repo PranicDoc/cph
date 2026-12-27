@@ -240,9 +240,6 @@ features:
     default: false
   subscription-autorenew:
     default: false
-  # case_import_enabled: importing old cases from a PDF. Needs app.pdf-jobs.transport=rest.
-  case-import:
-    default: false
 
 razorpay:
   # Same value as in creditService and the Razorpay dashboard. Unset: the webhook refuses everything.
