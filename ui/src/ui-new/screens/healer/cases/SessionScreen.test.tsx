@@ -42,6 +42,8 @@ const activeCase = {
   ],
 };
 
+vi.mock("@/hooks/useCreditAccount", () => ({ useCreditAccount: () => ({ data: { free_balance: 2, paid_balance: 10 } }) }));
+
 function open(data: unknown) {
   (api.get as Mock).mockResolvedValue({ data });
   (api.patch as Mock).mockResolvedValue({ data });
@@ -74,35 +76,36 @@ describe("SessionScreen (revamp)", () => {
   });
 
   it("deletes a past session after asking", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     (api.delete as Mock).mockResolvedValue({});
     const user = open(activeCase);
     await user.click(await screen.findByRole("button", { name: /Session 1/ }));
     await user.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(api.delete).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("button", { name: "Delete session" }));
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith("/api/v1/sessions/s-1"));
   });
 
   it("uses a credit before the first new session of an imported case", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     (api.post as Mock).mockResolvedValue({ data: { ...activeCase, newSessionNeedsCredit: false } });
     const user = open({ ...activeCase, newSessionNeedsCredit: true });
     const proceed = await screen.findByRole("button", { name: "Proceed to Session" });
 
     await user.click(proceed);
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("1 credit"));
+    expect(await screen.findByText(/You have 12 left/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(api.post).not.toHaveBeenCalled();
 
-    confirm.mockReturnValue(true);
     await user.click(proceed);
+    await user.click(await screen.findByRole("button", { name: "Use 1 credit and continue" }));
     expect(await screen.findByText("The session form")).toBeInTheDocument();
     expect(api.post).toHaveBeenCalledWith("/api/v1/cases/case-1/unlock");
   });
 
   it("says when there is no credit for a new session", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     (api.post as Mock).mockRejectedValue({ response: { status: 402 } });
     const user = open({ ...activeCase, newSessionNeedsCredit: true });
     await user.click(await screen.findByRole("button", { name: "Proceed to Session" }));
+    await user.click(await screen.findByRole("button", { name: "Use 1 credit and continue" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("no credits left"), expect.anything()));
     expect(screen.getByRole("button", { name: "Proceed to Session" })).toBeInTheDocument();
   });

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useUploadCaseImport } from "@/hooks/useCaseImports";
 import { extractDetail } from "@/lib/utils";
@@ -8,6 +9,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 
 /** Picks the PDF of one old case and sends it to be read. */
 export function CaseImportSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const navigate = useNavigate();
   const upload = useUploadCaseImport();
   const [file, setFile] = useState<File | null>(null);
   const [agreed, setAgreed] = useState(false);
@@ -24,6 +26,7 @@ export function CaseImportSheet({ open, onOpenChange }: { open: boolean; onOpenC
       onSuccess: () => {
         close();
         toast.success("Your PDF is being read. You can check the values in a moment.");
+        navigate("/case-imports");
       },
       onError: (error) => toast.error(extractDetail(error) || "Could not upload the PDF", { duration: 6000 }),
     });

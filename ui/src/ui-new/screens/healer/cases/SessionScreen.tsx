@@ -31,6 +31,7 @@ import {
   type TableColumn,
 } from "@/ui-new/ds";
 import { CaseHeader } from "./CaseHeader";
+import { SessionDialogs } from "./SessionDialogs";
 
 type Reading = { id?: string; chakraName: string; energyLevel?: string; activationLevel?: string };
 type PastSession = { id: string | number; sessionNumber?: number; sessionDate?: string; scans: { id: string; scanType: string; readings: Reading[] }[] };
@@ -315,6 +316,7 @@ export default function SessionScreen() {
     return (
       <Page>
         <CaseHeader healingCase={healingCase} />
+        <SessionDialogs dialogs={page.dialogs} />
         <SplitLayout
           asideLabel="Next step"
           aside={

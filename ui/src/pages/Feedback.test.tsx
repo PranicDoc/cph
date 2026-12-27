@@ -49,6 +49,20 @@ describe("Patient feedback form (WhatsApp link)", () => {
     sessionStorage.clear();
   });
 
+  it("asks for a rating on the page, not in a browser alert", async () => {
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderForm(false);
+    await screen.findByRole("slider");
+    await user.click(screen.getByRole("button", { name: /Submit Feedback/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Please rate at least one symptom.");
+    expect(alert).not.toHaveBeenCalled();
+    expect(mPost).not.toHaveBeenCalledWith(expect.stringMatching(/submit/), expect.anything());
+
+    await rateSeverity(user, 2);
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
   it("shows the healing date and records an interim comment", async () => {
     const user = userEvent.setup();
     renderForm(false);

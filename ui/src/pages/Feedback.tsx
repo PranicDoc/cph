@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useUiVersion } from "../ui-version";
 import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -30,9 +31,10 @@ export default function PatientFeedback() {
     submit,
   } = usePatientFeedback();
 
+  const [ratingAsked, setRatingAsked] = useState(false);
   const handleSubmit = () => {
     if (!hasRatings) {
-      alert(tr("Please rate at least one symptom."));
+      setRatingAsked(true);
       return;
     }
     return submit();
@@ -124,6 +126,9 @@ export default function PatientFeedback() {
         </section>
       </div>
 
+      {ratingAsked && !hasRatings && (
+        <p role="alert" className="text-sm text-red-500 text-right">{tr("Please rate at least one symptom.")}</p>
+      )}
       {submitError && (
         <p className="text-sm text-red-500 text-right">{submitError}</p>
       )}
