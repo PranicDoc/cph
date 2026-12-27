@@ -20,16 +20,13 @@ export function CaseImportSheet({ open, onOpenChange }: { open: boolean; onOpenC
   };
   const send = () => {
     if (!file) return;
-    upload.mutate(
-      { file, patientAgreed: agreed },
-      {
-        onSuccess: () => {
-          close();
-          toast.success("Your PDF is being read. You can check the values in a moment.");
-        },
-        onError: (error) => toast.error(extractDetail(error) || "Could not upload the PDF", { duration: 6000 }),
-      }
-    );
+    upload.mutate(file, {
+      onSuccess: () => {
+        close();
+        toast.success("Your PDF is being read. You can check the values in a moment.");
+      },
+      onError: (error) => toast.error(extractDetail(error) || "Could not upload the PDF", { duration: 6000 }),
+    });
   };
 
   return (

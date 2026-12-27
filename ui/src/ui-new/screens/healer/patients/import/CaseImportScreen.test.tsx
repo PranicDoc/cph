@@ -143,7 +143,7 @@ describe("importing an old case", () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     const body = vi.mocked(api.post).mock.calls[0][1] as FormData;
     expect((body.get("file") as File).name).toBe("old.pdf");
-    expect(body.get("patientAgreed")).toBe("true");
+    expect(body.has("patientAgreed")).toBe(false);
   });
 
   it("lists unfinished imports and removes one after asking", async () => {

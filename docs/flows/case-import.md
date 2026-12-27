@@ -6,7 +6,8 @@ does not have it: grant it to the healers who may import. The super admin always
 
 ## Steps
 
-1. Upload: `POST /api/v1/case-imports` (multipart `file`, `patientAgreed`). The PDF is stored at
+1. Upload: `POST /api/v1/case-imports` (multipart `file`). The screen enables the upload only once the healer
+   ticks that the patient agreed; the server doesn't ask, and stores the upload time as `patient_agreed_at`. The PDF is stored at
    `case-imports/{id}/source.pdf`, a `case_import` row is made and pdfWorker is asked to read it:
    `POST {PDF_WORKER_URL}/internal/v1/import-jobs` with `{importId, attempt, sourceKey, correlationId}`.
 2. pdfWorker answers on `POST /api/v1/internal/case-imports/{id}/result` (header `X-Internal-Key`) with the values

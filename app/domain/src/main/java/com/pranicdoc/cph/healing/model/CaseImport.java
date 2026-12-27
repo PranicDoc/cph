@@ -72,7 +72,7 @@ public class CaseImport {
     @Column(name = "result_json", columnDefinition = "TEXT")
     private String resultJson; // 🔒
 
-    /** When the healer confirmed the patient agreed to the record being kept. */
+    /** The upload time: the screen uploads only once the healer ticks that the patient agreed. */
     @Column(name = "patient_agreed_at", updatable = false, nullable = false)
     private Instant patientAgreedAt;
 

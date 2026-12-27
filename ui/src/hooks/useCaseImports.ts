@@ -38,11 +38,15 @@ export function useCaseImport(id: string | undefined) {
 export function useUploadCaseImport() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, patientAgreed }: { file: File; patientAgreed: boolean }) => {
+    mutationFn: (file: File) => {
       const body = new FormData();
       body.append("file", file);
-      body.append("patientAgreed", String(patientAgreed));
-      return api.post<CaseImportSummary>(URL, body).then((r) => r.data);
+      return api
+        .post<CaseImportSummary>(URL, body, {
+          // Without this the client's JSON default turns the form into JSON and the PDF is lost.
+          headers: { "Content-Type": undefined },
+        })
+        .then((r) => r.data);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: LIST_KEY, exact: true }),
   });
