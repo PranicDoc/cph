@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "@tanstack/react-form";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import api from "@/lib/axios";
@@ -54,6 +55,7 @@ export function useSessionPage() {
   const [editingSession, setEditingSession] = useState<any | null>(null);
   const [isEditingClosure, setIsEditingClosure] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   // Every way into editing this case asks first when its review is approved (the edit dismisses it).
   const approvedEdit = useApprovedEditGuard(healingCaseId);
 
@@ -346,7 +348,25 @@ export function useSessionPage() {
       return;
     }
     // The next step records a new session on the case.
-    approvedEdit.guard(goToNextStep);
+    approvedEdit.guard(sessionData?.newSessionNeedsCredit ? payThenGoToNextStep : goToNextStep);
+  };
+
+  // Everything that came with an imported case is free; its first new session pays for the case.
+  const payThenGoToNextStep = async () => {
+    if (!window.confirm("This is an imported case. Adding new sessions uses 1 credit, once for the case. Use 1 credit now?")) return;
+    try {
+      const { data } = await api.post(`/api/v1/cases/${healingCaseId}/unlock`);
+      setSessionData(data);
+      goToNextStep();
+    } catch (error) {
+      const noCredits = (error as { response?: { status?: number } })?.response?.status === 402;
+      toast.error(
+        noCredits ? "You have no credits left. Top up to add a session." : extractDetail(error) || "Could not use a credit. Please try again.",
+        { duration: 5000 }
+      );
+    } finally {
+      queryClient.invalidateQueries({ queryKey: ["credit-account"] });
+    }
   };
 
   const editCase = () => approvedEdit.guard(toggleEdit);

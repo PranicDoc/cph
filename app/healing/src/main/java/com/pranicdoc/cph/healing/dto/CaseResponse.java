@@ -29,5 +29,7 @@ public record CaseResponse(
         List<HealingSession> healingSession,
         List<CaseSymptom> symptoms,
         List<CaseMedication> medications,
-        CaseClosure closure
+        CaseClosure closure,
+        /** An imported case nobody paid for yet: a new session needs {@code POST /cases/{id}/unlock} first. */
+        boolean newSessionNeedsCredit
 ) {}

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import SessionScreen from "./SessionScreen";
 import api from "@/lib/axios";
+import { toast } from "sonner";
 
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/useCaseReviewEnabled", () => ({ useCaseReviewEnabled: () => true }));
@@ -78,6 +79,31 @@ describe("SessionScreen (revamp)", () => {
     await user.click(await screen.findByRole("button", { name: /Session 1/ }));
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith("/api/v1/sessions/s-1"));
+  });
+
+  it("uses a credit before the first new session of an imported case", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    (api.post as Mock).mockResolvedValue({ data: { ...activeCase, newSessionNeedsCredit: false } });
+    const user = open({ ...activeCase, newSessionNeedsCredit: true });
+    const proceed = await screen.findByRole("button", { name: "Proceed to Session" });
+
+    await user.click(proceed);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("1 credit"));
+    expect(api.post).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    await user.click(proceed);
+    expect(await screen.findByText(/New session/)).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledWith("/api/v1/cases/case-1/unlock");
+  });
+
+  it("says when there is no credit for a new session", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    (api.post as Mock).mockRejectedValue({ response: { status: 402 } });
+    const user = open({ ...activeCase, newSessionNeedsCredit: true });
+    await user.click(await screen.findByRole("button", { name: "Proceed to Session" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("no credits left"), expect.anything()));
+    expect(screen.getByRole("button", { name: "Proceed to Session" })).toBeInTheDocument();
   });
 
   it("opens a new case on its details form with the checklist", async () => {

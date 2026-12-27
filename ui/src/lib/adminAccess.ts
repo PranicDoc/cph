@@ -10,7 +10,7 @@ export interface MyPermissions {
   caseReviewEnabled?: boolean;
   razorpayCheckoutEnabled?: boolean;
   autoRenewEnabled?: boolean;
-  /** Importing old cases from a PDF; absent or false hides it. */
+  /** Importing old cases from a PDF; absent or false hides it. It also needs the CASE:IMPORT permission. */
   caseImportEnabled?: boolean;
   /** Not from the server: useMyPermissions adds it from the signed-in account's role. */
   superAdmin?: boolean;

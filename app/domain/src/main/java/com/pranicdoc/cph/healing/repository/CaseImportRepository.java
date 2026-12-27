@@ -21,6 +21,9 @@ public interface CaseImportRepository extends JpaRepository<CaseImport, UUID> {
 
     List<CaseImport> findByHealerId(UUID healerId);
 
+    /** Whether this case was made by an import. */
+    boolean existsByHealingCaseId(UUID healingCaseId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM CaseImport i WHERE i.id = :id")
     Optional<CaseImport> lockById(@Param("id") UUID id);

@@ -37,6 +37,7 @@ import static org.mockito.Mockito.when;
 class CaseServiceOwnershipTest {
 
     @Mock private CaseRepository caseRepository;
+    @Mock private com.pranicdoc.cph.healing.repository.CaseImportRepository caseImportRepository;
     @Mock private SecurityContextUtil securityContextUtil;
     @Mock private ObjectMapper objectMapper;
 

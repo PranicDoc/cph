@@ -28,6 +28,8 @@ public enum Resource {
             Operation.DELETE
     ),
 
+    // IMPORT is making a case from an old PDF (CaseImportController). The Practitioner role does not have
+    // it: it is granted to the healers who may import.
     CASE(
             Operation.READ,
             Operation.CREATE,
@@ -35,7 +37,8 @@ public enum Resource {
             Operation.DELETE,
             Operation.EXPORT,
             Operation.SHARE,
-            Operation.REVIEW
+            Operation.REVIEW,
+            Operation.IMPORT
     ),
 
     PDF(

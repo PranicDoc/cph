@@ -8,4 +8,8 @@ public class CaseLockedException extends RuntimeException {
     public CaseLockedException() {
         super("Unlock this case to continue");
     }
+
+    public CaseLockedException(String message) {
+        super(message);
+    }
 }

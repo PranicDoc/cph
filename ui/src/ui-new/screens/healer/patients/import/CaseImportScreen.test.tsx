@@ -10,7 +10,8 @@ import { CaseImportSheet } from "./CaseImportSheet";
 import { CaseImportsCard } from "./CaseImportsCard";
 
 vi.mock("@/lib/axios", () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
-vi.mock("@/hooks/useMyPermissions", () => ({ useMyPermissions: () => ({ data: { caseImportEnabled: true } }) }));
+const me = vi.hoisted(() => ({ data: { caseImportEnabled: true, grants: { CASE: ["IMPORT"] } } }));
+vi.mock("@/hooks/useMyPermissions", () => ({ useMyPermissions: () => me }));
 
 const read = (field: string, value: string | null, sure: ReadValue["sure"] = "CLEAR"): ReadValue => ({
   field,

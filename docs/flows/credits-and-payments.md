@@ -2,7 +2,8 @@
 
 ## Trigger
 
-- A case is unlocked, or a PDF is generated for a case never charged (one credit each, see
+- A case is unlocked, an imported case gets its first new session, or a PDF is generated for a case never charged
+  (one credit each, see
   `docs/flows/healing-case.md` and `docs/flows/pdf-generation.md`).
 - A healer views packages, top-up packs, balance and transactions, buys a plan or top-up, subscribes, quotes a coupon
   or cancels a subscription (`/api/credits/...`).

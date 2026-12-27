@@ -17,6 +17,7 @@ import com.pranicdoc.cph.common.enums.CaseImportStatus;
 import com.pranicdoc.cph.common.enums.CaseStatus;
 import com.pranicdoc.cph.common.enums.ProtocolType;
 import com.pranicdoc.cph.common.enums.ScanType;
+import com.pranicdoc.cph.common.exception.CaseLockedException;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import com.pranicdoc.cph.common.feature.FeatureFlags;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
@@ -26,6 +27,8 @@ import com.pranicdoc.cph.healing.caseimport.CaseImportService;
 import com.pranicdoc.cph.healing.caseimport.CaseImportViews;
 import com.pranicdoc.cph.healing.caseimport.ReadValue;
 import com.pranicdoc.cph.healing.caseimport.ReadValue.Sure;
+import com.pranicdoc.cph.healing.dto.CaseResponse;
+import com.pranicdoc.cph.healing.dto.UpdateSessionRequest;
 import com.pranicdoc.cph.healing.model.CaseImport;
 import com.pranicdoc.cph.healing.model.HealingCase;
 import com.pranicdoc.cph.healing.model.HealingSession;
@@ -33,11 +36,14 @@ import com.pranicdoc.cph.healing.pdfjob.PdfWorkerClient;
 import com.pranicdoc.cph.healing.pdfjob.RetryableDispatchException;
 import com.pranicdoc.cph.healing.repository.CaseImportRepository;
 import com.pranicdoc.cph.healing.repository.CaseRepository;
+import com.pranicdoc.cph.healing.service.impl.CaseService;
+import com.pranicdoc.cph.healing.service.impl.SessionService;
 import com.pranicdoc.cph.masterdata.model.ChakraCatalog;
 import com.pranicdoc.cph.masterdata.model.ProtocolCatalog;
 import com.pranicdoc.cph.masterdata.repository.ChakraCatalogRepository;
 import com.pranicdoc.cph.masterdata.repository.ProtocolCatalogRepository;
 import com.pranicdoc.cph.patient.repository.PatientRepository;
+import com.pranicdoc.cph.payments.service.CreditGateService;
 import com.pranicdoc.cph.support.TestRedisConfig;
 import com.pranicdoc.storage.service.StorageService;
 import java.net.URI;
@@ -76,8 +82,11 @@ class CaseImportIntegrationTest {
     @MockitoBean private NotificationService notifications;
     @MockitoBean private StorageService storage;
     @MockitoBean private PdfWorkerClient pdfWorker;
+    @MockitoBean private CreditGateService credits;
 
     @Autowired private CaseImportService service;
+    @Autowired private CaseService caseService;
+    @Autowired private SessionService sessionService;
     @Autowired private CaseImportRepository imports;
     @Autowired private CaseRepository cases;
     @Autowired private PatientRepository patients;
@@ -237,6 +246,26 @@ class CaseImportIntegrationTest {
                             && "Back Heel: Congested".equals(scan.getNotes()));
         });
         verifyNoInteractions(notifications);
+    }
+
+    @Test
+    void anImportedCaseIsFreeToChangeButANewSessionPaysForItOnce() {
+        UUID caseId = service.confirm(readImport("9000000041", Sure.CLEAR), newPatient()).caseId();
+        UUID imported = tx.execute(status ->
+                cases.findById(caseId).orElseThrow().getSessions().get(0).getId());
+
+        sessionService.update(imported, new UpdateSessionRequest(List.of(), LocalDate.of(2024, 6, 4)));
+        assertThat(caseService.getById(caseId).newSessionNeedsCredit()).isTrue();
+        assertThatThrownBy(() -> sessionService.create(caseId)).isInstanceOf(CaseLockedException.class)
+                .hasMessageContaining("1 credit");
+        verifyNoInteractions(credits);
+
+        CaseResponse paid = caseService.unlock(caseId);
+        assertThat(paid.newSessionNeedsCredit()).isFalse();
+        assertThat(paid.status()).as("it was open already").isEqualTo(CaseStatus.ACTIVE);
+        caseService.unlock(caseId);
+        verify(credits, times(1)).checkAndDeduct(healerId, healerId, caseId);
+        assertThat(sessionService.create(caseId).sessionNumber()).isEqualTo(2);
     }
 
     @Test

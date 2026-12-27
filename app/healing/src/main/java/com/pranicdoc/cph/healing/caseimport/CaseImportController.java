@@ -27,39 +27,39 @@ public class CaseImportController {
     private final CaseImportService service;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','CREATE')")
+    @PreAuthorize("@rbacAuthz.hasPermission('CASE','IMPORT')")
     public ResponseEntity<CaseImportViews.Summary> submit(@RequestParam("file") MultipartFile file,
             @RequestParam("patientAgreed") boolean patientAgreed) {
         return ResponseEntity.accepted().body(service.submit(file, patientAgreed));
     }
 
     @GetMapping
-    @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','CREATE')")
+    @PreAuthorize("@rbacAuthz.hasPermission('CASE','IMPORT')")
     public List<CaseImportViews.Summary> list() {
         return service.list();
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','CREATE')")
+    @PreAuthorize("@rbacAuthz.hasPermission('CASE','IMPORT')")
     public CaseImportViews.Detail get(@PathVariable UUID id) {
         return service.get(id);
     }
 
     @PutMapping("/{id}/values")
-    @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','CREATE')")
+    @PreAuthorize("@rbacAuthz.hasPermission('CASE','IMPORT')")
     public CaseImportViews.Detail correct(@PathVariable UUID id,
             @Valid @RequestBody CaseImportViews.Corrections corrections) {
         return service.correct(id, corrections.values());
     }
 
     @PostMapping("/{id}/confirm")
-    @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','CREATE')")
+    @PreAuthorize("@rbacAuthz.hasPermission('CASE','IMPORT')")
     public CaseImportViews.Saved confirm(@PathVariable UUID id, @RequestBody CaseImportViews.Confirmation choice) {
         return service.confirm(id, choice);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','CREATE')")
+    @PreAuthorize("@rbacAuthz.hasPermission('CASE','IMPORT')")
     public ResponseEntity<Void> remove(@PathVariable UUID id) {
         service.remove(id);
         return ResponseEntity.noContent().build();

@@ -1,6 +1,7 @@
 # Flow: Importing an old case from a PDF
 
-Behind the feature flag `case_import_enabled` (default `features.case-import.default: false`). Needs
+Behind the feature flag `case_import_enabled` (default `features.case-import.default: false`) and the permission
+`CASE:IMPORT`, which the Practitioner role does not have: grant it to the healers who may import. Needs
 `app.pdf-jobs.transport=rest`: without it pdfWorker can't be reached and an upload answers 503.
 
 ## Steps
@@ -24,7 +25,9 @@ seconds.
 
 - One PDF is one patient and one case, in the app's own healing sheet layout.
 - Nothing is sent to the patient: the records are built directly, not through the session and closing services.
-- Importing is free. `credit_charged_at` stays null, so the first PDF made from the case uses a credit as usual.
+- Importing is free, and so is changing what was imported. `credit_charged_at` stays null until the case is paid for,
+  once, by its first new session (`POST /api/v1/cases/{id}/unlock`, which the case page asks about) or its first PDF.
+  Until then a new session answers 423 (`CaseService.requirePaidForNewSession`).
 - The closing page decides the status: finished and not continued is `CLOSED`, continued is `CONTINUED`. Left
   empty, or without a session or a protocol, it stays `ACTIVE`.
 - The sheet's scores count discomfort (10 is worst); `symptom_feedback.rating` is 10 minus that.

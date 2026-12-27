@@ -38,7 +38,7 @@ export function SaveStep({
 
   const notes = [
     "The patient gets no message.",
-    "Importing is free. The first PDF you make from this case uses 1 credit.",
+    "Importing and editing this case is free. Adding a new session or making its PDF uses 1 credit, once for the case.",
     "The uploaded PDF is deleted once the case is saved.",
     ...(value("sheet.protocolTable") ? ["The protocol table on the sheet is not brought over."] : []),
     ...(otherPages ? [`${otherPages === "1" ? "1 page that is" : `${otherPages} pages that are`} not part of the sheet, such as lab reports, will not be brought over.`] : []),

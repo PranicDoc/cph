@@ -30,6 +30,8 @@ export interface HealingSession {
   healingSession: any;
   symptoms: any;
   medications: Medication[];
+  /** An imported case nobody paid for yet: adding a session uses a credit first. */
+  newSessionNeedsCredit?: boolean;
 }
 
 export interface MedicalSnapshot {

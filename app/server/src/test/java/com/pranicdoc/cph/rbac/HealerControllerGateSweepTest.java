@@ -161,7 +161,7 @@ class HealerControllerGateSweepTest {
             new SweptController(HealerReviewController.class, 8, 8),
             // Case review, instructor side: all eight inbox routes (incl. approve / request-changes) gated by REVIEWER_GATE.
             new SweptController(ReviewerController.class, 8, 8),
-            // Importing old cases: all six routes gated PATIENT:CREATE, as adding a patient by hand is.
+            // Importing old cases: all six routes gated CASE:IMPORT.
             new SweptController(com.pranicdoc.cph.healing.caseimport.CaseImportController.class, 6, 6));
 
     private static final int EXPECTED_TOTAL_MAPPED = 81;
