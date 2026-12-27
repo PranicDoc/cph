@@ -90,6 +90,11 @@ public class SecurityConfig {
                         // Metrics and any other actuator endpoint: in-network callers only (Prometheus
                         // scrapes cph:9918 directly); nothing that came through nginx or the tunnel.
                         .requestMatchers("/actuator/**").access(ProxiedRequests.insideTheNetworkOnly())
+                        // The one exception to the super-admin rule below: reading the healer accounts, which
+                        // HealerController opens to a role with ACCOUNTS:READ (the Tell healers workflow's user).
+                        .requestMatchers(HttpMethod.GET, "/api/v1/healers").access(AuthorizationManagers.allOf(
+                                AuthenticatedAuthorizationManager.authenticated(),
+                                AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole("PATIENT"))))
                         // The admin app is for the super admin only (SUPADM), whatever a role grants: every
                         // admin API, the healer-account and legal-document screens' APIs, and the master-data
                         // operations that change everyone's data at once (wipe, bulk import, "unlock shared

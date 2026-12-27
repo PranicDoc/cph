@@ -387,7 +387,7 @@ class FilterChainHealerControllerAuthorizationTest {
     // ─── (d) verb isolation — a READ grant does not unlock DELETE ─────────
 
     @Test
-    void accountsReadGrant_doesNotUnlockAccountsDelete() throws Exception {
+    void accountsReadGrant_opensTheListAndNothingElse() throws Exception {
         authenticateAs("HEALER");
         when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
         when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
@@ -396,12 +396,37 @@ class FilterChainHealerControllerAuthorizationTest {
         when(lookupService.hasPermission(any(), eq(Resource.ACCOUNTS), eq(Operation.DELETE)))
                 .thenReturn(false);
 
-        // DELETE denied — the DELETE verb is enforced independently of READ.
+        mockMvc.perform(get(BASE).cookie(accessCookie()))
+                .andExpect(status().isOk());
+
+        // Everything else on healer accounts stays SUPADM-only, whatever the grant.
         mockMvc.perform(delete(BASE + "/" + ROW_ID).cookie(accessCookie()))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(patch(BASE + "/" + ROW_ID + "/active?active=true").cookie(accessCookie()))
+                .andExpect(status().isForbidden());
+    }
 
-        // GET refused too: healer accounts are SUPADM-only, whatever the grant.
+    @Test
+    void ungrantedCaller_isForbiddenFromTheList() throws Exception {
+        authenticateAs("HEALER");
+        when(securityContextUtil.getCurrentRole()).thenReturn("HEALER");
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(lookupService.hasPermission(any(), any(), any())).thenReturn(false);
+
         mockMvc.perform(get(BASE).cookie(accessCookie()))
                 .andExpect(status().isForbidden());
+        verifyNoInteractions(healerService);
+    }
+
+    @Test
+    void patientLink_isForbiddenFromTheList_evenWhenItsHealerHoldsTheGrant() throws Exception {
+        authenticateAs("PATIENT");
+        when(securityContextUtil.getCurrentRole()).thenReturn("PATIENT");
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(HEALER_ID);
+        when(lookupService.hasPermission(any(), any(), any())).thenReturn(true);
+
+        mockMvc.perform(get(BASE).cookie(accessCookie()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(healerService);
     }
 }
