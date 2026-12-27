@@ -7,7 +7,7 @@ import api from "@/lib/axios";
 import type { CaseImportDetail, ReadValue } from "@/lib/caseImport";
 import CaseImportScreen from "./CaseImportScreen";
 import { CaseImportSheet } from "./CaseImportSheet";
-import { CaseImportsCard } from "./CaseImportsCard";
+import CaseImportsScreen from "./CaseImportsScreen";
 
 vi.mock("@/lib/axios", () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
 const me = vi.hoisted(() => ({ data: { grants: { CASE: ["IMPORT"] } } }));
@@ -134,16 +134,31 @@ describe("importing an old case", () => {
     vi.mocked(api.post).mockResolvedValue({ data: { id: "i1" } });
     const onOpenChange = vi.fn();
     const user = userEvent.setup();
-    show(<CaseImportSheet open onOpenChange={onOpenChange} />);
+    show(
+      <Routes>
+        <Route path="/patients/import/:importId" element={<CaseImportSheet open onOpenChange={onOpenChange} />} />
+        <Route path="/case-imports" element={<p>The imports page</p>} />
+      </Routes>
+    );
     const upload = screen.getByRole("button", { name: "Upload and read" });
     await user.upload(screen.getByLabelText("PDF"), new File(["%PDF-"], "old.pdf", { type: "application/pdf" }));
     expect(upload).toBeDisabled();
     await user.click(screen.getByRole("checkbox"));
     await user.click(upload);
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(await screen.findByText("The imports page")).toBeInTheDocument();
     const body = vi.mocked(api.post).mock.calls[0][1] as FormData;
     expect((body.get("file") as File).name).toBe("old.pdf");
     expect(body.has("patientAgreed")).toBe(false);
+  });
+
+  it("opens the same upload from an empty imports page", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: [] });
+    const user = userEvent.setup();
+    show(<CaseImportsScreen />);
+    expect(await screen.findByText("Nothing waiting")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Import old case" }));
+    expect(await screen.findByRole("button", { name: "Upload and read" })).toBeInTheDocument();
   });
 
   it("lists unfinished imports and removes one after asking", async () => {
@@ -155,7 +170,7 @@ describe("importing an old case", () => {
     });
     vi.mocked(api.delete).mockResolvedValue({ data: null });
     const user = userEvent.setup();
-    show(<CaseImportsCard />);
+    show(<CaseImportsScreen />);
     expect(await screen.findByText("3 values to check")).toBeInTheDocument();
     expect(screen.getByText(/This is a scan or a photo/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove photo.pdf" }));

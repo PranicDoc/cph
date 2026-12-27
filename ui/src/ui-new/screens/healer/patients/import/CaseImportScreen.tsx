@@ -120,7 +120,7 @@ function CheckImport({ detail, onSaved }: { detail: CaseImportDetail; onSaved: (
         <SaveStep detail={detail} sheet={sheet} saving={confirm.isPending || correct.isPending} error={error} onOpen={open} onSave={save} />
       )}
       <ActionBar note={left > 0 ? (left === 1 ? "1 value to check in this step" : `${left} values to check in this step`) : undefined}>
-        <Button intent="ghost" disabled={correct.isPending} onClick={async () => (await keep()) && navigate("/patients")}>
+        <Button intent="ghost" disabled={correct.isPending} onClick={async () => (await keep()) && navigate("/case-imports")}>
           Finish later
         </Button>
         {before && (
@@ -148,13 +148,13 @@ export default function CaseImportScreen() {
   return (
     <Page width="default">
       <PageHeader
-        eyebrow={<LinkButton to="/patients" intent="link" icon={<ArrowLeft />}>Patients</LinkButton>}
+        eyebrow={<LinkButton to="/case-imports" intent="link" icon={<ArrowLeft />}>Old case imports</LinkButton>}
         title="Import an old case"
         description={!caseId && data?.status === "READY" ? "Compare each value with the piece of the sheet under it, and correct what is wrong." : undefined}
       />
       {isError ? (
         <Banner tone="danger" title="Could not load this import">
-          It may have been removed. Go back to your patients and try again.
+          It may have been removed. Go back to your imports and try again.
         </Banner>
       ) : isLoading || !data ? (
         <Stack gap="sm" aria-busy="true" aria-label="Loading the import">

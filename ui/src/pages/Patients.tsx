@@ -60,7 +60,6 @@ import { ConfirmDialog } from "../components/common/ConfirmDialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCreditAccount } from "../hooks/useCreditAccount";
 import { useCanImportCases } from "../hooks/useCaseImports";
-import { CaseImportsCard } from "../ui-new/screens/healer/patients/import/CaseImportsCard";
 import { CaseImportSheet } from "../ui-new/screens/healer/patients/import/CaseImportSheet";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
@@ -568,12 +567,7 @@ export default function Patients() {
         </div>
       </div>
 
-      {canImport && (
-        <>
-          <CaseImportsCard />
-          <CaseImportSheet open={importOpen} onOpenChange={setImportOpen} />
-        </>
-      )}
+      {canImport && <CaseImportSheet open={importOpen} onOpenChange={setImportOpen} />}
 
       <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
         <div className="p-4 border-b border-border flex items-center gap-3">

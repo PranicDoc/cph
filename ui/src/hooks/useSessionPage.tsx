@@ -306,15 +306,24 @@ export function useSessionPage() {
   const suggestedSessionNumber =
     Math.max(0, ...((sessionData?.healingSession ?? []).map((s: any) => Number(s.sessionNumber) || 0))) + 1;
 
-  const deleteSession = async (session: any) => {
+  // What the page is asking in a popup (SessionDialogs) before it goes on.
+  const [sessionToDelete, setSessionToDelete] = useState<any>(null);
+  const [askingForCredit, setAskingForCredit] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  const deleteSession = async () => {
+    const session = sessionToDelete;
     const label = `Session ${session.sessionNumber ?? ""}`.trim();
-    if (!window.confirm(`Delete ${label} permanently? Its scans, protocol and feedback are removed and this cannot be undone.`)) return;
+    setConfirming(true);
     try {
       await api.delete(`/api/v1/sessions/${session.id}`);
       toast.success(`${label} deleted`);
       reloadCase();
     } catch (error) {
       toast.error(extractDetail(error) || "Failed to delete session");
+    } finally {
+      setConfirming(false);
+      setSessionToDelete(null);
     }
   };
 
@@ -348,12 +357,12 @@ export function useSessionPage() {
       return;
     }
     // The next step records a new session on the case.
-    approvedEdit.guard(sessionData?.newSessionNeedsCredit ? payThenGoToNextStep : goToNextStep);
+    approvedEdit.guard(sessionData?.newSessionNeedsCredit ? () => setAskingForCredit(true) : goToNextStep);
   };
 
   // Everything that came with an imported case is free; its first new session pays for the case.
   const payThenGoToNextStep = async () => {
-    if (!window.confirm("This is an imported case. Adding new sessions uses 1 credit, once for the case. Use 1 credit now?")) return;
+    setConfirming(true);
     try {
       const { data } = await api.post(`/api/v1/cases/${healingCaseId}/unlock`);
       setSessionData(data);
@@ -365,13 +374,15 @@ export function useSessionPage() {
         { duration: 5000 }
       );
     } finally {
+      setConfirming(false);
+      setAskingForCredit(false);
       queryClient.invalidateQueries({ queryKey: ["credit-account"] });
     }
   };
 
   const editCase = () => approvedEdit.guard(toggleEdit);
   const editSession = (session: unknown) => approvedEdit.guard(() => setEditingSession(session));
-  const removeSession = (session: unknown) => approvedEdit.guard(() => deleteSession(session));
+  const removeSession = (session: unknown) => approvedEdit.guard(() => setSessionToDelete(session));
   const editClosure = () => approvedEdit.guard(() => setIsEditingClosure(true));
 
   /** Saves the case details from the step form; an earlier step moves on instead. */
@@ -451,6 +462,15 @@ export function useSessionPage() {
     editCase,
     editSession,
     removeSession,
+    dialogs: {
+      confirming,
+      sessionToDelete,
+      deleteSession,
+      keepSession: () => setSessionToDelete(null),
+      askingForCredit,
+      useCredit: payThenGoToNextStep,
+      keepCredit: () => setAskingForCredit(false),
+    },
     editClosure,
     submitDetails,
   };

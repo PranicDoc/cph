@@ -13,6 +13,7 @@ import {
   ProtocolsView,
 } from "../components/CaseViewWidgets";
 import { ClosurePopup } from "./Closure";
+import { SessionDialogs } from "../ui-new/screens/healer/cases/SessionDialogs";
 import { useSessionPage } from "../hooks/useSessionPage";
 import {
   Accordion,
@@ -46,7 +47,7 @@ export default function Session() {
     sessionData, isLocked, isEdit, currentStep, editingSession, isEditingClosure, setIsEditingClosure,
     reconstructSelectedProtocols, goToPreviousStep, handleCancel, reloadCase, generatingPdf, generatePdf,
     canComplete, canGeneratePdf, canEditClosure, suggestedSessionNumber, closeSessionEdit, nextLabel,
-    handleNextAction, editCase, editSession, removeSession, editClosure, submitDetails,
+    handleNextAction, editCase, editSession, removeSession, editClosure, submitDetails, dialogs,
   } = useSessionPage();
   const closurePopup = isEditingClosure && selectedPatient && healingCaseId && (
     <ClosurePopup
@@ -346,6 +347,7 @@ export default function Session() {
           </div>
         </div>
         {closurePopup}
+        <SessionDialogs dialogs={dialogs} />
         {approvedEdit.dialog}
       </div>
     );

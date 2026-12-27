@@ -1,19 +1,20 @@
-import { useState } from "react";
-import { Eye, Info } from "lucide-react";
+// import { useState } from "react";
+// Voice entry is switched off for now: everything for it in this file is commented out, not deleted.
+// import { Eye, Info } from "lucide-react";
 import { useUiVersion } from "../../ui-version";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { DEFAULT_SCAN_ENTRY_MODE, type ScanEntryMode } from "@/config/scanEntryConfig";
+// import { Button } from "@/components/ui/button";
+// import { cn } from "@/lib/utils";
+// import { DEFAULT_SCAN_ENTRY_MODE, type ScanEntryMode } from "@/config/scanEntryConfig";
 
-import { ScanPreviewDialog } from "./ScanPreviewDialog";
+// import { ScanPreviewDialog } from "./ScanPreviewDialog";
 
 import type {
   ChakraCatalogEntry,
   ChakraDocEntry,
 } from "../ChakraScan/types/spatial-chakra";
 import { ChakraManualEntry } from "../ChakraScan/ChakraManualEntry";
-import { ScanPreviewTable } from "./ScanPreviewTable";
-import { TranscriptionRecorder } from "./TranscriptionRecorder";
+// import { ScanPreviewTable } from "./ScanPreviewTable";
+// import { TranscriptionRecorder } from "./TranscriptionRecorder";
 
 interface ScanStepProps {
   title: string;
@@ -32,51 +33,50 @@ export function ScanStep({
   prefillChakras,
 }: ScanStepProps) {
   const { isNewView } = useUiVersion();
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [mode, setMode] = useState<ScanEntryMode>(DEFAULT_SCAN_ENTRY_MODE);
+  // const [previewOpen, setPreviewOpen] = useState(false);
+  // const [mode, setMode] = useState<ScanEntryMode>(DEFAULT_SCAN_ENTRY_MODE);
 
-  const voiceInput = (
-    <TranscriptionRecorder
-      engine="whisper"
-      availableChakras={availableChakras}
-      currentEntries={value}
-      onEntriesResolved={onChange}
-    />
-  );
+  // const voiceInput = (
+  //   <TranscriptionRecorder
+  //     engine="whisper"
+  //     availableChakras={availableChakras}
+  //     currentEntries={value}
+  //     onEntriesResolved={onChange}
+  //   />
+  // );
 
-  const preview = (
-    <ScanPreviewDialog
-      open={previewOpen}
-      onClose={() => setPreviewOpen(false)}
-    >
-      <ScanPreviewTable data={value} />
-    </ScanPreviewDialog>
-  );
+  // const preview = (
+  //   <ScanPreviewDialog
+  //     open={previewOpen}
+  //     onClose={() => setPreviewOpen(false)}
+  //   >
+  //     <ScanPreviewTable data={value} />
+  //   </ScanPreviewDialog>
+  // );
 
   if (isNewView) {
     return (
       <>
         <div className="card-h" style={{ paddingBottom: 14, borderBottom: "1px solid var(--hair)", flexWrap: "wrap", gap: 10 }}>
           <h2>{title}</h2>
-          <div className="seg" role="group" aria-label="Scan entry mode">
+          {/* <div className="seg" role="group" aria-label="Scan entry mode">
             <button type="button" className={mode === "manual" ? "on" : undefined} aria-pressed={mode === "manual"} onClick={() => setMode("manual")}>
               Manual
             </button>
             <button type="button" className={mode === "voice" ? "on" : undefined} aria-pressed={mode === "voice"} onClick={() => setMode("voice")}>
               Voice <span className="badge warn" style={{ height: 18, padding: "0 6px", fontSize: 10.5 }}>Beta</span>
             </button>
-          </div>
+          </div> */}
         </div>
-        {mode === "manual" ? (
-          <div style={{ marginTop: 16 }}>
-            <ChakraManualEntry
-              value={value}
-              onChange={onChange}
-              availableChakras={availableChakras}
-              prefillChakras={prefillChakras}
-            />
-          </div>
-        ) : (
+        <div style={{ marginTop: 16 }}>
+          <ChakraManualEntry
+            value={value}
+            onChange={onChange}
+            availableChakras={availableChakras}
+            prefillChakras={prefillChakras}
+          />
+        </div>
+        {/* : (
           <>
             <div style={{ display: "flex", gap: 10, alignItems: "flex-start", margin: "16px 0", padding: "14px 16px", borderRadius: 12, background: "var(--primary-soft)" }}>
               <Info className="ico" aria-hidden="true" style={{ color: "var(--accent-text)", flex: "none" }} />
@@ -92,9 +92,8 @@ export function ScanStep({
                 Preview
               </button>
             </div>
-          </>
-        )}
-        {preview}
+          </> */}
+        {/* {preview} */}
       </>
     );
   }
@@ -104,7 +103,7 @@ export function ScanStep({
       <div className="space-y-6">
         <div className="flex flex-col gap-3 border-b pb-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-lg border border-border bg-muted p-0.5">
               <Button
                 type="button"
@@ -140,10 +139,10 @@ export function ScanStep({
                 Preview
               </Button>
             )}
-          </div>
+          </div> */}
         </div>
 
-        {mode === "voice" && (
+        {/* {mode === "voice" && (
           <div className="rounded-lg border border-sky-200 bg-sky-50 p-4">
             <p className="text-sm leading-6 text-sky-700">
               Press the microphone button below and clearly dictate the
@@ -151,22 +150,19 @@ export function ScanStep({
               preview the extracted information before proceeding.
             </p>
           </div>
-        )}
+        )} */}
 
-        {mode === "manual" ? (
-          <ChakraManualEntry
-            value={value}
-            onChange={onChange}
-            availableChakras={availableChakras}
-            prefillChakras={prefillChakras}
-          />
-        ) : (
-          <div className="flex justify-center">
+        <ChakraManualEntry
+          value={value}
+          onChange={onChange}
+          availableChakras={availableChakras}
+          prefillChakras={prefillChakras}
+        />
+        {/* <div className="flex justify-center">
             {voiceInput}
-          </div>
-        )}
+          </div> */}
       </div>
-      {preview}
+      {/* {preview} */}
     </>
   );
 }

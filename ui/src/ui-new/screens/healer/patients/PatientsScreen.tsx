@@ -7,7 +7,6 @@ import { useCaseReviewStatuses } from "@/hooks/useCaseReviewStatuses";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { Button, Inline, Page, PageHeader, SearchField, Stack, Tag, Text, Toolbar } from "@/ui-new/ds";
 import { FeedbackLinkSheet } from "../feedback/FeedbackLinkSheet";
-import { CaseImportsCard } from "./import/CaseImportsCard";
 import { CaseImportSheet } from "./import/CaseImportSheet";
 import { DeletePatientDialog, StartCaseDialog } from "./PatientDialogs";
 import { PatientFiltersSheet } from "./PatientFiltersSheet";
@@ -73,7 +72,6 @@ export default function PatientsScreen() {
       />
 
       <Stack gap="sm">
-        {canImport && <CaseImportsCard />}
         <Toolbar label="Search and filter patients">
           <SearchField
             label="Search patients"

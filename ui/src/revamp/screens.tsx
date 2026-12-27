@@ -22,6 +22,7 @@ const named =
   (m: M) => ({ default: m[key] });
 
 /** One screen for both looks. */
+const caseImportsScreen = () => import("@/ui-new/screens/healer/patients/import/CaseImportsScreen");
 const caseImportScreen = () => import("@/ui-new/screens/healer/patients/import/CaseImportScreen");
 
 export const RevampScreens = {
@@ -48,6 +49,7 @@ export const RevampScreens = {
   // Healer app
   Dashboard: withRevamp(() => import("@/pages/Dashboard"), () => import("@/ui-new/screens/healer/Dashboard")),
   Patients: withRevamp(() => import("@/pages/Patients"), () => import("@/ui-new/screens/healer/patients/PatientsScreen")),
+  CaseImports: withRevamp(caseImportsScreen, caseImportsScreen),
   CaseImport: withRevamp(caseImportScreen, caseImportScreen),
   Registration: withRevamp(() => import("@/pages/Registration"), () => import("@/ui-new/screens/healer/registration/RegistrationScreen")),
   PatientEdit: withRevamp(() => import("@/pages/PatientEdit"), () => import("@/ui-new/screens/healer/patients/PatientEditScreen")),
