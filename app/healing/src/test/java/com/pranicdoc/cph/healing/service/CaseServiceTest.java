@@ -1124,6 +1124,25 @@ class CaseServiceTest {
     }
 
     @Test
+    void unlock_anImportedCase_chargesOnceUnlessItsPdfPaidAlready() {
+        UUID caseId = UUID.randomUUID();
+        UUID healerId = UUID.randomUUID();
+        HealingCase healingCase = caseWithStatus(caseId, CaseStatus.CONTINUED);
+        when(caseImportRepository.existsByHealingCaseId(caseId)).thenReturn(true);
+        when(securityContextUtil.getCurrentHealerId()).thenReturn(healerId);
+        when(pdfJobRepository.existsByHealingCaseId(caseId)).thenReturn(true);
+
+        assertFalse(caseService.unlock(caseId).newSessionNeedsCredit());
+        verifyNoInteractions(creditGateService);
+
+        when(pdfJobRepository.existsByHealingCaseId(caseId)).thenReturn(false);
+        assertThrows(CaseLockedException.class, () -> caseService.requirePaidForNewSession(healingCase));
+        assertEquals(CaseStatus.CONTINUED, caseService.unlock(caseId).status());
+        verify(creditGateService).checkAndDeduct(healerId, healingCase.getHealerId(), caseId);
+        assertDoesNotThrow(() -> caseService.requirePaidForNewSession(healingCase));
+    }
+
+    @Test
     void unlock_whenTheHealerIsKnownToBeOutOfCredits_isRefusedWithoutCallingCreditService() {
         UUID caseId = UUID.randomUUID();
         UUID healerId = UUID.randomUUID();

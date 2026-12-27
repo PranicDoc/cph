@@ -543,9 +543,11 @@ public class CaseService {
         }
     }
 
+    /** A PDF is only ever made once the case was charged, so an import that has one is paid for. */
     private boolean isUnpaidImport(HealingCase healingCase) {
         return healingCase.getStatus() != CaseStatus.LOCKED && healingCase.getCreditChargedAt() == null
-                && caseImportRepository.existsByHealingCaseId(healingCase.getId());
+                && caseImportRepository.existsByHealingCaseId(healingCase.getId())
+                && !pdfJobRepository.existsByHealingCaseId(healingCase.getId());
     }
 
     /**
@@ -907,9 +909,6 @@ public class CaseService {
         if (healingCase.getCreditChargedAt() == null) {
             creditGateService.checkAndDeduct(securityContextUtil.getCurrentHealerId(),
                     healingCase.getHealerId(), healingCaseId);
-            if (isUnpaidImport(healingCase)) {
-                self.getObject().markUnlocked(healingCaseId);
-            }
         }
         JobAckResponse ack = self.getObject().buildAndEnqueuePdfJob(healingCaseId);
         // transport rest: the job is committed as DRAFT; send it now, outside any transaction. Retries

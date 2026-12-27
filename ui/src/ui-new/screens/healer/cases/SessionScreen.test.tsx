@@ -20,6 +20,7 @@ vi.mock("@/context/PatientContext", () => ({
   usePatient: () => ({ selectPatient: vi.fn(), selectedPatient: { firstName: "Asha", lastName: "Rao", age: 41, gender: "Female" } }),
 }));
 vi.mock("@/hooks/admin/useMasterData", () => ({ useProtocols: () => ({ data: [] }) }));
+vi.mock("@/components/HealingSession", () => ({ HealingSessionWizard: () => <p>The session form</p> }));
 
 const neck = { id: "cc-1", problem: "Neck pain", durationValue: 5, durationUnit: "DAYS" };
 const activeCase = {
@@ -93,7 +94,7 @@ describe("SessionScreen (revamp)", () => {
 
     confirm.mockReturnValue(true);
     await user.click(proceed);
-    expect(await screen.findByText(/New session/)).toBeInTheDocument();
+    expect(await screen.findByText("The session form")).toBeInTheDocument();
     expect(api.post).toHaveBeenCalledWith("/api/v1/cases/case-1/unlock");
   });
 
