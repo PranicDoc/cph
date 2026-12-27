@@ -1,11 +1,14 @@
-import { Link2, Plus, SlidersHorizontal } from "lucide-react";
+import { FileUp, Link2, Plus, SlidersHorizontal } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePatientList } from "@/context/PatientContext";
+import { useCaseImportEnabled } from "@/hooks/useCaseImports";
 import { useCaseReviewStatuses } from "@/hooks/useCaseReviewStatuses";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { Button, Inline, Page, PageHeader, SearchField, Stack, Tag, Text, Toolbar } from "@/ui-new/ds";
 import { FeedbackLinkSheet } from "../feedback/FeedbackLinkSheet";
+import { CaseImportsCard } from "./import/CaseImportsCard";
+import { CaseImportSheet } from "./import/CaseImportSheet";
 import { DeletePatientDialog, StartCaseDialog } from "./PatientDialogs";
 import { PatientFiltersSheet } from "./PatientFiltersSheet";
 import { PatientsTable } from "./PatientsTable";
@@ -20,6 +23,8 @@ export default function PatientsScreen() {
   const { patients, isLoading } = usePatientList(filters.query);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  const canImport = useCaseImportEnabled();
+  const [importOpen, setImportOpen] = useState(false);
   const closeLink = useCallback((open: boolean) => setLinkOpen(open), []);
 
   // Only a closed or continued case can have a PDF, and only those can be sent for review.
@@ -52,6 +57,11 @@ export default function PatientsScreen() {
         description="Everyone you have registered, with the state of their latest case."
         actions={
           <>
+            {canImport && (
+              <Button intent="secondary" icon={<FileUp />} onClick={() => setImportOpen(true)}>
+                Import old case
+              </Button>
+            )}
             <Button intent="primary" icon={<Link2 />} onClick={() => setLinkOpen(true)}>
               Self-registration link
             </Button>
@@ -63,6 +73,7 @@ export default function PatientsScreen() {
       />
 
       <Stack gap="sm">
+        {canImport && <CaseImportsCard />}
         <Toolbar label="Search and filter patients">
           <SearchField
             label="Search patients"
@@ -103,6 +114,7 @@ export default function PatientsScreen() {
       </Stack>
 
       <PatientFiltersSheet open={filtersOpen} onOpenChange={setFiltersOpen} filters={filters} />
+      {canImport && <CaseImportSheet open={importOpen} onOpenChange={setImportOpen} />}
       <SelfRegistrationLinkSheet open={linkOpen} onOpenChange={closeLink} />
       <FeedbackLinkSheet target={actions.shareFeedback.target} onClose={actions.shareFeedback.close} />
       <StartCaseDialog

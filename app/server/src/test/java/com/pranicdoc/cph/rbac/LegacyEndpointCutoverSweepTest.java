@@ -161,7 +161,8 @@ class LegacyEndpointCutoverSweepTest {
             ScanController.class, ProtocolController.class, FeedbackController.class,
             CreditProxyController.class,
             com.pranicdoc.cph.review.controller.HealerReviewController.class,
-            com.pranicdoc.cph.review.controller.ReviewerController.class);
+            com.pranicdoc.cph.review.controller.ReviewerController.class,
+            com.pranicdoc.cph.healing.caseimport.CaseImportController.class);
 
     /**
      * {@code @RestController} classes deliberately covered by NEITHER sweep, keyed
@@ -216,6 +217,10 @@ class LegacyEndpointCutoverSweepTest {
                         + "{jobId}/completed) — no user in play; served by InternalApiSecurityConfig's own "
                         + "filter chain, where InternalApiKeyFilter checks X-Internal-Key (404 when "
                         + "unconfigured), pinned in InternalApiKeyFilterTest and InternalPdfJobControllerTest");
+        m.put(com.pranicdoc.cph.healing.caseimport.InternalCaseImportController.class.getName(),
+                "machine-to-machine result webhook of an imported sheet from pdfWorker (POST /api/v1/internal/"
+                        + "case-imports/{id}/result), served and checked as InternalPdfJobController is; pinned in "
+                        + "InternalCaseImportControllerTest");
         m.put("com.pranicdoc.cph.review.stream.EventStreamController",
                 "per-user stream, carries only that user's events (GET /api/v1/events/stream, SSE) — "
                         + "self-service for every authenticated healer, asserted open by "

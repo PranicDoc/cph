@@ -52,7 +52,7 @@ public class HealerEraseService {
     public static final List<String> HEALER_TABLES = List.of(
             "healer", "password_reset_token", "protocol_import_job", "master_data_elevation", "user_role",
             "reviewer_assignment", "healer_invite_links", "chakra_catalog", "prana_color_catalog",
-            "protocol_catalog", "protocol_chakra", "protocol_color_mapping");
+            "protocol_catalog", "protocol_chakra", "protocol_color_mapping", "case_import");
 
     private final HealerRepository healers;
     private final PatientRepository patients;
@@ -158,6 +158,7 @@ public class HealerEraseService {
         // Rows that are only meaningful to the healer: erased with them.
         passwordResetTokens.eraseByHealerId(healerId);
         importJobs.eraseByHealerId(healerId);
+        purger.purgeImportsOfHealer(healerId);
         feedbackLinks.eraseByHealerId(healerId);
         elevations.eraseByHealerId(healerId);
         understandings.eraseByHealerId(healerId);

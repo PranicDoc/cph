@@ -39,6 +39,9 @@ public interface PatientRepository extends JpaRepository<Patient, UUID> {
     Page<Patient> searchByNameForHealer(@Param("healerId") UUID healerId, @Param("query") String query,
                                         Pageable pageable);
 
+    /** The healer's patients with one of these numbers (see {@link Patient#hashContact}). */
+    List<Patient> findByHealerIdAndContactHashIn(UUID healerId, Collection<String> contactHashes);
+
     @Query("""
         SELECT new com.pranicdoc.cph.patient.dto.PatientCaseResponse(
             p.id,

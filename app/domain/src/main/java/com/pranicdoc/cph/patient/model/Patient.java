@@ -139,7 +139,7 @@ public class Patient extends TenantEntity {
         return history;
     }
 
-    private static String hashContact(String contact) {
+    public static String hashContact(String contact) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] hash = md.digest(contact.getBytes(StandardCharsets.UTF_8));

@@ -42,6 +42,7 @@ import com.pranicdoc.cph.auth.repository.HealerRepository;
 import com.pranicdoc.cph.healing.mapper.DeclarationMapper;
 import com.pranicdoc.cph.healing.mapper.HealingCaseMapper;
 import com.pranicdoc.cph.healing.model.*;
+import com.pranicdoc.cph.healing.repository.CaseImportRepository;
 import com.pranicdoc.cph.healing.repository.CaseRepository;
 import com.pranicdoc.cph.healing.repository.HealingDetailsRepository;
 import com.pranicdoc.cph.healing.repository.PdfJobRepository;
@@ -83,6 +84,7 @@ import java.util.regex.Pattern;
 public class CaseService {
 
     private final CaseRepository caseRepository;
+    private final CaseImportRepository caseImportRepository;
     private final ProtocolSelectionResolver protocolResolver;
     private final HealerRepository healerRepository;
     private final PatientRepository patientRepository;
@@ -500,14 +502,15 @@ public class CaseService {
 
     /**
      * Unlocks a new case for one credit; it becomes a DRAFT the healer can work on. Unlocking a
-     * case that is already unlocked charges nothing. Same shape as {@link #postMessageToGeneratePdf}:
+     * case that is already unlocked charges nothing. An imported case is open from the start, so for it
+     * this pays for the sessions still to come and its status stays. Same shape as {@link #postMessageToGeneratePdf}:
      * no transaction is held during the credit-service call (D-18).
      */
     @Auditable(action = "UNLOCK_CASE")
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public CaseResponse unlock(UUID caseId) {
         HealingCase healingCase = loadOwned(caseId);
-        if (healingCase.getStatus() == CaseStatus.LOCKED) {
+        if (healingCase.getStatus() == CaseStatus.LOCKED || isUnpaidImport(healingCase)) {
             UUID healerId = securityContextUtil.getCurrentHealerId();
             if (creditGateService.isExhausted(healerId)) {
                 throw new InsufficientCreditsException();
@@ -524,8 +527,27 @@ public class CaseService {
                 .orElseThrow(() -> new ResourceNotFoundException("HealingCase", caseId));
         if (healingCase.getStatus() == CaseStatus.LOCKED) {
             healingCase.unlock();
+        } else if (isUnpaidImport(healingCase)) {
+            healingCase.setCreditChargedAt(Instant.now());
         }
         return toResponse(healingCase);
+    }
+
+    /**
+     * What an import brought over is free to keep and change. A new session is not: the case is paid for
+     * first, once, like any other case (see {@link #unlock}).
+     */
+    public void requirePaidForNewSession(HealingCase healingCase) {
+        if (isUnpaidImport(healingCase)) {
+            throw new CaseLockedException("Adding a session to an imported case uses 1 credit");
+        }
+    }
+
+    /** A PDF is only ever made once the case was charged, so an import that has one is paid for. */
+    private boolean isUnpaidImport(HealingCase healingCase) {
+        return healingCase.getStatus() != CaseStatus.LOCKED && healingCase.getCreditChargedAt() == null
+                && caseImportRepository.existsByHealingCaseId(healingCase.getId())
+                && !pdfJobRepository.existsByHealingCaseId(healingCase.getId());
     }
 
     /**
@@ -623,7 +645,8 @@ public class CaseService {
                         Comparator.comparingInt(HealingSession::getSessionNumber)).toList(),
                 c.getSymptoms(),
                 c.getMedications(),
-                c.getClosure()
+                c.getClosure(),
+                isUnpaidImport(c)
         );
     }
 

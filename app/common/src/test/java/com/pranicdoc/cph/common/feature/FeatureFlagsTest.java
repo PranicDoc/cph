@@ -32,7 +32,7 @@ class FeatureFlagsTest {
     private FeatureFlags flags(TreatmentSource src, boolean dflt) {
         ObjectProvider<TreatmentSource> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(src);
-        return new FeatureFlags(provider, securityContext, dflt, dflt, dflt, dflt, dflt);
+        return new FeatureFlags(provider, securityContext, dflt, dflt, dflt, dflt, dflt, dflt);
     }
 
     @Test

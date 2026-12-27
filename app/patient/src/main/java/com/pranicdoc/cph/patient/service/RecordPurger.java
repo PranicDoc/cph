@@ -1,7 +1,9 @@
 package com.pranicdoc.cph.patient.service;
 
 import com.pranicdoc.cph.common.util.TransactionService;
+import com.pranicdoc.cph.healing.model.CaseImport;
 import com.pranicdoc.cph.healing.repository.CaseClosureRepository;
+import com.pranicdoc.cph.healing.repository.CaseImportRepository;
 import com.pranicdoc.cph.healing.repository.CaseMedicalSnapshotRepository;
 import com.pranicdoc.cph.healing.repository.CaseChiefComplaintRepository;
 import com.pranicdoc.cph.healing.repository.CaseMedicationRepository;
@@ -91,6 +93,7 @@ public class RecordPurger {
     private final ReviewSubmissionRepository submissions;
     private final ReviewRevisionRepository revisions;
     private final ReviewCommentRepository comments;
+    private final CaseImportRepository caseImports;
     private final StorageService storage;
     private final Executor executor;
     private final TransactionService transactions;
@@ -108,6 +111,7 @@ public class RecordPurger {
                         QualitativeFeedbackRepository qualitativeFeedback, SymptomFeedbackRepository symptomFeedback,
                         PdfJobRepository pdfJobs, ReviewSubmissionRepository submissions,
                         ReviewRevisionRepository revisions, ReviewCommentRepository comments,
+                        CaseImportRepository caseImports,
                         StorageService storage, @Qualifier("fileCleanupExecutor") Executor executor,
                         TransactionService transactions) {
         this.patients = patients;
@@ -134,6 +138,7 @@ public class RecordPurger {
         this.submissions = submissions;
         this.revisions = revisions;
         this.comments = comments;
+        this.caseImports = caseImports;
         this.storage = storage;
         this.executor = executor;
         this.transactions = transactions;
@@ -170,6 +175,14 @@ public class RecordPurger {
         List<String> files = reviewFilesOf(submissionIds);
         purgeSubmissions(submissionIds);
         deleteStoredFilesAfterCommit(files);
+    }
+
+    /** Erases every old-case import of the healer, finished or not, with the uploaded PDFs and page pictures. */
+    @Transactional
+    public void purgeImportsOfHealer(UUID healerId) {
+        List<CaseImport> imports = caseImports.findByHealerId(healerId);
+        caseImports.deleteAll(imports);
+        deleteStoredFilesAfterCommit(imports.stream().flatMap(row -> row.storedKeys().stream()).toList());
     }
 
     /** Case ids of a patient (also the soft-deleted ones), for callers that need to clean up files. */

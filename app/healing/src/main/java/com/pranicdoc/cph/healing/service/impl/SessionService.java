@@ -64,6 +64,7 @@ public class SessionService {
     @Auditable(action = "CREATE_SESSION_OLD")
     public SessionResponse create(UUID caseId) {
         HealingCase healingCase = caseService.findAndLockOrThrow(caseId);
+        caseService.requirePaidForNewSession(healingCase);
         caseService.requireConsent(caseId);
 
         // Determine next session number
@@ -112,6 +113,7 @@ public class SessionService {
                 return toResponse(original);
             }
         }
+        caseService.requirePaidForNewSession(healingCase);
         List<HealingSession> existing = sessionRepository
                 .findByHealingCaseIdOrderBySessionNumberAsc(sessionRequest.caseId());
         if(existing.isEmpty()) {

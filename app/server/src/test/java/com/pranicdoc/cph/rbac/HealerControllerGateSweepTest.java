@@ -160,10 +160,12 @@ class HealerControllerGateSweepTest {
             // Case review, healer side: all eight routes gated CASE:UPDATE (class-level mapping not counted).
             new SweptController(HealerReviewController.class, 8, 8),
             // Case review, instructor side: all eight inbox routes (incl. approve / request-changes) gated by REVIEWER_GATE.
-            new SweptController(ReviewerController.class, 8, 8));
+            new SweptController(ReviewerController.class, 8, 8),
+            // Importing old cases: all six routes gated CASE:IMPORT.
+            new SweptController(com.pranicdoc.cph.healing.caseimport.CaseImportController.class, 6, 6));
 
-    private static final int EXPECTED_TOTAL_MAPPED = 75;
-    private static final int EXPECTED_TOTAL_GATED = 67;
+    private static final int EXPECTED_TOTAL_MAPPED = 81;
+    private static final int EXPECTED_TOTAL_GATED = 73;
 
     /**
      * The eight request-mapped methods on the seven that are DELIBERATELY ungated,
@@ -488,8 +490,8 @@ class HealerControllerGateSweepTest {
     void everyGatedEndpointOnTheHealerSurfaceUsesTheBareDynamicForm() {
         assertThat(CONTROLLERS)
                 .as("the healer surface is the seven Phase-42 controllers plus the case-review "
-                        + "HealerReviewController and ReviewerController")
-                .hasSize(9);
+                        + "HealerReviewController and ReviewerController, and CaseImportController")
+                .hasSize(10);
         assertThat(CONTROLLERS.stream().mapToInt(SweptController::expectedMapped).sum())
                 .as("EXPECTED_TOTAL_MAPPED must equal the sum of the per-controller expectedMapped "
                         + "rows — a constant adjusted away from the row sum hides a real drift "

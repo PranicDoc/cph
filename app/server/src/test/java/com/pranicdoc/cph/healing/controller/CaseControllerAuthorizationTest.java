@@ -193,7 +193,7 @@ class CaseControllerAuthorizationTest {
     private static final CaseResponse CASE_RESPONSE = new CaseResponse(
             ROW_ID, PATIENT_ID, HEALER_ID, null, List.of(), null, List.of(),
             null, null, null, null, null, null, null,
-            null, null, null, null, List.of(), List.of(), List.of(), null);
+            null, null, null, null, List.of(), List.of(), List.of(), null, false);
     private static final CaseSummaryResponse CASE_SUMMARY = new CaseSummaryResponse(
             "Test", "Patient", null, null, null, "1234567890", null,
             ROW_ID, null, List.of(), List.of(), null, null, null, null, null, null, null,

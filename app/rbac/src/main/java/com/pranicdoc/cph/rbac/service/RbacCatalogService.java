@@ -81,7 +81,7 @@ public class RbacCatalogService {
             Map.entry(Operation.SHARE, "Share records externally"),
             Map.entry(Operation.WRITE, "Create and edit records"),
             Map.entry(Operation.ADMIN, "Full administrative control"),
-            Map.entry(Operation.IMPORT, "Bulk-import records from a file"),
+            Map.entry(Operation.IMPORT, "Import records from a file"),
             Map.entry(Operation.ELEVATE, "Temporarily edit shared (system) entries after confirming the password"),
             Map.entry(Operation.REVIEW, "Review and approve cases submitted by linked healers")
     );

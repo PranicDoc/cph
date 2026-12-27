@@ -21,6 +21,7 @@ public interface PdfJobRepository extends JpaRepository<PdfJobEntity, UUID> {
     Optional<PdfJobEntity> findTopByHealingCaseIdOrderByCreatedAtDesc(UUID healingCaseId);
     Optional<PdfJobEntity> findFirstByJobIdOrderByCreatedAtDesc(String jobId);
     Optional<PdfJobEntity> findFirstByFileUrl(String fileUrl);
+    boolean existsByHealingCaseId(UUID healingCaseId);
 
     /** The job row, locked until the transaction ends, so a dispatch and a result never update it at once. */
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)

@@ -14,6 +14,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -50,6 +51,11 @@ public interface CaseRepository extends JpaRepository<HealingCase, UUID> {
         """)
     List<String> findOpenCaseIdsUsingProtocol(@Param("pattern") String pattern, @Param("after") UUID after,
                                               @Param("size") int size);
+
+    /** Dates an imported old case to when it happened, so it never passes for the patient's latest case. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(nativeQuery = true, value = "UPDATE healing_case SET created_at = :at WHERE id = :id")
+    int backdate(@Param("id") UUID id, @Param("at") Instant at);
 
     Page<HealingCase> findByPatientId(UUID patientId, Pageable pageable);
 
