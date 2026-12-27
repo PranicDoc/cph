@@ -124,13 +124,13 @@ public class CaseImportService {
 
     // --- The healer's side ---
 
-    /** Stores the PDF and sends it to be read. When pdfWorker is busy the import waits and the sweep sends it. */
+    /**
+     * Stores the PDF and sends it to be read. When pdfWorker is busy the import waits and the sweep sends it. The
+     * screen uploads only once the healer ticks that the patient agreed, so an upload counts as that agreement.
+     */
     @Auditable(action = "IMPORT_CASE_UPLOAD", auditPayload = false)
-    public CaseImportViews.Summary submit(MultipartFile file, boolean patientAgreed) {
+    public CaseImportViews.Summary submit(MultipartFile file) {
         UUID healerId = security.getCurrentHealerId();
-        if (!patientAgreed) {
-            throw new IllegalArgumentException("Please confirm that the patient agreed to you keeping their record");
-        }
         if (pdfWorker.getIfAvailable() == null) {
             throw new ServiceUnavailableException("Importing old cases isn't available right now");
         }

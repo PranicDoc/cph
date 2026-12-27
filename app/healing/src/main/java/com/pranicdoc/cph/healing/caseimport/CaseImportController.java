@@ -28,9 +28,8 @@ public class CaseImportController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("@rbacAuthz.hasPermission('CASE','IMPORT')")
-    public ResponseEntity<CaseImportViews.Summary> submit(@RequestParam("file") MultipartFile file,
-            @RequestParam("patientAgreed") boolean patientAgreed) {
-        return ResponseEntity.accepted().body(service.submit(file, patientAgreed));
+    public ResponseEntity<CaseImportViews.Summary> submit(@RequestParam("file") MultipartFile file) {
+        return ResponseEntity.accepted().body(service.submit(file));
     }
 
     @GetMapping

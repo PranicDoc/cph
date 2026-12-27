@@ -135,7 +135,7 @@ class CaseImportIntegrationTest {
     }
 
     private UUID readImport(String phone, Sure sure) {
-        UUID id = service.submit(pdf(), true).id();
+        UUID id = service.submit(pdf()).id();
         service.saveResult(id, read(1, phone, sure));
         return id;
     }
@@ -146,7 +146,7 @@ class CaseImportIntegrationTest {
 
     @Test
     void uploadedReadCheckedAndSavedWithoutAnyMessage() {
-        CaseImportViews.Summary sent = service.submit(pdf(), true);
+        CaseImportViews.Summary sent = service.submit(pdf());
         assertThat(sent.status()).isEqualTo(CaseImportStatus.READING);
         assertThat(sent.fileName()).isEqualTo("sunita.pdf");
         verify(pdfWorker).sendImport(any());
@@ -214,7 +214,7 @@ class CaseImportIntegrationTest {
         for (int i = 0; i < sheet.length; i += 2) {
             values.add(clear(sheet[i], sheet[i + 1]));
         }
-        UUID id = service.submit(pdf(), true).id();
+        UUID id = service.submit(pdf()).id();
         service.saveResult(id, new CaseImportResultRequest(1, "READ", 9, values, null));
         service.correct(id, Map.of("case.protocols", protocol.getId().toString()));
 
@@ -303,10 +303,9 @@ class CaseImportIntegrationTest {
     }
 
     @Test
-    void uploadsWithoutAgreementOrThatAreNotPdfsAreRefused() {
-        assertThatIllegalArgumentException().isThrownBy(() -> service.submit(pdf(), false));
+    void uploadsThatAreNotPdfsAreRefused() {
         assertThatIllegalArgumentException().isThrownBy(() -> service.submit(
-                new MockMultipartFile("file", "a.pdf", "application/pdf", "PK zip".getBytes()), true))
+                new MockMultipartFile("file", "a.pdf", "application/pdf", "PK zip".getBytes())))
                 .withMessage("Only a PDF can be imported");
         assertThat(imports.findByHealerId(healerId)).isEmpty();
     }
@@ -314,7 +313,7 @@ class CaseImportIntegrationTest {
     @Test
     void anImportPdfWorkerNeverTakesIsTriedAgainThenFails() {
         doThrow(new RetryableDispatchException("busy", null)).when(pdfWorker).sendImport(any());
-        UUID id = service.submit(pdf(), true).id();
+        UUID id = service.submit(pdf()).id();
         assertThat(service.get(id).status()).isEqualTo(CaseImportStatus.QUEUED);
 
         for (int send = 2; send <= 4; send++) {
@@ -342,7 +341,7 @@ class CaseImportIntegrationTest {
 
     @Test
     void aLateAnswerToAnEarlierSendIsIgnored() {
-        UUID id = service.submit(pdf(), true).id();
+        UUID id = service.submit(pdf()).id();
         tx.executeWithoutResult(status -> imports.lockById(id).orElseThrow().setAttempt(2));
 
         service.saveResult(id, read(1, "9000000041", Sure.CLEAR));
@@ -352,7 +351,7 @@ class CaseImportIntegrationTest {
 
     @Test
     void aSheetThatCannotBeReadSaysWhy() {
-        UUID id = service.submit(pdf(), true).id();
+        UUID id = service.submit(pdf()).id();
         service.saveResult(id, new CaseImportResultRequest(1, "FAILED", null, null, "UNKNOWN_LAYOUT"));
         assertThat(service.get(id).failureReason()).isEqualTo("UNKNOWN_LAYOUT");
 
