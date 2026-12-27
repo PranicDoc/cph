@@ -35,3 +35,28 @@ test('another app message is passed on, cut to length', () => {
   const text = describeRefusal({ status: 401, headers: json, body: JSON.stringify({ detail: 'x'.repeat(500) }) });
   assert.equal(text, `HTTP 401: "${'x'.repeat(200)}"`);
 });
+
+import { describeFailedResponse, explainBounce } from './sign-in-refusal.mjs';
+
+test('a failed answer is named by method, path and status, never the query', () => {
+  const text = describeFailedResponse({ method: 'GET', url: 'https://app.example/cph/api/v1/auth/me?token=secret', status: 401 });
+  assert.equal(text, 'GET /cph/api/v1/auth/me → 401');
+});
+
+test('a Cloudflare answer is marked', () => {
+  assert.match(describeFailedResponse({ method: 'GET', url: 'https://app.example/cph/api/v1/x', status: 403,
+    headers: { 'cf-mitigated': 'challenge' } }), /Cloudflare challenge/);
+});
+
+test('a bounce back to /login lists the pages and refused calls, and names lost cookies', () => {
+  const text = explainBounce({ visited: ['/login', '/', '/login'], failed: ['GET /cph/api/v1/auth/me → 401'], shown: [] });
+  assert.match(text, /Pages: \/login → \/ → \/login\./);
+  assert.match(text, /did not keep the sign-in cookies/);
+});
+
+test('a page that never moved says so, with its message', () => {
+  const text = explainBounce({ visited: ['/login'], failed: [], shown: ['Something went wrong '] });
+  assert.match(text, /never left \/login/);
+  assert.match(text, /No request was refused/);
+  assert.match(text, /The page says: "Something went wrong"/);
+});

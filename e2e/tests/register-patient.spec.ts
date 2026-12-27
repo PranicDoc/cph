@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { credentials, makePatient } from '../fixtures/test-data';
-import { describeRefusal } from '../scripts/sign-in-refusal.mjs';
+import { describeFailedResponse, describeRefusal, explainBounce } from '../scripts/sign-in-refusal.mjs';
 
 // Radix selects and the multi-select trigger are both role combobox; the label sits in the same wrapper div.
 const field = (page: Page, label: string) => page.locator('div')
@@ -29,12 +29,22 @@ test('healer registers a patient and sees them in the list', async ({ page }, te
 
   await test.step('sign in', async () => {
     const creds = credentials();
+    // What the browser saw, so a failure says why without the screenshot. Paths and statuses only.
+    const visited: string[] = [];
+    const failed: string[] = [];
+    const host = new URL(process.env.E2E_BASE_URL || 'http://localhost').host;
+    page.on('framenavigated', f => { if (f === page.mainFrame()) visited.push(new URL(f.url()).pathname); });
+    page.on('response', r => {
+      if (r.status() >= 400 && new URL(r.url()).host === host) {
+        failed.push(describeFailedResponse({ method: r.request().method(), url: r.url(), status: r.status(), headers: r.headers() }));
+      }
+    });
     await page.goto('/login');
     await page.getByPlaceholder('Enter your email').fill(creds.username);
     await page.getByPlaceholder('Enter your password').fill(creds.password);
     const consents = page.waitForResponse(r => r.url().includes('/api/v1/consents/outstanding'));
     const signIn = page.waitForResponse(r =>
-      r.url().includes('/api/v1/auth/login') && r.request().method() === 'POST').catch(() => null);
+      r.url().includes('/api/v1/auth/login') && r.request().method() === 'POST', { timeout: 20_000 }).catch(() => null);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     const answer = await signIn;
     if (!answer) throw new Error('sign-in was refused: the page never sent the sign-in request');
@@ -43,7 +53,12 @@ test('healer registers a patient and sees them in the list', async ({ page }, te
       throw new Error(`sign-in was refused: ${describeRefusal({
         status: answer.status(), headers: answer.headers(), body: await answer.text().catch(() => '') })}`);
     }
-    await expect(page, 'sign-in was refused').not.toHaveURL(/\/login/);
+    try {
+      await expect(page).not.toHaveURL(/\/login/);
+    } catch {
+      const shown = await page.locator('form .text-danger, [role="alert"]').allInnerTexts().catch(() => []);
+      throw new Error(`sign-in was refused: ${explainBounce({ visited, failed, shown })}`);
+    }
     const res = await consents;
     expect(res.ok(), 'consent check failed: the healer is sent to /legal-center').toBe(true);
     expect(await res.json(), 'outstanding consents: the healer is sent to /legal-center').toEqual([]);

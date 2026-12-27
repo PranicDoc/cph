@@ -43,3 +43,33 @@ export function describeRefusal({ status, headers = {}, body = '' }) {
   }
   return `HTTP ${status}: "${detail}"`;
 }
+
+const MAX_ITEMS = 8;
+
+/** One failed answer the page got, as "METHOD /path → status", with who answered when it wasn't the app. */
+export function describeFailedResponse({ method, url, status, headers = {} }) {
+  const path = new URL(url).pathname; // never the query: it can hold tokens
+  const from = headers['cf-mitigated'] === 'challenge' ? ' (Cloudflare challenge)'
+    : /cloudflare/i.test(headers.server ?? '') && /text\/html/i.test(headers['content-type'] ?? '') ? ' (Cloudflare page)'
+      : '';
+  return `${method} ${path} → ${status}${from}`;
+}
+
+/**
+ * Why the page is still on /login although the app accepted the sign-in.
+ * @param {{ visited: string[], failed: string[], shown: string[] }} seen
+ */
+export function explainBounce({ visited = [], failed = [], shown = [] }) {
+  const parts = ['the app accepted the sign-in, but the page is still on /login.'];
+  parts.push(visited.length > 1 ? `Pages: ${visited.slice(-MAX_ITEMS).join(' → ')}.` : 'The page never left /login.');
+  if (failed.length) parts.push(`Refused requests: ${failed.slice(0, MAX_ITEMS).join('; ')}.`);
+  else parts.push('No request was refused.');
+  const text = shown.map((s) => s.trim()).filter(Boolean).map((s) => s.slice(0, MAX_DETAIL));
+  if (text.length) parts.push(`The page says: "${text.join('" / "')}".`);
+  if (failed.some((f) => /Cloudflare/.test(f))) {
+    parts.push('Cloudflare stopped the browser after the sign-in: allow GitHub-hosted runners through its bot protection.');
+  } else if (failed.some((f) => /\/auth\/(me|refresh)\b.* → 401/.test(f))) {
+    parts.push('The browser did not keep the sign-in cookies, so the next call was signed out.');
+  }
+  return parts.join(' ');
+}
