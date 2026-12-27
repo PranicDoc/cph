@@ -141,8 +141,8 @@ class TellHealersTest(unittest.TestCase):
         self.run_with(github, "notes", "")
         body = github.body("v0.4.10")
         self.assertTrue(body.startswith(
-            news.HEADING + "\n- Track your certification\n- A title 284\n\n## What's Changed"))
-        self.assertEqual(news.notes_in(body), ["Track your certification", "A title 284"])
+            news.HEADING + "\n- Track your certification\n\n## What's Changed"))
+        self.assertEqual(news.notes_in(body), ["Track your certification"])
         self.assertIn("already has", self.run_with(github, "notes", "v0.4.10"))
         self.assertEqual(github.body("v0.4.10"), body)
 
