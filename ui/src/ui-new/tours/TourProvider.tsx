@@ -3,33 +3,14 @@ import { matchPath, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Button, TourCoach, type TourRect } from "@/ui-new/ds";
 import { ALL_TOURS } from "./screenTours";
-import { emitTourEvent, isTourPending, markWhatsNewAnnounced, readTours, recordTourEnd, setToursOff, subscribeTours, type TourState } from "./store";
+import { emitTourEvent, isTourPending, readTours, recordTourEnd, setToursOff, subscribeTours, type TourState } from "./store";
 import { TourContext, type TourContextValue } from "./context";
 import type { TourArea, TourDef, TourStep } from "./types";
-import { latestWhatsNew } from "./whatsNew";
 
 /** How long a screen gets to settle before its tour opens, and how long to wait for its parts. */
 const START_DELAY_MS = 700;
 const WAIT_FOR_TARGETS_MS = 4000;
 const POLL_MS = 250;
-
-export const WHATS_NEW_TOUR_ID = "whats-new-announcement";
-
-const whatsNewTour = (): TourDef => ({
-  id: WHATS_NEW_TOUR_ID,
-  version: 1,
-  title: "What's new",
-  area: "healer",
-  paths: [],
-  steps: [
-    {
-      target: ["nav-whats-new", "nav-more"],
-      keepWithoutTarget: true,
-      title: "Something new in HealingARK",
-      body: "We've made changes you'll notice. Open What's new to see what changed, and look for the dot here whenever there's more.",
-    },
-  ],
-});
 
 type ActiveTour = { def: TourDef; steps: TourStep[]; index: number; manual: boolean };
 
@@ -74,7 +55,6 @@ function useTourState(userId: string): TourState {
 /**
  * Runs screen tours for one area of the app. The first visit to a screen opens its tour once the
  * screen has its parts on show; finishing or skipping it is recorded so it doesn't open again.
- * In the healer area, an unread What's new update gets a one-step tour pointing at the tab.
  * Tours never open over another dialog, and never open by themselves once turned off.
  */
 export function TourProvider({ area, children }: { area: TourArea; children: ReactNode }) {
@@ -110,8 +90,6 @@ export function TourProvider({ area, children }: { area: TourArea; children: Rea
       setRect(null);
       if (!userId) return;
       recordTourEnd(userId, a.def.id, outcome, a.def.version, a.index + 1, a.steps.length);
-      const latest = latestWhatsNew();
-      if (a.def.id === WHATS_NEW_TOUR_ID && latest) markWhatsNewAnnounced(userId, latest.id);
     },
     [userId],
   );
@@ -130,14 +108,8 @@ export function TourProvider({ area, children }: { area: TourArea; children: Rea
   // Opens the pending tour for this screen once it has settled.
   useEffect(() => {
     if (!userId || state.off || active || shownOn.current === pathname) return;
-    const latest = latestWhatsNew();
-    const candidate =
-      currentTour && isTourPending(state, currentTour.id, currentTour.version)
-        ? currentTour
-        : area === "healer" && latest && state.whatsNewRead !== latest.id && state.whatsNewAnnounced !== latest.id && pathname !== "/whats-new"
-          ? whatsNewTour()
-          : undefined;
-    if (!candidate) return;
+    const candidate = currentTour;
+    if (!candidate || !isTourPending(state, candidate.id, candidate.version)) return;
 
     let cancelled = false;
     const started = Date.now();
@@ -156,7 +128,7 @@ export function TourProvider({ area, children }: { area: TourArea; children: Rea
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [userId, state, active, currentTour, area, pathname, open]);
+  }, [userId, state, active, currentTour, pathname, open]);
 
   // Keeps the highlight on the step's element as the page scrolls or resizes.
   const step = active?.steps[active.index];
@@ -196,7 +168,7 @@ export function TourProvider({ area, children }: { area: TourArea; children: Rea
 
   const startTour = useCallback(
     (id: string) => {
-      const def = id === WHATS_NEW_TOUR_ID ? whatsNewTour() : tours.find((t) => t.id === id);
+      const def = tours.find((t) => t.id === id);
       if (def) open(def, true);
     },
     [tours, open],

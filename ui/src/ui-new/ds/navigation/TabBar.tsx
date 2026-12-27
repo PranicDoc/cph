@@ -5,7 +5,7 @@ import { NavUnreadDot } from "@/components/NavUnreadDot";
 import { cn } from "@/lib/utils";
 import { ResponsiveSheet } from "../overlays/ResponsiveSheet";
 import { Stack } from "../layout/Stack";
-import { NavItemLink, NewMark } from "./SideNav";
+import { NavItemLink } from "./SideNav";
 import { isCurrent, navTourId, type NavDestination } from "./types";
 
 const MAX_TABS = 5;
@@ -28,7 +28,6 @@ export function TabBar({ items, pathname }: { items: NavDestination[]; pathname:
               <Icon className="size-[18px]" aria-hidden="true" />
               <span>{item.label}</span>
               {item.unreadDot && <NavUnreadDot className="absolute top-1.5 right-3 ml-0" />}
-              {item.newMark && !item.unreadDot && <NewMark className="absolute top-1.5 right-3" />}
               {item.count?.tone === "attention" && item.count.value > 0 && (
                 <span className="hl-tab-badge">
                   <span aria-hidden="true">{item.count.value}</span>
@@ -43,7 +42,6 @@ export function TabBar({ items, pathname }: { items: NavDestination[]; pathname:
             <Ellipsis className="size-[18px]" aria-hidden="true" />
             <span>More</span>
             {rest.some((i) => i.unreadDot) && <NavUnreadDot className="absolute top-1.5 right-3 ml-0" />}
-            {rest.some((i) => i.newMark) && <NewMark className="absolute top-1.5 right-3" />}
           </button>
         )}
       </nav>

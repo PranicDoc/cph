@@ -1,12 +1,11 @@
 /**
- * Tour and What's new progress, kept per signed-in person in this browser's local storage, like the
+ * Tour progress, kept per signed-in person in this browser's local storage, like the
  * revamp switch: no backend call. Everything that reads or writes it goes through this module, so
  * moving it to the server later means changing only this file.
  *
  * It tracks, for each tour, whether the person finished or skipped it, how far they got, which
- * version they saw and when; whether they turned tours off; and the newest What's new update they
- * have read and been shown. Each change is also sent as an "hl:tour" window event (see TourEvent),
- * so an analytics tool can listen without touching the tours.
+ * version they saw and when; and whether they turned tours off. Each change is also sent as an
+ * "hl:tour" window event (see TourEvent), so an analytics tool can listen without touching the tours.
  */
 
 export type TourOutcome = "completed" | "skipped";
@@ -26,18 +25,13 @@ export type TourState = {
   /** The person turned automatic tours off. They can still start one from Profile. */
   off: boolean;
   tours: Record<string, TourRecord>;
-  /** Id of the newest What's new update they opened the page after. */
-  whatsNewRead?: string;
-  /** Id of the newest What's new update its short tour was shown for. */
-  whatsNewAnnounced?: string;
 };
 
 export type TourEvent =
   | { type: "started"; tourId: string; version: number; total: number }
   | { type: "step"; tourId: string; step: number; total: number }
   | { type: "completed" | "skipped"; tourId: string; version: number; reached: number; total: number }
-  | { type: "tours-off" | "tours-on" | "tours-reset" }
-  | { type: "whats-new-read" | "whats-new-announced"; entryId: string };
+  | { type: "tours-off" | "tours-on" | "tours-reset" };
 
 export const TOUR_EVENT = "hl:tour";
 const CHANGE_EVENT = "hl:tour-store";
@@ -64,7 +58,7 @@ export function readTours(userId: string): TourState {
   if (raw) {
     try {
       const parsed = JSON.parse(raw) as Partial<TourState>;
-      state = { off: parsed.off === true, tours: parsed.tours ?? {}, whatsNewRead: parsed.whatsNewRead, whatsNewAnnounced: parsed.whatsNewAnnounced };
+      state = { off: parsed.off === true, tours: parsed.tours ?? {} };
     } catch {
       state = empty();
     }
@@ -121,17 +115,4 @@ export function setToursOff(userId: string, off: boolean) {
 export function resetTours(userId: string) {
   const state = readTours(userId);
   write(userId, { ...state, off: false, tours: {} }, { type: "tours-reset" });
-}
-
-export function markWhatsNewRead(userId: string, entryId: string) {
-  const state = readTours(userId);
-  if (state.whatsNewRead === entryId && state.whatsNewAnnounced === entryId) return;
-  // Reading the page also counts as having been shown the updates.
-  write(userId, { ...state, whatsNewRead: entryId, whatsNewAnnounced: entryId }, { type: "whats-new-read", entryId });
-}
-
-export function markWhatsNewAnnounced(userId: string, entryId: string) {
-  const state = readTours(userId);
-  if (state.whatsNewAnnounced === entryId) return;
-  write(userId, { ...state, whatsNewAnnounced: entryId }, { type: "whats-new-announced", entryId });
 }

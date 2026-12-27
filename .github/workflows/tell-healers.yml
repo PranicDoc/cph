@@ -1,0 +1,63 @@
+name: Tell healers
+
+# Emails healers what's new. Run by hand after a release is deployed; nothing else starts it. The app's
+# popup needs no run of this: Deploy shows it (its whats_new job).
+#   - Nothing ticked: writes the notes for healers at the top of the GitHub release. Read and edit them there.
+#   - Dry run: tries everything and changes nothing. No healer is told.
+#   - Test emails: sends the email to those addresses only, with or without the dry run. No healer is told.
+#   - Tell healers: emails the notes to every healer, and shows the same ones in the app's popup.
+# All of it happens in .github/scripts/tell_healers.py; the app has no part in the email.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to tell healers about. Leave empty for the latest"
+        type: string
+        default: ""
+      tell_healers:
+        description: "Email every healer the notes (the popup already shows after a deploy)"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Dry run: check everything, tell no healer (wins over the tick above)"
+        type: boolean
+        default: false
+      test_emails:
+        description: "Send the email only to these addresses, separated by commas (no healer is told)"
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency: tell-healers
+
+jobs:
+  tell_healers:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      # The script reads the inputs itself: the logs are public, and naming one here would print the addresses.
+      - run: python3 .github/scripts/tell_healers.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Reads the healers: the end-to-end test user, with a role that has "Healer Accounts: Read".
+          E2E_USERNAME: ${{ secrets.E2E_USERNAME }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          # Puts the notes on the prod server; the same secrets as Deploy.
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          # Sends the email; the mailbox of the end-to-end failure mail.
+          E2E_SMTP_HOST: ${{ secrets.E2E_SMTP_HOST }}
+          E2E_SMTP_PORT: ${{ secrets.E2E_SMTP_PORT }}
+          E2E_SMTP_USER: ${{ secrets.E2E_SMTP_USER }}
+          E2E_SMTP_PASSWORD: ${{ secrets.E2E_SMTP_PASSWORD }}
+          # Optional: an address that mailbox may send as, and healers who replied "stop", separated by commas.
+          RELEASE_MAIL_FROM: ${{ vars.RELEASE_MAIL_FROM }}
+          RELEASE_MAIL_SKIP: ${{ secrets.RELEASE_MAIL_SKIP }}
