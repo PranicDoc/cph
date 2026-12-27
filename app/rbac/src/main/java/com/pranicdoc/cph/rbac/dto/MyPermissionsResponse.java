@@ -13,9 +13,8 @@ import java.util.Map;
  * @param caseReviewEnabled whether the case-review workflow is switched on for everyone (global flag)
  * @param razorpayCheckoutEnabled whether this user may pay online for a paid package
  * @param autoRenewEnabled    whether this user may choose auto-renew
- * @param caseImportEnabled   whether this user may import old cases from a PDF
  */
 public record MyPermissionsResponse(Map<String, List<String>> grants, Map<String, Instant> elevations,
                                     boolean caseReviewEnabled, boolean razorpayCheckoutEnabled,
-                                    boolean autoRenewEnabled, boolean caseImportEnabled) {
+                                    boolean autoRenewEnabled) {
 }

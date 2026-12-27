@@ -8,7 +8,6 @@ import com.pranicdoc.cph.common.audit.Auditable;
 import com.pranicdoc.cph.common.enums.CaseImportStatus;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import com.pranicdoc.cph.common.exception.ServiceUnavailableException;
-import com.pranicdoc.cph.common.feature.FeatureFlags;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.common.tracing.RequestContext;
 import com.pranicdoc.cph.common.util.TransactionService;
@@ -92,7 +91,6 @@ public class CaseImportService {
     private final ProtocolSelectionResolver protocolResolver;
     private final HealerCacheService healers;
     private final SecurityContextUtil security;
-    private final FeatureFlags flags;
     private final StorageService storage;
     private final ObjectProvider<PdfWorkerClient> pdfWorker;
     private final ObjectMapper objectMapper;
@@ -104,7 +102,7 @@ public class CaseImportService {
     @SuppressWarnings("java:S107")
     public CaseImportService(CaseImportRepository imports, PatientRepository patients, CaseRepository cases,
             ChakraCatalogRepository chakras, ProtocolSelectionResolver protocolResolver, HealerCacheService healers,
-            SecurityContextUtil security, FeatureFlags flags, StorageService storage,
+            SecurityContextUtil security, StorageService storage,
             ObjectProvider<PdfWorkerClient> pdfWorker, ObjectMapper objectMapper, EntityManager entityManager,
             PlatformTransactionManager txManager, TransactionService transactions,
             @Qualifier("fileCleanupExecutor") Executor fileCleanup) {
@@ -115,7 +113,6 @@ public class CaseImportService {
         this.protocolResolver = protocolResolver;
         this.healers = healers;
         this.security = security;
-        this.flags = flags;
         this.storage = storage;
         this.pdfWorker = pdfWorker;
         this.objectMapper = objectMapper;
@@ -130,7 +127,7 @@ public class CaseImportService {
     /** Stores the PDF and sends it to be read. When pdfWorker is busy the import waits and the sweep sends it. */
     @Auditable(action = "IMPORT_CASE_UPLOAD", auditPayload = false)
     public CaseImportViews.Summary submit(MultipartFile file, boolean patientAgreed) {
-        UUID healerId = requireEnabled();
+        UUID healerId = security.getCurrentHealerId();
         if (!patientAgreed) {
             throw new IllegalArgumentException("Please confirm that the patient agreed to you keeping their record");
         }
@@ -157,7 +154,7 @@ public class CaseImportService {
     }
 
     public List<CaseImportViews.Summary> list() {
-        UUID healerId = requireEnabled();
+        UUID healerId = security.getCurrentHealerId();
         return imports.findByHealerIdAndStatusInOrderByCreatedAtDesc(healerId, LISTED).stream()
                 .map(this::summary).toList();
     }
@@ -391,16 +388,9 @@ public class CaseImportService {
 
     // --- Helpers ---
 
-    private UUID requireEnabled() {
-        if (!flags.caseImportEnabled()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Not found");
-        }
-        return security.getCurrentHealerId();
-    }
-
     /** Another healer's import reads as not there, whoever asks: nobody else has a reason to open one. */
     private CaseImport own(UUID id) {
-        UUID healerId = requireEnabled();
+        UUID healerId = security.getCurrentHealerId();
         return imports.findById(id).filter(row -> row.getHealerId().equals(healerId))
                 .orElseThrow(() -> new ResourceNotFoundException("Import", id));
     }

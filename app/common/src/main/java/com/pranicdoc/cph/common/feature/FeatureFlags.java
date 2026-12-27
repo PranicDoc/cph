@@ -32,9 +32,6 @@ public class FeatureFlags {
     /** Whether a healer may choose auto-renew. Off: monthly and yearly are bought again by hand. */
     public static final String AUTO_RENEW_FLAG = "subscription_autorenew_enabled";
 
-    /** Importing old cases from a PDF of the healing sheet. */
-    public static final String CASE_IMPORT_FLAG = "case_import_enabled";
-
     private static final String ON = "on";
 
     private final ObjectProvider<TreatmentSource> source;
@@ -44,7 +41,6 @@ public class FeatureFlags {
     private final boolean monthlyOfferRecurringDefault;
     private final boolean yearlyOfferRecurringDefault;
     private final boolean autoRenewDefault;
-    private final boolean caseImportDefault;
 
     // Hand-written: @Value constructor parameter.
     public FeatureFlags(ObjectProvider<TreatmentSource> source, SecurityContextUtil securityContext,
@@ -52,8 +48,7 @@ public class FeatureFlags {
                         @Value("${features.razorpay-checkout.default:false}") boolean razorpayCheckoutDefault,
                         @Value("${features.monthly-offer-recurring.default:false}") boolean monthlyOfferRecurringDefault,
                         @Value("${features.yearly-offer-recurring.default:false}") boolean yearlyOfferRecurringDefault,
-                        @Value("${features.subscription-autorenew.default:false}") boolean autoRenewDefault,
-                        @Value("${features.case-import.default:false}") boolean caseImportDefault) {
+                        @Value("${features.subscription-autorenew.default:false}") boolean autoRenewDefault) {
         this.source = source;
         this.securityContext = securityContext;
         this.caseReviewDefault = caseReviewDefault;
@@ -61,7 +56,6 @@ public class FeatureFlags {
         this.monthlyOfferRecurringDefault = monthlyOfferRecurringDefault;
         this.yearlyOfferRecurringDefault = yearlyOfferRecurringDefault;
         this.autoRenewDefault = autoRenewDefault;
-        this.caseImportDefault = caseImportDefault;
     }
 
     /** Case review for the signed-in healer; off when nobody is signed in. */
@@ -93,11 +87,6 @@ public class FeatureFlags {
     public boolean autoRenewEnabled() {
         return razorpayCheckoutEnabled()
                 && enabled(AUTO_RENEW_FLAG, securityContext.getCurrentHealerIdOrNull(), autoRenewDefault);
-    }
-
-    /** Importing old cases for the signed-in healer; off when nobody is signed in. */
-    public boolean caseImportEnabled() {
-        return enabled(CASE_IMPORT_FLAG, securityContext.getCurrentHealerIdOrNull(), caseImportDefault);
     }
 
     private boolean enabled(String flag, UUID healerId, boolean dflt) {

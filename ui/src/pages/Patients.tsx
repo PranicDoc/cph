@@ -15,6 +15,7 @@ import {
   CreditCard,
   BookText,
   ClipboardList,
+  FileUp,
   Filter,
   Check,
   MessageSquareText,
@@ -58,6 +59,9 @@ import { UpgradeModal } from "../components/UpgradeModal";
 import { ConfirmDialog } from "../components/common/ConfirmDialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCreditAccount } from "../hooks/useCreditAccount";
+import { useCanImportCases } from "../hooks/useCaseImports";
+import { CaseImportsCard } from "../ui-new/screens/healer/patients/import/CaseImportsCard";
+import { CaseImportSheet } from "../ui-new/screens/healer/patients/import/CaseImportSheet";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "sonner";
 import { extractDetail } from "../lib/utils";
@@ -96,6 +100,8 @@ export default function Patients() {
   const { isNewView } = useUiVersion();
   const [openPopup, setOpenPopup] = useState<boolean>(false);
   const [generatedLink, setGeneratedLink] = useState<string>("");
+  const canImport = useCanImportCases();
+  const [importOpen, setImportOpen] = useState(false);
   const [search, setSearch] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [startDate, setStartDate] = useState<string>("");
@@ -530,7 +536,17 @@ export default function Patients() {
             Manage and view all registered patients.
           </p>
         </div>
-        <div className="flex gap-x-4">
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {canImport && (
+            <Button
+              variant="outline"
+              onClick={() => setImportOpen(true)}
+              className="px-4 py-2 h-auto gap-2 text-base font-medium hover:cursor-pointer"
+            >
+              <FileUp className="w-4 h-4" />
+              Import old case
+            </Button>
+          )}
           <Button
             onClick={handleGenerateLink}
             className="px-4 py-2 h-auto gap-2 text-base font-medium hover:cursor-pointer"
@@ -551,6 +567,13 @@ export default function Patients() {
           </Link>
         </div>
       </div>
+
+      {canImport && (
+        <>
+          <CaseImportsCard />
+          <CaseImportSheet open={importOpen} onOpenChange={setImportOpen} />
+        </>
+      )}
 
       <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
         <div className="p-4 border-b border-border flex items-center gap-3">

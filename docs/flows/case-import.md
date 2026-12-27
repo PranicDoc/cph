@@ -1,7 +1,7 @@
 # Flow: Importing an old case from a PDF
 
-Behind the feature flag `case_import_enabled` (default `features.case-import.default: false`) and the permission
-`CASE:IMPORT`, which the Practitioner role does not have: grant it to the healers who may import. Needs
+The permission `CASE:IMPORT` alone shows or hides it, in both looks; there is no feature flag. The Practitioner role
+does not have it: grant it to the healers who may import. The super admin always has it. Needs
 `app.pdf-jobs.transport=rest`: without it pdfWorker can't be reached and an upload answers 503.
 
 ## Steps
