@@ -138,7 +138,7 @@ jobs:
       contents: write              # marks the GitHub release as shown
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false

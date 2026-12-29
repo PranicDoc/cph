@@ -28,7 +28,7 @@ jobs:
       group: e2e-${{ vars.E2E_BASE_URL }}
     steps:
       # First, and from this workflow's own commit, so a failure in any later step can still be mailed.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.workflow_sha }}
           sparse-checkout: .github/scripts
@@ -58,7 +58,7 @@ jobs:
           for name in E2E_MAIL_TO E2E_SMTP_HOST E2E_SMTP_PORT E2E_SMTP_USER E2E_SMTP_PASSWORD; do
             [ -n "${!name}" ] || { echo "::error::secret $name is not set"; exit 1; }
           done
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         id: checkout
         with:
           ref: ${{ inputs.ref || github.sha }}
