@@ -37,7 +37,7 @@ export function CaseImportSheet({ open, onOpenChange }: { open: boolean; onOpenC
       open={open}
       onOpenChange={(next) => !next && !upload.isPending && close()}
       title="Import an old case"
-      description="Upload a filled-in healing data sheet as a PDF with typed text. One PDF holds one patient and one case."
+      description="Upload a filled-in healing data sheet as a PDF, typed or scanned. One PDF holds one patient and one case. Reading a scan can take a few minutes."
       footer={
         <>
           <Button intent="secondary" onClick={close} disabled={upload.isPending}>

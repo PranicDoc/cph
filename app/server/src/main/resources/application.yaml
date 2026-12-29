@@ -166,7 +166,8 @@ app:
   case-imports:
     sweep:
       cron: "${CASE_IMPORT_SWEEP_CRON:0 1/2 * * * *}"
-      read-timeout: 10m
+      # Reading a long scan takes minutes, and imports wait in line in pdfWorker.
+      read-timeout: 30m
       max-attempts: 3
   feedback:
     token-expiry-hours: 48

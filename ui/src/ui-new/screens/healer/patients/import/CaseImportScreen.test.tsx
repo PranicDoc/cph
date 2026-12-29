@@ -127,7 +127,7 @@ describe("importing an old case", () => {
   it("explains a PDF that can't be read", async () => {
     detail = { ...detail, status: "FAILED", failureReason: "SCANNED", values: [], pageImages: [] };
     show();
-    expect(await screen.findByText(/Only sheets with typed text can be read/)).toBeInTheDocument();
+    expect(await screen.findByText(/No page with the patient's details was found in this scan/)).toBeInTheDocument();
   });
 
   it("uploads only with a PDF and the patient's agreement", async () => {
@@ -172,7 +172,7 @@ describe("importing an old case", () => {
     const user = userEvent.setup();
     show(<CaseImportsScreen />);
     expect(await screen.findByText("3 values to check")).toBeInTheDocument();
-    expect(screen.getByText(/This is a scan or a photo/)).toBeInTheDocument();
+    expect(screen.getByText(/No page with the patient's details was found in this scan/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove photo.pdf" }));
     await user.click(await screen.findByRole("button", { name: "Remove" }));
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith("/api/v1/case-imports/i2"));
