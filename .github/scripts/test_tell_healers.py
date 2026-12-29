@@ -108,7 +108,7 @@ class TellHealersTest(unittest.TestCase):
         """One run of the workflow. Without an app, a mailbox or a server, reaching for one fails the test."""
         event = Path(self.enterContext(tempfile.TemporaryDirectory()), "event.json")
         event.write_text(json.dumps({"inputs": {
-            "version": tag, "tell_healers": str(command == "tell").lower(), "dry_run": "false", "test_emails": "", **inputs}}))
+            "version": tag, "send_mail": str(command == "tell").lower(), "dry_run": "false", "test_emails": "", **inputs}}))
         out = io.StringIO()
         smtp = mock.Mock(side_effect=None if mailbox else AssertionError("mailed"), return_value=mailbox)
         with mock.patch.dict(os.environ, {**ENV, "GITHUB_EVENT_PATH": str(event), **(env or {})}), mock.patch.object(news, "github", github), \
@@ -135,28 +135,27 @@ class TellHealersTest(unittest.TestCase):
         for nothing in (pull("None"), pull("none."), pull(), "- a bullet elsewhere", "", None):
             self.assertEqual(news.notes_in(nothing), [])
 
-    def test_writes_the_notes_on_the_release_once(self):
-        github = GitHub({"v0.4.10": generated(286, 285, 284, 281, bots=(281,))},
-                        {"286": pull("Track your certification"), "285": pull("None"), "284": None, "281": "Bumps x"})
-        self.run_with(github, "notes", "")
-        body = github.body("v0.4.10")
-        self.assertTrue(body.startswith(
-            news.HEADING + "\n- Track your certification\n\n## What's Changed"))
-        self.assertEqual(news.notes_in(body), ["Track your certification"])
-        self.assertIn("already has", self.run_with(github, "notes", "v0.4.10"))
-        self.assertEqual(github.body("v0.4.10"), body)
+    def test_a_run_with_nothing_ticked_updates_the_popup_and_mails_nobody(self):
+        pulls = {"286": pull("Track your certification"), "285": pull("None"), "284": None, "281": "Bumps x"}
+        for unset in ({}, {"send_mail": "false"}, {"send_mail": None}, {"send_mail": ""}):
+            github, server = GitHub({"v0.4.10": generated(286, 285, 284, 281, bots=(281,))}, pulls), Server(*LIVE)
+            self.run_with(github, "popup", "", server=server, **unset)  # no app and no mailbox: neither is touched
+            self.assertEqual(server.file, {"version": "v0.4.10", "notes": ["Track your certification"]})
+            self.assertIn(news.SHOWN, github.body("v0.4.10"))
+            self.assertNotIn(news.TOLD, github.body("v0.4.10"))
 
-    def test_notes_reach_back_to_the_release_healers_were_last_told_about(self):
-        github = GitHub({"v0.4.11": generated(5), "v0.4.10": generated(4), "v0.4.9": pull("Edited") + generated(3),
+    def test_notes_reach_back_to_the_release_healers_were_last_mailed_about(self):
+        github = GitHub({"v0.4.11": generated(5), "v0.4.10": generated(4), "v0.4.9": pull("Edited") + generated(3) + news.SHOWN,
                          "v0.4.8": pull("Old") + news.TOLD, "v0.4.7": generated(1)},
                         {"4": pull("Four"), "5": pull("Not asked for")})
-        self.run_with(github, "notes", "v0.4.10")
-        self.assertEqual(news.notes_in(github.body("v0.4.10")), ["Four", "Edited"])
+        server = Server(*LIVE)
+        self.run_with(github, "tell", "v0.4.10", App(), mock.MagicMock(), server)
+        self.assertEqual(server.file["notes"], ["Four", "Edited"])
 
     def test_a_first_time_covers_that_release_only(self):
-        github = GitHub({"v0.4.10": generated(4), "v0.4.9": generated(3)}, {"4": pull("Four")})
-        self.run_with(github, "notes", "")
-        self.assertEqual(news.notes_in(github.body("v0.4.10")), ["Four"])
+        github, server = GitHub({"v0.4.10": generated(4), "v0.4.9": generated(3)}, {"4": pull("Four")}), Server(*LIVE)
+        self.run_with(github, "popup", "", server=server)
+        self.assertEqual(server.file["notes"], ["Four"])
 
     def test_a_deploy_shows_the_notes_and_mails_nobody(self):
         github = GitHub({"v0.4.11": pull("Not live"), "v0.4.10": generated(4, 3), "v0.4.9": pull("Edited") + generated(2),
@@ -268,27 +267,33 @@ class TellHealersTest(unittest.TestCase):
         self.run_with(github, "tell", "", server=Server(*LIVE))
 
     def test_a_dry_run_tries_everything_and_changes_nothing(self):
-        # Ticking "tell healers" as well makes no difference.
-        for command in ("notes", "tell"):
-            github, mailbox, server = GitHub({"v0.4.10": generated(4)}, {"4": pull("Four")}), mock.MagicMock(), Server(*LIVE)
-            printed = self.run_with(github, command, "", App(), mailbox, server, dry_run="true")
-            self.assertIn("- Four\n", printed)
-            self.assertIn("2 healers would be mailed", printed)
-            self.assertNotRegex(printed, r"@|Asha|Ravi|secret|example")
-            mailbox.login.assert_called_once()
-            mailbox.send_message.assert_not_called()
-            self.assertEqual([c[-1] for c in server.commands], [news.LIVE_IMAGES])
-            self.assertEqual(github.body("v0.4.10"), generated(4))
+        github, mailbox, server = GitHub({"v0.4.10": generated(4)}, {"4": pull("Four")}), mock.MagicMock(), Server(*LIVE)
+        printed = self.run_with(github, "tell", "", App(), mailbox, server, dry_run="true")
+        self.assertIn("- Four\n", printed)
+        self.assertIn("2 healers would be mailed", printed)
+        self.assertNotRegex(printed, r"@|Asha|Ravi|secret|example")
+        mailbox.login.assert_called_once()
+        mailbox.send_message.assert_not_called()
+        self.assertEqual([c[-1] for c in server.commands], [news.LIVE_IMAGES])
+        self.assertEqual(github.body("v0.4.10"), generated(4))
+
+    def test_a_dry_run_without_send_mail_tries_the_popup_only(self):
+        github, server = GitHub({"v0.4.10": generated(4)}, {"4": pull("Four")}), Server(*LIVE)
+        printed = self.run_with(github, "popup", "", server=server, dry_run="true")  # no app and no mailbox
+        self.assertIn("- Four\n", printed)
+        self.assertIn("No healer would be mailed", printed)
+        self.assertEqual([c[-1] for c in server.commands], [news.LIVE_IMAGES])
+        self.assertEqual(github.body("v0.4.10"), generated(4))
 
     def test_a_dry_run_lists_every_problem_at_once(self):
-        message = self.stopped(GitHub({"v0.4.10": pull("None")}), "notes", "", mailbox=mock.MagicMock(),
+        message = self.stopped(GitHub({"v0.4.10": pull("None")}), "tell", "", mailbox=mock.MagicMock(),
                                server=Server("ghcr.io/pranicdoc/cph-ui:v0.4.9"), env={"E2E_USERNAME": ""}, dry_run="true")
         self.assertEqual(len(message.splitlines()), 3)
         for problem in ("no notes for healers", "not live", "E2E_USERNAME"):
             self.assertIn(problem, message)
 
     def test_test_emails_go_to_those_addresses_only(self):
-        for command in ("notes", "tell"):
+        for command in ("popup", "tell"):
             github, mailbox = GitHub({"v0.4.10": pull("Three")}), mock.MagicMock()
             printed = self.run_with(github, command, "", mailbox=mailbox,  # no app and no server: neither is touched
                                     test_emails=" lee@example.org, two@example.org,,lee@example.org ")
@@ -308,7 +313,7 @@ class TellHealersTest(unittest.TestCase):
 
     def test_a_release_that_does_not_exist_names_the_latest(self):
         self.assertIn("no release v0.4.11. The latest is v0.4.10",
-                      self.stopped(GitHub({"v0.4.10": pull("Three")}), "notes", "v0.4.11"))
+                      self.stopped(GitHub({"v0.4.10": pull("Three")}), "popup", "v0.4.11"))
 
     def test_a_wrong_test_address_stops_the_run_unprinted(self):
         for wrong in (",", "lee@example", "lee@example.org two@example.org", "Lee <lee@example.org>"):
