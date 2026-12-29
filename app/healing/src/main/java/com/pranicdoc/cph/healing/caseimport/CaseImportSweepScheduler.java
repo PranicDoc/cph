@@ -18,7 +18,7 @@ public class CaseImportSweepScheduler {
     private final int maxAttempts;
 
     public CaseImportSweepScheduler(CaseImportService service,
-            @Value("${app.case-imports.sweep.read-timeout:10m}") Duration readTimeout,
+            @Value("${app.case-imports.sweep.read-timeout:30m}") Duration readTimeout,
             @Value("${app.case-imports.sweep.max-attempts:3}") int maxAttempts) {
         this.service = service;
         this.readTimeout = readTimeout;

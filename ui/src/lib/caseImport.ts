@@ -35,7 +35,7 @@ export interface CaseImportDetail {
 const FAILURES: Record<string, string> = {
   UNKNOWN_LAYOUT: "This isn't the app's healing data sheet, so it can't be read.",
   LOCKED: "This PDF needs a password. Save a copy without one and upload that.",
-  SCANNED: "This is a scan or a photo. Only sheets with typed text can be read for now.",
+  SCANNED: "No page with the patient's details was found in this scan. Scan the whole healing data sheet, flat and in good light, and upload it again.",
   SEVERAL_SHEETS: "There is more than one patient in this PDF. Upload one PDF for each patient.",
   UNREADABLE: "This PDF is damaged and can't be opened. Try saving it again.",
   NO_ANSWER: "Reading didn't finish. Please upload the PDF again.",

@@ -12,7 +12,8 @@ does not have it: grant it to the healers who may import. The super admin always
    `POST {PDF_WORKER_URL}/internal/v1/import-jobs` with `{importId, attempt, sourceKey, correlationId}`.
 2. pdfWorker answers on `POST /api/v1/internal/case-imports/{id}/result` (header `X-Internal-Key`) with the values
    it read, how sure it is of each, and where each one sits on its page. It stores a picture of every page at
-   `case-imports/{id}/page-N.jpg`. A sheet it can't read comes back `FAILED` with a reason.
+   `case-imports/{id}/page-N.jpg`; a scanned page is laid straight first, and two pages on one picture become two.
+   A sheet it can't read comes back `FAILED` with a reason.
 3. Check: `GET /api/v1/case-imports/{id}` and `PUT /api/v1/case-imports/{id}/values`. A value marked `UNSURE` has to
    be confirmed or corrected before the case can be saved.
 4. Save: `POST /api/v1/case-imports/{id}/confirm`. The patient, the case and its sessions are made in one
@@ -35,10 +36,17 @@ seconds.
 - `healing_case.created_at` is set to the first session's date, so an old case isn't taken for the latest one.
 - A phone number the healer already has a patient for answers 409 until they choose that patient or a new one.
 
+## Scanned and handwritten sheets
+
+- pdfWorker reads them itself, with open source models on its own machine; nothing is sent anywhere.
+- Chakra levels, scores, ticks and numbers that read clearly are sure. Names, dates and written text are always
+  `UNSURE`: a proposal for the healer to confirm, or empty when it can't be read.
+- `SCANNED` now means that no page with the patient's details was found in the scan.
+
 ## Failure and clean-up
 
 - pdfWorker down or busy: the row waits as `QUEUED`; `CaseImportSweepScheduler` sends it again, and again when no
-  answer came for 10 minutes. After 3 sends it is `FAILED` (`NO_ANSWER`).
+  answer came for 30 minutes (a long scan takes several). After 3 sends it is `FAILED` (`NO_ANSWER`).
 - An answer to an earlier send is ignored (`attempt`).
 - The files go once the case is saved or the import is removed, or 30 days after the upload. The values and the
   file name are cleared from the row when the case is saved. `case_import` has no audit-history table.
