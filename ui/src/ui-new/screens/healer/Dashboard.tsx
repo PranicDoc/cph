@@ -62,7 +62,7 @@ function usePeriodFromUrl() {
 
 const fullName = (c: { patientFirstName: string; patientLastName: string }) => `${c.patientFirstName} ${c.patientLastName}`.trim();
 
-/** The case to pick up next: the most recent open case, with the two after it as small tiles. */
+/** The case to pick up next: the most recent active case, with the two after it as small tiles. */
 function UpNext({ healerId }: { healerId: string }) {
   const navigate = useNavigate();
   const { data, isLoading } = useDashboardCases(healerId, "", 0);
@@ -81,8 +81,8 @@ function UpNext({ healerId }: { healerId: string }) {
           </Stack>
         ) : !first ? (
           <EmptyState
-            title="No open cases"
-            description="Register a patient to start their first case. It will show here so you can pick it up."
+            title="No active cases"
+            description="Register a patient, or start a draft case from Patients. It will show here once it's active."
             compact
             actions={<Button intent="primary" icon={<Plus />} onClick={() => navigate("/registration")}>New patient</Button>}
           />

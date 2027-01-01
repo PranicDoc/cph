@@ -23,7 +23,7 @@
     "credit_usage": "Credit usage"
   },
   "cases": {
-    "title": "Active & Draft Cases",
+    "title": "Active Cases",
     "search_placeholder": "Search patient...",
     "search_label": "Search cases by patient name",
     "col_patient": "Patient",
@@ -32,7 +32,7 @@
     "status_draft": "Draft",
     "status_active": "Active",
     "empty_search": "No cases match your search",
-    "empty": "No active or draft cases"
+    "empty": "No active cases"
   },
   "reports": {
     "title": "Pending Reports",
