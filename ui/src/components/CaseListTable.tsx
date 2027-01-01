@@ -19,7 +19,7 @@ interface Props {
 
 const columnHelper = createColumnHelper<DashboardCase>();
 
-/** Active and draft cases with a name search and paging; a row opens the case to continue it. */
+/** Active cases with a name search and paging; a row opens the case to continue it. */
 export function CaseListTable({ healerId }: Props) {
   const { t } = useTranslation("dashboard", { keyPrefix: "cases" });
   const locale = useDateLocale();

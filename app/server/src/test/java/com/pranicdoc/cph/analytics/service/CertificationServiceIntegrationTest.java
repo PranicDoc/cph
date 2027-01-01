@@ -124,6 +124,19 @@ class CertificationServiceIntegrationTest {
     }
 
     @Test
+    void aContinuedCaseCountsLikeAClosedOneUntilItIsOpenAgain() {
+        caseWithPages(CaseStatus.CLOSED, "12", null, null, MARCH);
+        caseWithPages(CaseStatus.CONTINUED, "12", null, null, MARCH.plusDays(1));
+        caseWithPages(CaseStatus.CONTINUED, "12", null, null, MARCH.minusDays(1));
+        caseWithPages(CaseStatus.ACTIVE, "12", null, null, MARCH); // continued, then given another session
+
+        assertThat(service.setTarget(healer, acph(MARCH)).progress())
+                .containsExactly(new TypeProgress("BASIC", 2, 1));
+        assertThat(service.closedCases(healer, "BASIC", PageRequest.of(0, 10)).content())
+                .extracting(CertificationCase::closureDate).containsExactly(MARCH.plusDays(1), MARCH);
+    }
+
+    @Test
     void aTargetOfNoCasesIsRefused() {
         assertThatThrownBy(() -> service.setTarget(healer, new CertificationTarget(CertificationLevel.CPP, 0, 0, 0, null)))
                 .isInstanceOf(IllegalArgumentException.class);

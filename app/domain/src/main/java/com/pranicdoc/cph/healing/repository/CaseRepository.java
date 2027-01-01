@@ -273,18 +273,18 @@ public interface CaseRepository extends JpaRepository<HealingCase, UUID> {
         LEFT JOIN healing_details hd ON hd.healing_case_id = hc.id
         LEFT JOIN case_closure cc ON cc.healing_case_id = hc.id
         WHERE hc.healer_id = CAST(:healerId AS uuid)
-          AND hc.status = 'CLOSED'
+          AND hc.status IN ('CLOSED', 'CONTINUED')
           AND (cc.closure_date IS NULL OR cc.closure_date >= :from)
           AND hc.is_deleted = false
           AND p.is_deleted  = false
           AND\s""" + CERTIFICATION_TYPE + " = :type ";
 
-    /** Closed (since {@code from}) and still open cases per certification type. */
+    /** Closed or continued (since {@code from}) and still open cases per certification type. */
     @Query(nativeQuery = true, value = "SELECT t.case_type AS caseType, SUM(t.closed) AS closed, SUM(t.open_case) AS inProgress FROM (SELECT "
             + CERTIFICATION_TYPE + """
                AS case_type,
-               CASE WHEN hc.status = 'CLOSED' AND (cc.closure_date IS NULL OR cc.closure_date >= :from) THEN 1 ELSE 0 END AS closed,
-               CASE WHEN hc.status IN ('ACTIVE', 'CONTINUED') THEN 1 ELSE 0 END AS open_case
+               CASE WHEN hc.status IN ('CLOSED', 'CONTINUED') AND (cc.closure_date IS NULL OR cc.closure_date >= :from) THEN 1 ELSE 0 END AS closed,
+               CASE WHEN hc.status = 'ACTIVE' THEN 1 ELSE 0 END AS open_case
         FROM healing_case hc
         JOIN patient p ON p.id = hc.patient_id
         LEFT JOIN case_closure cc ON cc.healing_case_id = hc.id

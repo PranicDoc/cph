@@ -5,6 +5,7 @@ import com.pranicdoc.cph.analytics.dto.DashboardPendingReport;
 import com.pranicdoc.cph.analytics.dto.DashboardUpcomingSession;
 import com.pranicdoc.cph.analytics.service.impl.DashboardServiceImpl;
 import com.pranicdoc.cph.common.dto.ApiResponse;
+import com.pranicdoc.cph.common.enums.CaseStatus;
 import com.pranicdoc.cph.healing.service.PdfJobService;
 import com.pranicdoc.cph.healing.service.impl.CaseService;
 import com.pranicdoc.cph.healing.service.impl.SessionService;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -77,6 +79,15 @@ class DashboardServiceImplWorkQueueTest {
 
         assertTrue(result.success());
         assertThat(result.data()).isEmpty();
+    }
+
+    // --- getCases ---
+
+    @Test
+    void getCases_asksForActiveCasesOnly() {
+        dashboardServiceImpl.getCases(HEALER_ID, "", PageRequest.of(0, 10));
+
+        verify(caseService).getDashboardCases(HEALER_ID, List.of(CaseStatus.ACTIVE), "", PageRequest.of(0, 10));
     }
 
     // --- getPendingReports ---

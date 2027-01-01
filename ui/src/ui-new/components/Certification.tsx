@@ -63,7 +63,7 @@ function TargetSheet({ target, open, onClose, closeLabel }: { target: Certificat
       open={open}
       onOpenChange={(next) => !next && onClose()}
       title="Which certification are you working towards?"
-      description="We count your closed cases towards it. You can change this in Profile."
+      description="We count your closed and continued cases towards it. You can change this in Profile."
       footer={
         <>
           <Button intent="ghost" onClick={onClose}>{closeLabel}</Button>
@@ -145,7 +145,7 @@ function CountedCases({ type, label }: { type: string; label: string }) {
   if (isLoading) return <Skeleton className="h-14 w-full rounded-xl" />;
   if (isError) return <Text size="sm" tone="danger">The cases didn't load. Close this and try again.</Text>;
   const cases = data?.content ?? [];
-  if (cases.length === 0) return <Text size="sm" tone="muted">No closed cases yet.</Text>;
+  if (cases.length === 0) return <Text size="sm" tone="muted">No closed or continued cases yet.</Text>;
   return (
     <div className="rounded-xl bg-[var(--hl-field)]">
       <List label={label}>

@@ -1045,7 +1045,7 @@ public class CaseService {
                 .toList();
     }
 
-    /** Active and draft cases for the dashboard list, newest activity first; {@code q} matches the patient name. */
+    /** Cases in these statuses for the dashboard list, newest activity first; {@code q} matches the patient name. */
     @Transactional(readOnly = true)
     public PageResponse<DashboardCase> getDashboardCases(UUID healerId, Collection<CaseStatus> statuses, String q, Pageable pageable) {
         List<String> names = statuses.stream().map(Enum::name).toList();
