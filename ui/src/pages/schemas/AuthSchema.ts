@@ -44,10 +44,10 @@ export const acceptInviteSchema: FormSchema = [
         label: "Password",
         type: "password",
         required: true,
-        placeholder: "Min. 6 characters",
+        placeholder: "Min. 8 characters",
         validate: (value) =>
-          value && value.length < 6
-            ? "Password must be at least 6 characters"
+          value && value.length < 8
+            ? "Password must be at least 8 characters"
             : undefined,
       },
       {
