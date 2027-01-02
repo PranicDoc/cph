@@ -6,7 +6,7 @@ import { bindText, required } from "../shared/bindField";
 import { StatusScreen } from "../shared/StatusScreen";
 import { useAcceptInvite } from "./useAccountRequests";
 
-const MIN_LENGTH = 6;
+const MIN_LENGTH = 8;
 const nameRule = required("Enter your full name");
 const passwordRule = ({ value }: { value: string }) =>
   !value ? "Choose a password" : value.length < MIN_LENGTH ? `Use at least ${MIN_LENGTH} characters` : undefined;

@@ -79,9 +79,9 @@ describe("revamped account screens", () => {
     post.mockResolvedValue({ data: { token: "x" } });
     at("/accept-invite?token=inv", <AcceptInviteScreen />);
     await userEvent.type(screen.getByLabelText(/Full name/), "Asha Rao");
-    await userEvent.type(screen.getByLabelText(/^Password/), "secret1");
+    await userEvent.type(screen.getByLabelText(/^Password/), "secret12");
     await userEvent.click(screen.getByRole("button", { name: "Activate account" }));
-    expect(post).toHaveBeenCalledWith("/api/v1/auth/accept-invite", { fullName: "Asha Rao", password: "secret1", phone: "" }, { params: { token: "inv" } });
+    expect(post).toHaveBeenCalledWith("/api/v1/auth/accept-invite", { fullName: "Asha Rao", password: "secret12", phone: "" }, { params: { token: "inv" } });
     expect(login).toHaveBeenCalledWith({ token: "x" });
   });
 
@@ -89,7 +89,7 @@ describe("revamped account screens", () => {
     post.mockRejectedValue({ isAxiosError: true, response: { status: 401 } });
     at("/accept-invite?token=inv", <AcceptInviteScreen />);
     await userEvent.type(screen.getByLabelText(/Full name/), "Asha Rao");
-    await userEvent.type(screen.getByLabelText(/^Password/), "secret1");
+    await userEvent.type(screen.getByLabelText(/^Password/), "secret12");
     await userEvent.click(screen.getByRole("button", { name: "Activate account" }));
     expect(await screen.findByRole("heading", { name: "This invite link no longer works" })).toBeInTheDocument();
   });
