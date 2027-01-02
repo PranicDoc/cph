@@ -303,6 +303,7 @@ public class ReviewSubmissionService {
 
     /** Presigned URL of one revision file; the masked copy wins when one exists. */
     @Transactional(readOnly = true)
+    @Auditable(action = "VIEW_REVIEW_FILE")
     public PreSignedUrlResponse getFileUrl(UUID submissionId, int revisionNo) {
         ReviewSubmission s = ownSubmission(submissionId);
         ReviewRevision revision = revisions.findBySubmissionIdAndRevisionNo(s.getId(), revisionNo)

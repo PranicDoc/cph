@@ -3,6 +3,7 @@ package com.pranicdoc.cph.common.audit;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
 import com.pranicdoc.cph.common.tracing.RequestContext;
+import com.pranicdoc.cph.common.util.ClientIp;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -74,7 +75,7 @@ public class AuditAspect {
             auditLog.setPerformedAt(Instant.now());
             auditLog.setRequestId(RequestContext.requestId());
             auditLog.setCorrelationId(RequestContext.correlationId());
-            auditLog.setIpAddress(httpServletRequest.getRemoteAddr());
+            auditLog.setIpAddress(ClientIp.of(httpServletRequest));
             auditLog.setEntityType(joinPoint.getTarget().getClass().getSimpleName());
             auditLog.setStatus(status);
             auditLog.setMessage(resolveMessage(status, failure));

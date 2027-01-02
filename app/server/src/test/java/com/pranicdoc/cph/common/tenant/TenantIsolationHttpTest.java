@@ -2,6 +2,9 @@ package com.pranicdoc.cph.common.tenant;
 
 import com.pranicdoc.cph.auth.model.Healer;
 import com.pranicdoc.cph.auth.repository.HealerRepository;
+import com.pranicdoc.cph.common.audit.AuditLog;
+import com.pranicdoc.cph.common.audit.AuditLogRepository;
+import com.pranicdoc.cph.common.audit.AuditLogWriter;
 import com.pranicdoc.cph.common.enums.CaseStatus;
 import com.pranicdoc.cph.common.enums.Role;
 import com.pranicdoc.cph.common.http.StorageObjectReader;
@@ -35,6 +38,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -69,6 +73,8 @@ class TenantIsolationHttpTest {
     @Autowired private SessionRepository sessions;
     @Autowired private PdfJobRepository pdfJobs;
     @Autowired private RegistrationLinkRepository registrationLinks;
+    @Autowired private AuditLogWriter auditLogWriter;
+    @Autowired private AuditLogRepository auditLog;
 
     private UUID owner;
     private UUID stranger;
@@ -200,6 +206,24 @@ class TenantIsolationHttpTest {
         }
         assertThat(refused).isEmpty();
         assertThat(get(healerLogin(owner), "/api/v1/patients/search?query=" + surname).body()).contains(surname);
+    }
+
+    @Test
+    void openingAPatientOrACase_isRecordedWithWhoAndFromWhere() throws Exception {
+        for (String url : List.of("/api/v1/patients/" + patientId, "/api/v1/cases/" + caseId)) {
+            mockMvc.perform(MockMvcRequestBuilders.get(url).cookie(healerLogin(owner))
+                    .header("X-Forwarded-For", "1.1.1.1, 203.0.113.7")).andReturn();
+        }
+
+        assertThat(auditLogWriter.awaitIdle(Duration.ofSeconds(10))).isTrue();
+        assertThat(auditLog.findAll())
+                .filteredOn(row -> patientId.equals(row.getEntityId()) || caseId.equals(row.getEntityId()))
+                .filteredOn(row -> row.getAction().startsWith("VIEW_"))
+                .allSatisfy(row -> {
+                    assertThat(row.getHealerId()).isEqualTo(owner);
+                    assertThat(row.getIpAddress()).isEqualTo("203.0.113.7");
+                })
+                .extracting(AuditLog::getAction).containsExactlyInAnyOrder("VIEW_PATIENT", "VIEW_CASE");
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.pranicdoc.cph.common.ratelimit;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pranicdoc.cph.common.exception.RateLimitExceededException;
+import com.pranicdoc.cph.common.util.ClientIp;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.distributed.proxy.ProxyManager;
@@ -150,7 +151,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         HttpServletRequest requestForChain = request;
 
         try {
-            String clientIp = resolveClientIp(request);
+            String clientIp = ClientIp.of(request);
 
             CachedBodyRequestWrapper cachedBody = new CachedBodyRequestWrapper(request);
             requestForChain = cachedBody;
@@ -181,21 +182,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 .addLimit(Bandwidth.builder().capacity(rule.limit()).refillIntervally(rule.limit(), rule.window()).build())
                 .build();
         return rateLimitProxyManager.getProxy(keyBytes, configSupplier).tryConsume(1);
-    }
-
-    /**
-     * Resolves the trusted client IP. See class javadoc's "Client IP resolution" section.
-     */
-    private String resolveClientIp(HttpServletRequest request) {
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (StringUtils.isNotBlank(forwardedFor)) {
-            String[] hops = forwardedFor.split(",");
-            String lastHop = hops[hops.length - 1].trim();
-            if (StringUtils.isNotBlank(lastHop)) {
-                return lastHop;
-            }
-        }
-        return request.getRemoteAddr();
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.pranicdoc.cph.patient.controller;
 
+import com.pranicdoc.cph.common.audit.Auditable;
 import com.pranicdoc.cph.common.dto.PageResponse;
 import com.pranicdoc.cph.common.enums.CaseStatus;
 import com.pranicdoc.cph.patient.dto.*;
@@ -54,6 +55,7 @@ public class PatientController {
 
     @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','READ')")
     @GetMapping("/{id}")
+    @Auditable(action = "VIEW_PATIENT")
     public ResponseEntity<PatientResponse> getById(@PathVariable UUID id) {
         return ResponseEntity.ok(patientService.getById(id));
     }
@@ -99,6 +101,7 @@ public class PatientController {
 
     @PreAuthorize("@rbacAuthz.hasPermission('PATIENT','READ')")
     @GetMapping("/{id}/medical-history")
+    @Auditable(action = "VIEW_MEDICAL_HISTORY")
     public ResponseEntity<MedicalHistoryResponse> getMedicalHistory(@PathVariable UUID id) {
         return ResponseEntity.ok(patientService.getMedicalHistory(id));
     }
