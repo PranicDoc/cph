@@ -24,10 +24,9 @@ public final class EraseCoverage {
 
     /** Tables that lead back to a healer, patient, case or session and are deliberately left alone, with why (some hold ids without a foreign key). */
     public static final Map<String, String> KEPT = Map.of(
-            "consent", "legal evidence of what the patient agreed to; kept on purpose",
-            "audit_log", "legal evidence of who did what; kept on purpose",
-            "reading_session", "evidence of which consent text the patient read; kept with the consent records",
-            "notification_outbox", "delivery log of sent messages; never erased (known gap: holds a phone number)",
+            "declaration", "the patient's signed consent; kept on purpose as proof",
+            "consent", "evidence of the policies a healer accepted; kept on purpose",
+            "reading_session", "evidence of which policy text a healer read; kept with the consent records",
             "prana_color_catalog_properties", "child of a shared catalog colour, which is handed to another super admin, not erased",
             "protocol_chakra_color", "child of a shared protocol, which is handed to another super admin, not erased");
 

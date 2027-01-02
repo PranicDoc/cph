@@ -33,7 +33,7 @@ export function EraseHealerSheet({ onClose }: { onClose: () => void }) {
         onClose={() => setConfirming(false)}
         name={healer.fullName}
         email={healer.email}
-        warning="Their patients, the patients' cases and PDFs, and their credit account are erased for good. Master data they added stays, handed to another super admin."
+        warning="Their patients, the patients' cases and PDFs, and their credit account are erased for good. The patients' signed consents stay as proof. Master data they added stays, handed to another super admin."
         onErase={async (confirmation) => {
           const result = await erase.mutateAsync({ healerId: healer.id, confirmation });
           queryClient.invalidateQueries({ queryKey: ["admin-accounts"] });

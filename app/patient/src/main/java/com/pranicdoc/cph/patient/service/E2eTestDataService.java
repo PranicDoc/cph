@@ -65,6 +65,7 @@ public class E2eTestDataService {
         Optional<ErasableRow> found = find(patientIdOrCode).filter(this::isTestPatient);
         found.ifPresent(row -> {
             UUID id = UUID.fromString(row.getId());
+            purger.eraseConsents(id);
             purger.purgePatient(id);
             log.info("Erased E2E test patient {}", id);
         });

@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @ActiveProfiles("test")
 @Import({PatientTrashService.class, RecordPurger.class, TransactionService.class,
+        com.pranicdoc.cph.common.encryption.EncryptedStringConverter.class,
         PatientTrashServiceIntegrationTest.SameThreadExecutor.class})
 class PatientTrashServiceIntegrationTest {
 

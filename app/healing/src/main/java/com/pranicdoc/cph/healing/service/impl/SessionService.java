@@ -85,7 +85,7 @@ public class SessionService {
         return toResponse(saved);
     }
 
-    @Auditable(action = "CREATE_SESSION")
+    @Auditable(action = "CREATE_SESSION", auditPayload = false)
     @Transactional
     public SessionResponse create(CreateSessionRequest sessionRequest) {
         return create(sessionRequest, null);
@@ -99,7 +99,7 @@ public class SessionService {
      * The case is loaded with a row lock first (same query, no extra round trip), so a
      * concurrent retry waits for the original to commit and then finds it by key.
      */
-    @Auditable(action = "CREATE_SESSION")
+    @Auditable(action = "CREATE_SESSION", auditPayload = false)
     @Transactional
     public SessionResponse create(CreateSessionRequest sessionRequest, UUID idempotencyKey) {
         HealingCase healingCase = caseService.findAndLockOrThrow(sessionRequest.caseId());

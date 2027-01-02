@@ -1,5 +1,7 @@
 package com.pranicdoc.cph.patient.service;
 
+import com.pranicdoc.cph.common.audit.AuditLogRepository;
+import com.pranicdoc.cph.common.encryption.EncryptedStringConverter;
 import com.pranicdoc.cph.common.util.TransactionService;
 import com.pranicdoc.cph.healing.model.CaseImport;
 import com.pranicdoc.cph.healing.repository.CaseClosureRepository;
@@ -22,6 +24,7 @@ import com.pranicdoc.cph.healing.repository.SessionRepository;
 import com.pranicdoc.cph.healing.repository.SymptomFeedbackRepository;
 import com.pranicdoc.cph.healing.repository.TreatmentStepRepository;
 import com.pranicdoc.cph.notification.repository.FeedbackLinkRepository;
+import com.pranicdoc.cph.notification.repository.OutboxRepository;
 import com.pranicdoc.cph.patient.repository.PatientMedicalHistoryRepository;
 import com.pranicdoc.cph.patient.repository.PatientRepository;
 import com.pranicdoc.cph.review.repository.ReviewCommentRepository;
@@ -38,18 +41,19 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executor;
+import java.util.regex.Pattern;
 
 /**
  * Erases a patient's records for good: the patient, medical history, every case with its sessions,
  * scans, protocol, feedback, closure, PDF job and case-review rows (submissions, revisions, comments),
- * and the audit-history copies of those rows.
+ * the audit-history copies of those rows, the action log's entries about them and the messages sent for them.
  *
  * <p>The tables are listed here (child to parent) rather than discovered, so a new table that holds
  * patient data is never erased by accident; add it here and to {@link EraseCoverage} when one is created
- * ({@code EraseCoverageGuardTest} fails the build until you do). Consent records and the audit log are
- * kept on purpose (legal evidence).
+ * ({@code EraseCoverageGuardTest} fails the build until you do). The patient's signed declaration is kept on
+ * purpose, as proof of consent.
  *
- * <p>The PDFs those rows point at in object storage (the job PDFs and the review copies) are deleted
+ * <p>The PDFs those rows point at in object storage (the job PDFs, the review copies and the uploaded lab files) are deleted
  * once the surrounding transaction has committed, on a background executor so the erase never waits for
  * storage, best effort: a storage failure (or a rejected task) is logged and never affects the erase, and
  * nothing is deleted if the erase rolls back.
@@ -64,10 +68,12 @@ public class RecordPurger {
      */
     public static final List<String> PURGED_TABLES = List.of(
             "patient", "patient_medical_history", "healing_case", "case_closure", "case_medical_snapshot",
-            "case_medication", "case_chief_complaint", "case_symptom", "declaration", "feedback_link", "healer_protocol_understanding",
+            "case_medication", "case_chief_complaint", "case_symptom", "feedback_link", "healer_protocol_understanding",
             "healing_details", "treatment_step", "treatment_step_targets", "healing_session", "chakra_scan",
             "chakra_reading", "protocol_entry", "protocol_color", "qualitative_feedback", "symptom_feedback",
-            "pdf_job", "review_submission", "review_revision", "review_comment");
+            "pdf_job", "review_submission", "review_revision", "review_comment", "audit_log", "notification_outbox");
+
+    private static final Pattern LAB_FILE = Pattern.compile("lab-findings/[^\"]+");
 
     private final PatientRepository patients;
     private final PatientMedicalHistoryRepository medicalHistories;
@@ -94,6 +100,9 @@ public class RecordPurger {
     private final ReviewRevisionRepository revisions;
     private final ReviewCommentRepository comments;
     private final CaseImportRepository caseImports;
+    private final OutboxRepository messages;
+    private final AuditLogRepository auditLog;
+    private final EncryptedStringConverter encryption;
     private final StorageService storage;
     private final Executor executor;
     private final TransactionService transactions;
@@ -111,7 +120,8 @@ public class RecordPurger {
                         QualitativeFeedbackRepository qualitativeFeedback, SymptomFeedbackRepository symptomFeedback,
                         PdfJobRepository pdfJobs, ReviewSubmissionRepository submissions,
                         ReviewRevisionRepository revisions, ReviewCommentRepository comments,
-                        CaseImportRepository caseImports,
+                        CaseImportRepository caseImports, OutboxRepository messages,
+                        AuditLogRepository auditLog, EncryptedStringConverter encryption,
                         StorageService storage, @Qualifier("fileCleanupExecutor") Executor executor,
                         TransactionService transactions) {
         this.patients = patients;
@@ -139,12 +149,15 @@ public class RecordPurger {
         this.revisions = revisions;
         this.comments = comments;
         this.caseImports = caseImports;
+        this.messages = messages;
+        this.auditLog = auditLog;
+        this.encryption = encryption;
         this.storage = storage;
         this.executor = executor;
         this.transactions = transactions;
     }
 
-    /** Erases one patient and everything of theirs. Runs in the caller's transaction, or its own. */
+    /** Erases one patient and everything of theirs but the signed consent. Runs in the caller's transaction, or its own. */
     @Transactional
     public void purgePatient(UUID patientId) {
         List<UUID> caseIds = cases.findIdsByPatientId(patientId);
@@ -152,10 +165,15 @@ public class RecordPurger {
         List<String> files = new ArrayList<>();
         if (!caseIds.isEmpty()) {
             files.addAll(pdfJobs.findFileUrlsByCaseIds(caseIds));
+            files.addAll(labFilesOf(caseIds));
         }
         files.addAll(reviewFilesOf(submissionIds));
 
         List<UUID> patient = List.of(patientId);
+        auditLog.eraseByEntityIds(patient);
+        if (!files.isEmpty()) {
+            auditLog.eraseByPayloads(files.stream().map(file -> '"' + file + '"').toList());
+        }
         medicalHistories.eraseAuditByPatientIds(patient);
         medicalHistories.eraseByPatientIds(patient);
         purgeCases(caseIds, submissionIds);
@@ -185,6 +203,16 @@ public class RecordPurger {
         deleteStoredFilesAfterCommit(imports.stream().flatMap(row -> row.storedKeys().stream()).toList());
     }
 
+    /** The signed consents {@link #purgePatient} keeps: only for the end-to-end tests' patients, before that call. */
+    @Transactional
+    public void eraseConsents(UUID patientId) {
+        List<UUID> caseIds = cases.findIdsByPatientId(patientId);
+        if (!caseIds.isEmpty()) {
+            declarations.eraseAuditByCaseIds(caseIds);
+            declarations.eraseByCaseIds(caseIds);
+        }
+    }
+
     /** Case ids of a patient (also the soft-deleted ones), for callers that need to clean up files. */
     public List<UUID> caseIdsOf(UUID patientId) {
         return cases.findIdsByPatientId(patientId);
@@ -210,13 +238,13 @@ public class RecordPurger {
             caseSymptoms.eraseAuditByIds(symptomIds);
             caseSymptoms.eraseByIds(symptomIds);
         }
-        declarations.eraseAuditByCaseIds(caseIds);
-        declarations.eraseByCaseIds(caseIds);
+        caseIds.forEach(caseId -> messages.eraseByCaseId(caseId.toString()));
         feedbackLinks.eraseByCaseIds(caseIds);
         understandings.eraseAuditByCaseIds(caseIds);
         understandings.eraseByCaseIds(caseIds);
         purgeHealingDetails(healingDetails.findIdsByCaseIds(caseIds));
         purgeSessions(sessions.findIdsByCaseIds(caseIds));
+        auditLog.eraseByEntityIds(caseIds);
         pdfJobs.eraseAuditByCaseIds(caseIds);
         pdfJobs.eraseByCaseIds(caseIds);
         purgeSubmissions(submissionIds);
@@ -261,6 +289,7 @@ public class RecordPurger {
         qualitativeFeedback.eraseBySessionIds(sessionIds);
         symptomFeedback.eraseAuditBySessionIds(sessionIds);
         symptomFeedback.eraseBySessionIds(sessionIds);
+        auditLog.eraseByEntityIds(sessionIds);
         sessions.eraseAuditByIds(sessionIds);
         sessions.eraseByIds(sessionIds);
     }
@@ -281,8 +310,21 @@ public class RecordPurger {
             revisions.eraseAuditByIds(revisionIds);
             revisions.eraseByIds(revisionIds);
         }
+        auditLog.eraseByEntityIds(submissionIds);
         submissions.eraseAuditByIds(submissionIds);
         submissions.eraseByIds(submissionIds);
+    }
+
+    private List<String> labFilesOf(List<UUID> caseIds) {
+        List<String> files = new ArrayList<>();
+        for (String stored : cases.findStoredLabFindingsByIds(caseIds)) {
+            try {
+                LAB_FILE.matcher(encryption.convertToEntityAttribute(stored)).results().forEach(m -> files.add(m.group()));
+            } catch (RuntimeException e) {
+                log.warn("Could not read the lab file list of cases {}; remove their files by hand", caseIds);
+            }
+        }
+        return files;
     }
 
     private List<String> reviewFilesOf(List<UUID> submissionIds) {

@@ -12,6 +12,8 @@ import java.time.Instant;
 /**
  * Declaration (consent) — gates access to patient data for the case.
  * Must be signed before any session data can be accessed.
+ * The one record an erase keeps, as proof of what the patient agreed to: it then outlives its case, so the
+ * database has no foreign key here.
  */
 @Entity
 @Table(name = "declaration")
@@ -25,7 +27,8 @@ import java.time.Instant;
 public class Declaration extends BaseEntity {
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "healing_case_id", nullable = false, unique = true)
+    @JoinColumn(name = "healing_case_id", nullable = false, unique = true,
+            foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
     private HealingCase healingCase;
 
     @Column(name = "patient_consent", nullable = false)

@@ -787,7 +787,7 @@ export default function Patients() {
               <span>
                 You cannot undo this yourself. If it was a mistake, contact HealingARK support within 45 days
                 with the patient ID above and we can restore it. After 45 days the patient and their cases are
-                erased permanently.
+                erased permanently, and only the signed consent is kept.
               </span>
             </span>
           )

@@ -330,6 +330,12 @@ public interface CaseRepository extends JpaRepository<HealingCase, UUID> {
     @Query(value = "SELECT CAST(id AS VARCHAR(36)) FROM healing_case WHERE patient_id = :patientId", nativeQuery = true)
     List<UUID> findIdsByPatientId(@Param("patientId") UUID patientId);
 
+    /** The stored (encrypted) lab file lists, with the history copies: those still name files an edit took off. */
+    @Query(value = "SELECT CAST(lab_findings AS VARCHAR) FROM healing_case WHERE id IN (:ids) AND lab_findings IS NOT NULL"
+            + " UNION SELECT CAST(lab_findings AS VARCHAR) FROM healing_case_aud WHERE id IN (:ids) AND lab_findings IS NOT NULL",
+            nativeQuery = true)
+    List<String> findStoredLabFindingsByIds(@Param("ids") Collection<UUID> ids);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "DELETE FROM healing_case_aud WHERE id IN (:ids)", nativeQuery = true)
     int eraseAuditByIds(@Param("ids") Collection<UUID> ids);
