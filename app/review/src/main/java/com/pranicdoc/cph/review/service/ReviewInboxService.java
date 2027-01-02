@@ -177,6 +177,7 @@ public class ReviewInboxService {
 
     /** Presigned URL of one revision; the masked copy wins when one exists. */
     @Transactional(readOnly = true)
+    @Auditable(action = "VIEW_REVIEW_FILE")
     public PreSignedUrlResponse getFileUrl(UUID submissionId, int revisionNo) {
         ReviewSubmission s = assignedSubmission(submissionId);
         ReviewRevision revision = revisions.findBySubmissionIdAndRevisionNo(s.getId(), revisionNo)

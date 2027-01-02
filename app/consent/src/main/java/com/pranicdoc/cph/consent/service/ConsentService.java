@@ -4,6 +4,7 @@ import com.pranicdoc.cph.auth.repository.HealerRepository;
 import com.pranicdoc.cph.common.audit.Auditable;
 import com.pranicdoc.cph.common.exception.ResourceNotFoundException;
 import com.pranicdoc.cph.common.security.SecurityContextUtil;
+import com.pranicdoc.cph.common.util.ClientIp;
 import com.pranicdoc.cph.consent.dto.ConsentAcceptRequest;
 import com.pranicdoc.cph.consent.dto.ConsentResponse;
 import com.pranicdoc.cph.consent.dto.PolicyVersionResponse;
@@ -64,7 +65,7 @@ public class ConsentService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "PolicyVersion", request.consentType() + " v" + request.policyVersion()));
 
-        String ipAddress = resolveClientIp(httpRequest);
+        String ipAddress = ClientIp.of(httpRequest);
         String userAgent = httpRequest.getHeader("User-Agent");
         String language = httpRequest.getHeader("Accept-Language");
 
@@ -225,19 +226,6 @@ public class ConsentService {
         }
 
         return outstanding;
-    }
-
-    /** Reuses RateLimitFilter's trusted-proxy-aware last-hop resolution. */
-    private String resolveClientIp(HttpServletRequest request) {
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (StringUtils.isNotBlank(forwardedFor)) {
-            String[] hops = forwardedFor.split(",");
-            String lastHop = hops[hops.length - 1].trim();
-            if (StringUtils.isNotBlank(lastHop)) {
-                return lastHop;
-            }
-        }
-        return request.getRemoteAddr();
     }
 
     private ConsentResponse toResponse(Consent c) {

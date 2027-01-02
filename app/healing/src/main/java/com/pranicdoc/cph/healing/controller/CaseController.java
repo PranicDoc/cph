@@ -1,5 +1,6 @@
 package com.pranicdoc.cph.healing.controller;
 
+import com.pranicdoc.cph.common.audit.Auditable;
 import com.pranicdoc.cph.common.dto.ApiResponse;
 import com.pranicdoc.cph.common.dto.PageResponse;
 import com.pranicdoc.cph.healing.dto.*;
@@ -58,6 +59,7 @@ public class CaseController {
      */
     @PreAuthorize("@rbacAuthz.hasPermission('CASE','READ')")
     @GetMapping("/{id}")
+    @Auditable(action = "VIEW_CASE")
     public ResponseEntity<CaseResponse> getById(@PathVariable UUID id) {
         return ResponseEntity.ok(caseService.getById(id));
     }
@@ -78,12 +80,14 @@ public class CaseController {
      * to another case gets 403 (42-15 / CR-01).
      */
     @GetMapping("/self-service")
+    @Auditable(action = "VIEW_CASE_AS_PATIENT") // the session carries the healer's id, so the name tells them apart
     public ResponseEntity<CaseResponse> getByIdSelfService(@RequestParam UUID caseId) {
         return ResponseEntity.ok(caseService.getByIdForSelfService(caseId));
     }
 
     @PreAuthorize("@rbacAuthz.hasPermission('CASE','READ')")
     @GetMapping("/patient/{patientId}")
+    @Auditable(action = "VIEW_PATIENT_CASES")
     public ResponseEntity<PageResponse<CaseResponse>> getByPatientId(
             @PathVariable UUID patientId,
             @PageableDefault(size = 10) Pageable pageable) {
@@ -266,6 +270,7 @@ public class CaseController {
     // CASE:READ — summarises the case, not the PDF jobs.
     @PreAuthorize("@rbacAuthz.hasPermission('CASE','READ')")
     @GetMapping("/{healingCaseId}/summary")
+    @Auditable(action = "VIEW_CASE_SUMMARY")
     public ResponseEntity<ApiResponse<CaseSummaryResponse>> getCaseSummary(
             @PathVariable UUID healingCaseId) {
         return ResponseEntity.ok(
