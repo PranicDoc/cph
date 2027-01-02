@@ -101,6 +101,7 @@ class RecordPurgerFullPlanIntegrationTest {
         for (UUID about : List.of(patient, caseId, session, submission)) {
             seed("audit_log", "entity_id", about);
         }
+        insertGeneric("audit_log", Map.of("id", UUID.randomUUID(), "payload", "\"pdf/a.pdf\"")); // a download
         UUID message = UUID.randomUUID();
         insertGeneric("notification_outbox", Map.of("id", message,
                 "payload", "Rate your healing: https://f.example/?token=t&caseId=" + caseId + "&final=false"));

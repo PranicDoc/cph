@@ -16,4 +16,9 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "DELETE FROM audit_log WHERE entity_id IN (:ids)", nativeQuery = true)
     int eraseByEntityIds(@Param("ids") Collection<UUID> ids);
+
+    /** Every download entry of these stored files: it names the file (as JSON text), not the case. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "DELETE FROM audit_log WHERE payload IN (:payloads)", nativeQuery = true)
+    int eraseByPayloads(@Param("payloads") Collection<String> payloads);
 }

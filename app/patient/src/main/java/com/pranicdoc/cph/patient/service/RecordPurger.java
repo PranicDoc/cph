@@ -171,6 +171,9 @@ public class RecordPurger {
 
         List<UUID> patient = List.of(patientId);
         auditLog.eraseByEntityIds(patient);
+        if (!files.isEmpty()) {
+            auditLog.eraseByPayloads(files.stream().map(file -> '"' + file + '"').toList());
+        }
         medicalHistories.eraseAuditByPatientIds(patient);
         medicalHistories.eraseByPatientIds(patient);
         purgeCases(caseIds, submissionIds);
