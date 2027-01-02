@@ -7,12 +7,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.http.HttpInputMessage;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.BindException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -88,6 +92,21 @@ class RequestFailureAuditResolverTest {
         assertEquals("IllegalStateException: boom", saved.getMessage());
         assertNull(saved.getPayload(), "body may hold patient data and is not captured");
         assertFalse(saved.getPerformedAt().isBefore(before));
+    }
+
+    @Test
+    void aRefusedForm_namesTheFieldsButNotWhatWasTyped() throws Exception {
+        BindException refused = new BindException(new Object(), "patient");
+        refused.addError(new FieldError("patient", "contact", "98765 typed", false, null, null, "is not a phone number"));
+
+        resolver.resolveException(request(), new MockHttpServletResponse(), handler(), refused);
+        resolver.resolveException(request(), new MockHttpServletResponse(), handler(),
+                new HttpMessageNotReadableException("Cannot read \"Asha\"", (HttpInputMessage) null));
+
+        ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogWriter, times(2)).enqueue(captor.capture());
+        assertEquals("BindException: refused fields [contact]", captor.getAllValues().get(0).getMessage());
+        assertEquals("HttpMessageNotReadableException: unreadable request body", captor.getAllValues().get(1).getMessage());
     }
 
     @Test

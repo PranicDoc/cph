@@ -34,6 +34,7 @@ class E2eTestDataServiceTest {
 
         assertThat(service.delete(patient.toString())).isTrue();
 
+        verify(purger).eraseConsents(patient);
         verify(purger).purgePatient(patient);
     }
 

@@ -28,7 +28,7 @@ export function DeleteMyAccount({ name, email }: { name: string; email: string }
         onClose={() => setOpen(false)}
         name={name || "your"}
         email={email}
-        warning="Your patients, their cases and PDFs, and your credit balance are erased for good."
+        warning="Your patients, their cases and PDFs, and your credit balance are erased for good. Only the signed consents are kept."
         onErase={async (confirmation) => {
           await erase.mutateAsync({ confirmation });
           toast.success("Your account has been erased");

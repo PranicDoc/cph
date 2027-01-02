@@ -129,7 +129,7 @@ public class CaseService {
     /**
      * Create case → auto-snapshot PatientMedicalHistory → CaseMedicalSnapshot.
      */
-    @Auditable(action = "CREATE_CASE")
+    @Auditable(action = "CREATE_CASE", auditPayload = false)
     @Transactional
     public CaseResponse create(CaseCreateRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         // Checked before anything else, so a refused session never reaches the clean-up below.
@@ -650,7 +650,7 @@ public class CaseService {
         );
     }
 
-    @Auditable(action = "UPDATE_CASE")
+    @Auditable(action = "UPDATE_CASE", auditPayload = false)
     @Transactional
     public CaseResponse updateCaseDetails(CaseUpdateRequest caseUpdateRequest, List<MultipartFile> labFindings) {
         if (!securityContextUtil.getCurrentRole().equalsIgnoreCase("Patient")

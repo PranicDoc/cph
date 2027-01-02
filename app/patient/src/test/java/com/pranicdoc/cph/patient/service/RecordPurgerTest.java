@@ -64,6 +64,8 @@ class RecordPurgerTest {
     private final ReviewCommentRepository comments = mock(ReviewCommentRepository.class);
     private final SessionRepository sessions = mock(SessionRepository.class);
     private final StorageService storage = mock(StorageService.class);
+    private final com.pranicdoc.cph.common.encryption.EncryptedStringConverter encryption =
+            mock(com.pranicdoc.cph.common.encryption.EncryptedStringConverter.class);
     /** Tasks the purger hands to its executor; tests run them by hand. */
     private final List<Runnable> queued = new java.util.ArrayList<>();
 
@@ -78,7 +80,9 @@ class RecordPurgerTest {
                 mock(ChakraReadingRepository.class), mock(ProtocolEntryRepository.class),
                 mock(ProtocolColorRepository.class), mock(QualitativeFeedbackRepository.class),
                 mock(SymptomFeedbackRepository.class), pdfJobs, submissions, revisions, comments,
-                mock(com.pranicdoc.cph.healing.repository.CaseImportRepository.class), storage, executor, new TransactionService());
+                mock(com.pranicdoc.cph.healing.repository.CaseImportRepository.class),
+                mock(com.pranicdoc.cph.notification.repository.OutboxRepository.class),
+                mock(com.pranicdoc.cph.common.audit.AuditLogRepository.class), encryption, storage, executor, new TransactionService());
     }
 
     private RecordPurger purger;
@@ -128,6 +132,21 @@ class RecordPurgerTest {
 
         verify(patients).eraseByIds(List.of(patientId));
         verify(cases, never()).eraseByIds(org.mockito.ArgumentMatchers.anyCollection());
+    }
+
+    @Test
+    void anUnreadableLabFileListDoesNotStopTheErase() {
+        storedFiles();
+        when(cases.findStoredLabFindingsByIds(List.of(caseId))).thenReturn(List.of("damaged", "fine"));
+        when(encryption.convertToEntityAttribute("damaged")).thenThrow(new RuntimeException("Decryption failed"));
+        when(encryption.convertToEntityAttribute("fine")).thenReturn("[\"lab-findings/c/a.pdf\",\"lab-findings/c/b.png\"]");
+
+        purger.purgePatient(patientId);
+        runQueued();
+
+        verify(storage).delete("lab-findings/c/a.pdf");
+        verify(storage).delete("lab-findings/c/b.png");
+        verify(patients).eraseByIds(List.of(patientId));
     }
 
     @Test

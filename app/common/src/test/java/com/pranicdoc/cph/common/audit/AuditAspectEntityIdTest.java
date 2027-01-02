@@ -48,6 +48,9 @@ class AuditAspectEntityIdTest {
     /** Return value with neither getId() nor id() — must resolve to null, no throw. */
     private record NoIdShapeDto(String name) {}
 
+    /** A registration answers with two ids and no id(). */
+    private record RegistrationDto(UUID patientId, UUID caseId) {}
+
     /** id-shaped accessor present but returns a non-UUID value. */
     private record NonUuidIdDto(String id) {}
 
@@ -73,6 +76,21 @@ class AuditAspectEntityIdTest {
         ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
         verify(auditLogWriter).enqueue(captor.capture());
         assertEquals(expectedId, captor.getValue().getEntityId());
+    }
+
+    @Test
+    void aRegistration_isFoundByItsPatient() throws Throwable {
+        UUID patientId = UUID.randomUUID();
+        when(joinPoint.getArgs()).thenReturn(new Object[0]);
+        when(joinPoint.proceed()).thenReturn(new RegistrationDto(patientId, UUID.randomUUID()));
+        Auditable auditable = mock(Auditable.class);
+        when(auditable.action()).thenReturn("REGISTER_PATIENT_WITH_CASE");
+
+        auditAspect.audit(joinPoint, auditable);
+
+        ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogWriter).enqueue(captor.capture());
+        assertEquals(patientId, captor.getValue().getEntityId());
     }
 
     @Test

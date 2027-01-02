@@ -32,7 +32,8 @@ import static org.mockito.Mockito.verify;
 /** Real erase SQL on H2 with the production foreign keys of the review tables added. */
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({RecordPurger.class, HealerEraseService.class, com.pranicdoc.cph.common.util.TransactionService.class, HealerEraseServiceReviewDataIntegrationTest.SameThreadExecutor.class})
+@Import({RecordPurger.class, com.pranicdoc.cph.common.encryption.EncryptedStringConverter.class,
+        HealerEraseService.class, com.pranicdoc.cph.common.util.TransactionService.class, HealerEraseServiceReviewDataIntegrationTest.SameThreadExecutor.class})
 class HealerEraseServiceReviewDataIntegrationTest {
 
     @TestConfiguration

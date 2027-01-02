@@ -7,7 +7,10 @@ import lombok.RequiredArgsConstructor;
 import com.pranicdoc.cph.common.tracing.RequestContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.stereotype.Component;
+import org.springframework.validation.BindException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.servlet.HandlerMapping;
@@ -69,8 +72,7 @@ public class RequestFailureAuditResolver implements HandlerExceptionResolver, Or
             auditLog.setRequestId(RequestContext.requestId());
             auditLog.setCorrelationId(RequestContext.correlationId());
             auditLog.setIpAddress(request.getRemoteAddr());
-            auditLog.setMessage(truncate(
-                    ex.getClass().getSimpleName() + ": " + ex.getMessage(), MESSAGE_MAX_LENGTH));
+            auditLog.setMessage(truncate(ex.getClass().getSimpleName() + ": " + reason(ex), MESSAGE_MAX_LENGTH));
 
             try {
                 auditLog.setHealerId(securityContextUtil.getCurrentHealerIdOrNull());
@@ -81,6 +83,14 @@ public class RequestFailureAuditResolver implements HandlerExceptionResolver, Or
             log.error("Failed to write request-failure audit log for {} {}",
                     request.getMethod(), request.getRequestURI(), auditFailure);
         }
+    }
+
+    /** A refused form's own message quotes what was typed, which can be a patient's details: name the fields only. */
+    private static String reason(Exception ex) {
+        if (ex instanceof BindException refused) {
+            return "refused fields " + refused.getFieldErrors().stream().map(FieldError::getField).distinct().toList();
+        }
+        return ex instanceof HttpMessageNotReadableException ? "unreadable request body" : ex.getMessage();
     }
 
     /** "POST /api/patients/register" — the route template, so ids don't fragment the trail. */

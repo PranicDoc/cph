@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 @Aspect
@@ -139,17 +140,19 @@ public class AuditAspect {
         return truncate(detail, MESSAGE_MAX_LENGTH);
     }
 
+    /** patientId() is for a registration, whose answer names the patient and the case but has no id of its own. */
     private static UUID resolveEntityIdFromResult(Object result) {
         if (result == null) return null;
-        try {
-            Object id = result.getClass().getMethod("getId").invoke(result);
-            return id instanceof UUID uid ? uid : null;
-        } catch (NoSuchMethodException noGetId) {
+        for (String accessor : List.of("getId", "id", "patientId")) {
             try {
-                Object id = result.getClass().getMethod("id").invoke(result);
-                return id instanceof UUID uid ? uid : null;
-            } catch (Exception ignored2) { return null; }
-        } catch (Exception ignored2) { return null; }
+                return result.getClass().getMethod(accessor).invoke(result) instanceof UUID uid ? uid : null;
+            } catch (NoSuchMethodException tryTheNext) {
+                // the result has no such accessor
+            } catch (Exception unreadable) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private static String truncate(String s, int max) {

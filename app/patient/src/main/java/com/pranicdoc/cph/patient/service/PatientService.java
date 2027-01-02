@@ -62,7 +62,7 @@ public class PatientService {
     /** How long a patient registration link stays open after the healer makes it. */
     static final Duration REGISTRATION_LINK_LIFETIME = Duration.ofHours(48);
 
-    @Auditable(action = "CREATE_PATIENT")
+    @Auditable(action = "CREATE_PATIENT", auditPayload = false)
     public PatientResponse create(PatientCreateRequest request) {
         UUID healerId = securityContextUtil.getCurrentHealerIdOrNull();
         if (healerId == null) {
@@ -73,7 +73,7 @@ public class PatientService {
     }
 
     // TODO Add SSE for created self reg patients to that healer alone
-    @Auditable(action = "SELF_REGISTER_PATIENT")
+    @Auditable(action = "SELF_REGISTER_PATIENT", auditPayload = false)
     public PatientResponse selfRegister(PatientCreateRequest request) {
         boolean throughLink = "PATIENT".equalsIgnoreCase(securityContextUtil.getCurrentRole());
         RegistrationLink link = throughLink ? requireOpenRegistrationLink() : null;
@@ -131,7 +131,7 @@ public class PatientService {
                 "This registration link has expired or has already been used");
     }
 
-    @Auditable(action = "REGISTER_PATIENT_WITH_CASE")
+    @Auditable(action = "REGISTER_PATIENT_WITH_CASE", auditPayload = false)
     @Transactional
     public PatientRegisterResponse register(PatientRegisterRequest request) {
         UUID healerId = securityContextUtil.getCurrentHealerIdOrNull();
