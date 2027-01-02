@@ -235,10 +235,7 @@ public class RecordPurger {
             caseSymptoms.eraseAuditByIds(symptomIds);
             caseSymptoms.eraseByIds(symptomIds);
         }
-        for (UUID caseId : caseIds) {
-            messages.eraseAuditByCaseId(caseId.toString());
-            messages.eraseByCaseId(caseId.toString());
-        }
+        caseIds.forEach(caseId -> messages.eraseByCaseId(caseId.toString()));
         feedbackLinks.eraseByCaseIds(caseIds);
         understandings.eraseAuditByCaseIds(caseIds);
         understandings.eraseByCaseIds(caseIds);

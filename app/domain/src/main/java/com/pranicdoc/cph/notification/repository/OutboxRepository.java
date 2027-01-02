@@ -89,14 +89,10 @@ public interface OutboxRepository extends JpaRepository<NotificationOutbox, UUID
                                 @Param("processing") NotificationStatus processing,
                                 @Param("dlq") NotificationStatus dlq);
 
-    // --- erase / purge (native: must also see soft-deleted rows and the _aud shadow table) ---
-    // A message names its case only in its feedback link (FeedbackLink.buildUrl).
-
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query(value = "DELETE FROM notification_outbox_aud WHERE id IN (SELECT id FROM notification_outbox"
-            + " WHERE payload LIKE CONCAT('%caseId=', CAST(:caseId AS VARCHAR(36)), '%'))", nativeQuery = true)
-    int eraseAuditByCaseId(@Param("caseId") String caseId);
-
+    /**
+     * For the erase of a patient (native: must also see soft-deleted rows). A message names its case only in its
+     * feedback link (FeedbackLink.buildUrl). Nothing writes the _aud shadow table, as this entity is not audited.
+     */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "DELETE FROM notification_outbox"
             + " WHERE payload LIKE CONCAT('%caseId=', CAST(:caseId AS VARCHAR(36)), '%')", nativeQuery = true)

@@ -16,10 +16,6 @@ UPDATE audit_log SET message = split_part(message, ':', 1)
  WHERE message LIKE '%rejected value%' OR message LIKE 'HttpMessageNotReadableException:%';
 
 -- Messages for cases that were erased before this version.
-DELETE FROM notification_outbox_aud a USING notification_outbox o
- WHERE a.id = o.id
-   AND o.payload ~ 'caseId=[0-9a-f-]{36}'
-   AND NOT EXISTS (SELECT 1 FROM healing_case c WHERE c.id::text = substring(o.payload FROM 'caseId=([0-9a-f-]{36})'));
 DELETE FROM notification_outbox o
  WHERE o.payload ~ 'caseId=[0-9a-f-]{36}'
    AND NOT EXISTS (SELECT 1 FROM healing_case c WHERE c.id::text = substring(o.payload FROM 'caseId=([0-9a-f-]{36})'));
